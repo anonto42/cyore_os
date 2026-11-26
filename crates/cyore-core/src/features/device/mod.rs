@@ -1,6 +1,7 @@
 //! Device & platform feature slices: apps, inputs, jack, layout, lock, notifications, pkg, stats, volume.
 
 pub mod apps;
+pub mod drivers;
 pub mod inputs;
 pub mod jack;
 pub mod layout;

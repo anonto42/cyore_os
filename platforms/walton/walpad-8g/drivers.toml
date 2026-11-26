@@ -1,0 +1,16 @@
+# Hotplug drivers configuration for Walton WalPad 8G
+# Loaded by cyore-core for event-driven hardware lifecycle management.
+
+[driver.storage]
+subsystem = "block"
+devname_prefix = "sd,mmcblk1"
+up = "cyore-storage mount {dev}"
+down = "cyore-storage unmount {dev}"
+timeout_ms = 5000
+
+[driver.zt9101]
+subsystem = "usb"
+usb_id = "2310:1a2b"
+up = "cyore-usbmode up"
+down = "cyore-usbmode down"
+timeout_ms = 8000

@@ -275,6 +275,12 @@ grep -q " /mnt/usb/sda exfat-not ro " "$SR/proc/mounts"; eq "unknown fs is read-
 rm -rf "$SR/sys/class/block/mmcblk1" "$SR/sys/class/block/mmcblk1p1"
 eq "sd removed" "$(st)" "cyore-storage: removed mmcblk1p1 (/mnt/sd)"
 grep -c " /mnt/sd " "$SR/proc/mounts" | grep -q '^0$'; eq "sd gone from mounts" "$?" 0
+# one-shot subcommands (hotplug drivers)
+mkdir -p "$SR/sys/class/block/mmcblk1/mmcblk1p1"
+ln -s mmcblk1/mmcblk1p1 "$SR/sys/class/block/mmcblk1p1"; echo 179:97 > "$SR/sys/class/block/mmcblk1p1/dev"
+echo vfat > "$SR/sys/class/block/mmcblk1p1/fstype"
+eq "one-shot mount sd" "$(CYORE_ROOT=$SR sh "$S/cyore-storage" mount mmcblk1p1 2>/dev/null)" "cyore-storage: mounted mmcblk1p1 (vfat) at /mnt/sd"
+eq "one-shot unmount sd" "$(CYORE_ROOT=$SR sh "$S/cyore-storage" unmount mmcblk1p1 2>/dev/null)" "cyore-storage: removed mmcblk1p1 (/mnt/sd)"
 # ===== cyore-hotspot / cyore-wifi switch (owner request 2026-11-10): fake root, fake tools =====
 HSS=$S/cyore-hotspot
 sh -n "$HSS" && ok "syntax cyore-hotspot" || bad "syntax cyore-hotspot" error ok

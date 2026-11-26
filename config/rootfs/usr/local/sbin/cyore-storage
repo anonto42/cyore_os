@@ -1,9 +1,10 @@
 #!/bin/sh
-# cyore-storage: mount removable storage (SD card, USB sticks on OTG) and keep it mounted.
+# cyore-storage [mount <dev> | unmount <dev> | once]
+# mount removable storage (SD card, USB sticks on OTG) and keep it mounted.
 #   SD card first partition (or the whole card) -> /mnt/sd ; USB disks (sd[a-z]) -> /mnt/usb/<name>
-# Runs as a loop (every 3 s): mounts what appears, lazily unmounts what disappeared.  There is no
-# udev here; device nodes are created from sysfs when missing.  FAT/vfat is native; exFAT/NTFS use the
-# FUSE helpers when installed.  Env (tests): CYORE_ROOT (prefix for /sys, /dev, /mnt, /proc), ONCE=1.
+# Supports one-shot mount/unmount driven by kernel uevents, plus a 30 s safety sweep loop.
+# FAT/vfat is native; exFAT/NTFS use the FUSE helpers when installed.
+# Env (tests): CYORE_ROOT (prefix for /sys, /dev, /mnt, /proc), ONCE=1.
 R=${CYORE_ROOT:-}
 log() { echo "cyore-storage: $*"; }
 
@@ -14,7 +15,13 @@ node() {  # create /dev/<name> from /sys/class/block/<name>/dev when missing
   mknod "/dev/$n" b "${d%%:*}" "${d##*:}" 2>/dev/null
 }
 
-fstype() { if [ -n "$R" ]; then cat "$R/sys/class/block/$1/fstype" 2>/dev/null; else blkid "/dev/$1" 2>/dev/null | sed -n 's/.* TYPE="\([^"]*\)".*/\1/p'; fi; }  # busybox blkid has no -o/-s  # tests: fake type file
+fstype() {
+  if [ -n "$R" ]; then
+    cat "$R/sys/class/block/$1/fstype" 2>/dev/null
+  else
+    blkid "/dev/$1" 2>/dev/null | sed -n 's/.* TYPE="\([^"]*\)".*/\1/p'
+  fi
+}
 
 mounted_at() { grep -q " $1 " "$R/proc/mounts" 2>/dev/null; }
 
@@ -35,7 +42,7 @@ do_mount() {  # dev mountpoint
   mount -t "$t" -o "$o" "/dev/$dev" "$mp" 2>/dev/null && log "mounted $dev ($t) at $mp"
 }
 
-sweep() {
+sweep_mount() {
   # SD card: mmcblk1 (mmcblk0 is the internal eMMC)
   if [ -e "$R/sys/class/block/mmcblk1" ]; then
     if [ -e "$R/sys/class/block/mmcblk1p1" ]; then do_mount mmcblk1p1 /mnt/sd; else do_mount mmcblk1 /mnt/sd; fi
@@ -46,19 +53,95 @@ sweep() {
     b=${s##*/}
     if [ -e "$R/sys/class/block/${b}1" ]; then do_mount "${b}1" "/mnt/usb/$b"; else do_mount "$b" "/mnt/usb/$b"; fi
   done
+}
+
+sweep_unmount() {
   # anything mounted under /mnt/sd or /mnt/usb whose device is gone: lazy unmount
   while read -r dev mp _; do
     case $mp in /mnt/sd|/mnt/usb/*) ;; *) continue ;; esac
     n=${dev##*/}
     [ -e "$R/sys/class/block/$n" ] && continue
-    if [ -n "$R" ]; then grep -v " $mp " "$R/proc/mounts" > "$R/proc/mounts.new"; mv "$R/proc/mounts.new" "$R/proc/mounts"
-    else umount -l "$mp" 2>/dev/null; fi
+    if [ -n "$R" ]; then
+      grep -v " $mp " "$R/proc/mounts" > "$R/proc/mounts.new"
+      mv "$R/proc/mounts.new" "$R/proc/mounts"
+    else
+      umount -l "$mp" 2>/dev/null
+    fi
     log "removed $n ($mp)"
   done < "$R/proc/mounts"
 }
 
-while :; do
-  sweep
-  [ "${ONCE:-0}" = 1 ] && exit 0
-  sleep 3
-done
+sweep() {
+  sweep_mount
+  sweep_unmount
+}
+
+cmd_mount() {
+  dev=$1
+  [ -z "$dev" ] && { sweep_mount; return 0; }
+  dev=${dev##*/}
+  case $dev in
+    mmcblk1*)
+      if [ -e "$R/sys/class/block/mmcblk1p1" ]; then
+        do_mount mmcblk1p1 /mnt/sd
+      elif [ -e "$R/sys/class/block/mmcblk1" ]; then
+        do_mount mmcblk1 /mnt/sd
+      fi
+      ;;
+    sd[a-z]*)
+      b=${dev%%[0-9]*}
+      if [ -e "$R/sys/class/block/${b}1" ]; then
+        do_mount "${b}1" "/mnt/usb/$b"
+      elif [ -e "$R/sys/class/block/$b" ]; then
+        do_mount "$b" "/mnt/usb/$b"
+      fi
+      ;;
+    *)
+      if [ -e "$R/sys/class/block/$dev" ]; then
+        do_mount "$dev" "/mnt/usb/$dev"
+      fi
+      ;;
+  esac
+}
+
+cmd_unmount() {
+  dev=$1
+  [ -z "$dev" ] && { sweep_unmount; return 0; }
+  dev=${dev##*/}
+  case $dev in
+    mmcblk1*) mp="/mnt/sd" ;;
+    sd[a-z]*) b=${dev%%[0-9]*}; mp="/mnt/usb/$b" ;;
+    *) mp="/mnt/usb/$dev" ;;
+  esac
+  if mounted_at "$mp"; then
+    if [ -n "$R" ]; then
+      grep -v " $mp " "$R/proc/mounts" > "$R/proc/mounts.new"
+      mv "$R/proc/mounts.new" "$R/proc/mounts"
+    else
+      umount -l "$mp" 2>/dev/null
+    fi
+    log "removed $dev ($mp)"
+  fi
+}
+
+case ${1:-} in
+  mount)
+    cmd_mount "$2"
+    exit 0
+    ;;
+  unmount)
+    cmd_unmount "$2"
+    exit 0
+    ;;
+  once)
+    sweep
+    exit 0
+    ;;
+  *)
+    while :; do
+      sweep
+      [ "${ONCE:-0}" = 1 ] && exit 0
+      sleep 30
+    done
+    ;;
+esac

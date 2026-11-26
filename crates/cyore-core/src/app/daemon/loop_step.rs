@@ -78,6 +78,7 @@ impl Daemon {
             Fifo,
             Client(usize),
             Input,
+            Uevent,
         }
         let mut slots = Vec::new();
         let ready: Vec<(usize, bool, bool)>;
@@ -93,6 +94,10 @@ impl Daemon {
             if let Some(f) = &self.fifo {
                 fds.push(PollFd::new(f, PollFlags::IN));
                 slots.push(Slot::Fifo);
+            }
+            if let Some(u) = &self.uevent {
+                fds.push(PollFd::new(u.fd(), PollFlags::IN));
+                slots.push(Slot::Uevent);
             }
             for fd in &input_fds {
                 fds.push(PollFd::new(fd, PollFlags::IN));
@@ -147,6 +152,10 @@ impl Daemon {
                     self.handle_fifo();
                     did = true;
                 }
+                Slot::Uevent if readable => {
+                    self.handle_uevent();
+                    did = true;
+                }
                 Slot::Client(ci) => {
                     if writable {
                         self.clients[ci].flush();
@@ -187,6 +196,63 @@ impl Daemon {
                     .is_none_or(|t| now.duration_since(t) < CLIENT_STALL)
         });
         self.tick_subsystems(did);
+    }
+
+    fn handle_uevent(&mut self) {
+        let Some(u) = self.uevent.as_ref() else {
+            return;
+        };
+        let mut packets = Vec::new();
+        let mut buf = [0u8; 4096];
+        for _ in 0..16 {
+            match u.read_packet(&mut buf) {
+                Ok(n) if n > 0 => packets.push(buf[..n].to_vec()),
+                _ => break,
+            }
+        }
+        for pkt in packets {
+            if let Some(ev) = crate::domain::logic::hotplug::Uevent::parse(&pkt) {
+                let acts = self.hotplug.on_uevent(&ev);
+                for act in acts {
+                    self.apply_hotplug(act);
+                }
+            }
+        }
+    }
+
+    fn apply_hotplug(&mut self, act: crate::domain::logic::hotplug::HotplugAct) {
+        use crate::domain::logic::hotplug::HotplugAct;
+        match act {
+            HotplugAct::InputsRediscover => {
+                if let Some(live) = self.live.as_mut() {
+                    live.inputs.discover(&self.root);
+                }
+            }
+            HotplugAct::BatteryProbe => {
+                self.next_battery = Instant::now();
+                self.next_soc = Instant::now();
+            }
+            HotplugAct::DriverUp {
+                id,
+                cmd,
+                timeout_ms,
+            } => {
+                eprintln!("cyore-core: hotplug {id} up: {cmd}");
+                let secs = timeout_ms.div_ceil(1000);
+                let full = format!("timeout {secs}s {cmd}");
+                self.spawn_simple("sh", &["-c", &full]);
+            }
+            HotplugAct::DriverDown {
+                id,
+                cmd,
+                timeout_ms,
+            } => {
+                eprintln!("cyore-core: hotplug {id} down: {cmd}");
+                let secs = timeout_ms.div_ceil(1000);
+                let full = format!("timeout {secs}s {cmd}");
+                self.spawn_simple("sh", &["-c", &full]);
+            }
+        }
     }
 
     pub fn run(&mut self, stop: &AtomicBool) {

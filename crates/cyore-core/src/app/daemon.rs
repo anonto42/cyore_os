@@ -32,6 +32,7 @@ mod loop_step;
 mod status;
 mod system;
 mod tick;
+mod uevent;
 mod windows;
 mod windows_layout;
 mod x11;
@@ -114,6 +115,8 @@ pub struct Daemon {
     pub(super) layout: crate::layout::Layout,
     pub(super) layout_at: Instant,
     win_closes: Vec<windows_layout::WinClose>,
+    pub(super) hotplug: crate::domain::logic::hotplug::HotplugLogic,
+    pub(super) uevent: Option<uevent::UeventSocket>,
 }
 
 impl Daemon {
@@ -140,6 +143,11 @@ impl Daemon {
         );
         let apps = Apps::load(&root);
         let profile = cyore_hw::domain::device_profile::DeviceProfile::detect(&root);
+        let hotplug_table = crate::features::device::drivers::DriversConfig::load(&root);
+        let hotplug = crate::domain::logic::hotplug::HotplugLogic::new(hotplug_table);
+        let uevent = uevent::UeventSocket::open()
+            .map_err(|e| eprintln!("cyore-core: uevent listener unavailable: {e}"))
+            .ok();
         let mut d = Daemon {
             brain,
             listener,
@@ -188,6 +196,8 @@ impl Daemon {
             layout: windows_layout::load_layout(&root),
             layout_at: now,
             win_closes: Vec::new(),
+            hotplug,
+            uevent,
             root,
         };
         // orientation is 0 at startup and the file is always written (struts need X: later)

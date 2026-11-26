@@ -5,7 +5,9 @@ use crate::logic::{
     touch_map as tm, Ms,
 };
 use cyore_hw::battery::RawBattery;
-use cyore_hw::evdev::{InputEvent, EV_ABS, EV_KEY, EV_SW, KEY_POWER, KEY_VOLUMEDOWN, KEY_VOLUMEUP};
+use cyore_hw::evdev::{
+    InputEvent, EV_ABS, EV_KEY, EV_SW, KEY_POWER, KEY_VOLUMEDOWN, KEY_VOLUMEUP, SW_HEADPHONE_INSERT,
+};
 use cyore_proto::{ScreenMode, ScreenState, ShellInput};
 use serde::de::DeserializeOwned;
 
@@ -183,6 +185,9 @@ impl Brain {
                     out.push(Effect::Cover(closed));
                 }
                 Self::screen_effects(acts, &mut out);
+            }
+            Role::Headset if ev.kind == EV_SW && ev.code == SW_HEADPHONE_INSERT => {
+                out.push(Effect::HeadsetPlug(ev.value != 0));
             }
             Role::Key if ev.kind == EV_KEY && ev.code == KEY_POWER => {
                 let a = self.power.on_key(ev.value, now, self.menu_open);

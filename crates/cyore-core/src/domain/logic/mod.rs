@@ -4,6 +4,7 @@
 pub mod battery;
 pub mod cpu;
 pub mod gesture;
+pub mod hotplug;
 pub mod jack;
 pub mod key_gestures;
 pub mod notifications;

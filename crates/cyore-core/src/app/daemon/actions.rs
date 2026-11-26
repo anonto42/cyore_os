@@ -171,6 +171,9 @@ impl Daemon {
                     eprintln!("cyore-core: CRITICAL battery {mv} mV: safe power-off");
                     self.halt("poweroff");
                 }
+                Effect::HeadsetPlug(plugged) => {
+                    self.jack.on_headset_event(plugged);
+                }
                 Effect::CpuProfile(p) => self.apply_cpu_profile(p),
                 Effect::Sleep(entering) => self.apply_sleep(entering),
                 Effect::Pointer(tm::Act::Move(x, y)) => {

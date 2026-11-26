@@ -23,6 +23,12 @@ fn role_of(name: &str) -> Option<Role> {
         Some(Role::Key)
     } else if name == "HALL_DEV" {
         Some(Role::Hall)
+    } else if name.contains("accdet") || name.contains("Headset") {
+        Some(Role::Headset)
+    } else if name.to_ascii_lowercase().contains("keyboard")
+        || name.to_ascii_lowercase().contains("mouse")
+    {
+        Some(Role::Key)
     } else {
         None
     }
@@ -41,7 +47,7 @@ impl Inputs {
         i
     }
 
-    fn discover(&mut self, root: &Root) {
+    pub fn discover(&mut self, root: &Root) {
         self.next_discover = Instant::now() + Duration::from_secs(5);
         for d in input::discover(root) {
             let Some(role) = role_of(&d.name) else {

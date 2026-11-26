@@ -7,6 +7,7 @@ pub enum Role {
     Touch,
     Key,
     Hall,
+    Headset,
 }
 
 /// Something the core decided to do.
@@ -24,6 +25,8 @@ pub enum Effect {
     Cover(bool),
     LowBattery(bool),
     CriticalPoweroff(u32),
+    /// A headphone/headset plug/unplug event on the hardware switch.
+    HeadsetPlug(bool),
     /// The CPU profile changed (owner request 2026-11-26): applied to cpu online/offline state,
     /// the little cluster's frequency cap, and the governor.
     CpuProfile(cpu::Profile),
@@ -74,6 +77,13 @@ impl fmt::Display for Effect {
             Effect::Cover(c) => write!(f, "WOULD cover {}", if *c { "closed" } else { "open" }),
             Effect::LowBattery(l) => write!(f, "WOULD low-battery {l}"),
             Effect::CriticalPoweroff(mv) => write!(f, "WOULD poweroff (critical battery {mv} mV)"),
+            Effect::HeadsetPlug(plugged) => {
+                write!(
+                    f,
+                    "WOULD headset {}",
+                    if *plugged { "plug" } else { "unplug" }
+                )
+            }
             // no Python daemon ever had a CPU profile or Sleep: nothing to compare in shadow mode
             Effect::CpuProfile(_) => Ok(()),
             Effect::Sleep(_) => Ok(()),

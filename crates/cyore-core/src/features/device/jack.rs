@@ -86,6 +86,23 @@ impl Jack {
         self.st
     }
 
+    /// Live headset event from hardware switch (SW_HEADPHONE_INSERT).
+    pub fn on_headset_event(&mut self, plugged: bool) -> bool {
+        let detected = if plugged {
+            Some(JackKind::Headphones)
+        } else {
+            None
+        };
+        if detected != self.st.detected {
+            eprintln!("cyore-core: headset switch event detected={detected:?}");
+            self.st.detected = detected;
+            self.recompute();
+            self.pending = true;
+            return true;
+        }
+        false
+    }
+
     fn recompute(&mut self) {
         self.st.route = logic::effective(self.st.detected, self.st.forced);
     }
