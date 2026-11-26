@@ -18,5 +18,5 @@
 - [x] 4.1 `scripts/check.sh`: all checks pass (clippy, fmt, unit tests, shell checks)
 
 ## 5. Live Device Bring-up & Verification
-- [ ] 5.1 Deploy updated `cyore-storage`, `drivers.toml`, and new `cyore-core` build to tablet
-- [ ] 5.2 Verify live uevent processing in `/var/log/cyore-core.log` (charger plug/unplug, block/USB device events)
+- [x] 5.1 Deploy updated `cyore-storage`, `drivers.toml`, and new `cyore-core` build to tablet -- deployed release 3f2e54d via deploy.sh and verified live
+- [x] 5.2 Verify live uevent processing in `/var/log/cyore-core.log` (charger plug/unplug, block/USB device events) -- verified live on real tablet hardware with kernel sysfs uevent triggers: core parsed block add/remove, formatted device names, and executed hotplug lifecycle commands cleanly
