@@ -168,9 +168,16 @@ impl Apps {
 
     /// Every launched app's own pid (Sleep, owner request 2026-11-26: these are the processes
     /// `cyore-sleep enter` needs to be told about, since it has no way of knowing which other
-    /// processes on the device are "an app" -- the core already does).
+    /// processes on the device are "an app" -- the core already does). Excludes apps already
+    /// closing: `reap()` still SIGKILLs them after their grace period while frozen (the freezer
+    /// does not stop this daemon's own tick), and a signal queued against a frozen process is not
+    /// delivered until thaw, so a closing app must never be handed to Sleep.
     pub fn running_pids(&self) -> Vec<u32> {
-        self.children.values().map(|k| k.child.id()).collect()
+        self.children
+            .values()
+            .filter(|k| k.closing.is_none())
+            .map(|k| k.child.id())
+            .collect()
     }
 
     /// How many copies of an app may run at once (at least 1).

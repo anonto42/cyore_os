@@ -160,20 +160,29 @@ impl DriverTable {
                      down: &mut String,
                      timeout: &mut u64,
                      out: &mut Vec<DriverRule>| {
-            if let Some(name) = id.take() {
+            // Always clear every accumulator, whether or not a rule is pushed below: a section
+            // with no (or an empty) `subsystem` is dropped, but its other fields must never leak
+            // into whichever `[driver.*]` section parses next.
+            let name = id.take();
+            let subsystem = std::mem::take(subsystem);
+            let prefixes = std::mem::take(prefixes);
+            let usb_id = usb_id.take();
+            let up = std::mem::take(up);
+            let down = std::mem::take(down);
+            let timeout_ms = std::mem::replace(timeout, 5000);
+            if let Some(name) = name {
                 if !subsystem.is_empty() {
                     out.push(DriverRule {
                         id: name,
-                        subsystem: std::mem::take(subsystem),
-                        devname_prefix: std::mem::take(prefixes),
-                        usb_id: usb_id.take(),
-                        up: std::mem::take(up),
-                        down: std::mem::take(down),
-                        timeout_ms: *timeout,
+                        subsystem,
+                        devname_prefix: prefixes,
+                        usb_id,
+                        up,
+                        down,
+                        timeout_ms,
                     });
                 }
             }
-            *timeout = 5000;
         };
 
         for raw in content.lines() {

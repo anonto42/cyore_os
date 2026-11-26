@@ -238,9 +238,7 @@ impl Daemon {
                 timeout_ms,
             } => {
                 eprintln!("cyore-core: hotplug {id} up: {cmd}");
-                let secs = timeout_ms.div_ceil(1000);
-                let full = format!("timeout {secs}s {cmd}");
-                self.spawn_simple("sh", &["-c", &full]);
+                self.run_hotplug_cmd(&cmd, timeout_ms);
             }
             HotplugAct::DriverDown {
                 id,
@@ -248,11 +246,19 @@ impl Daemon {
                 timeout_ms,
             } => {
                 eprintln!("cyore-core: hotplug {id} down: {cmd}");
-                let secs = timeout_ms.div_ceil(1000);
-                let full = format!("timeout {secs}s {cmd}");
-                self.spawn_simple("sh", &["-c", &full]);
+                self.run_hotplug_cmd(&cmd, timeout_ms);
             }
         }
+    }
+
+    /// Run a driver `up`/`down` command (built from `drivers.toml` plus a kernel uevent field)
+    /// as its own argv, bounded by `timeout_ms`, never through a shell: the command's tokens are
+    /// device-influenced text and must never be re-parsed as shell syntax.
+    fn run_hotplug_cmd(&self, cmd: &str, timeout_ms: u64) {
+        let secs = timeout_ms.div_ceil(1000).to_string();
+        let mut args: Vec<&str> = vec![&secs];
+        args.extend(cmd.split_whitespace());
+        self.spawn_simple("timeout", &args);
     }
 
     pub fn run(&mut self, stop: &AtomicBool) {

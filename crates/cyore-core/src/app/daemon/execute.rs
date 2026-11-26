@@ -75,23 +75,19 @@ impl Daemon {
                 Ok(json!(st))
             }
             Command::StorageMount { dev } => {
-                let arg = dev.as_deref().unwrap_or("");
-                let cmd = if arg.is_empty() {
-                    "cyore-storage mount".to_string()
-                } else {
-                    format!("cyore-storage mount {arg}")
-                };
-                self.spawn_simple("sh", &["-c", &format!("timeout 10s {cmd}")]);
+                let mut args = vec!["10s", "cyore-storage", "mount"];
+                if let Some(d) = dev.as_deref() {
+                    args.push(d);
+                }
+                self.spawn_simple("timeout", &args);
                 Ok(json!({"mounting": true}))
             }
             Command::StorageUnmount { dev } => {
-                let arg = dev.as_deref().unwrap_or("");
-                let cmd = if arg.is_empty() {
-                    "cyore-storage unmount".to_string()
-                } else {
-                    format!("cyore-storage unmount {arg}")
-                };
-                self.spawn_simple("sh", &["-c", &format!("timeout 10s {cmd}")]);
+                let mut args = vec!["10s", "cyore-storage", "unmount"];
+                if let Some(d) = dev.as_deref() {
+                    args.push(d);
+                }
+                self.spawn_simple("timeout", &args);
                 Ok(json!({"unmounting": true}))
             }
             Command::Rotate { mode } => {

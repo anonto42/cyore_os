@@ -25,11 +25,15 @@ fn role_of(name: &str) -> Option<Role> {
         Some(Role::Hall)
     } else if name.contains("accdet") || name.contains("Headset") {
         Some(Role::Headset)
-    } else if name.to_ascii_lowercase().contains("keyboard")
-        || name.to_ascii_lowercase().contains("mouse")
-    {
+    } else if name.to_ascii_lowercase().contains("keyboard") {
         Some(Role::Key)
     } else {
+        // A USB mouse sends EV_REL motion, which no Role handles (silently dropped), and
+        // EV_KEY button codes (BTN_LEFT, ...) that Role::Key would feed to the key_gestures
+        // engine as if they were KEY_* codes, matching nothing and logging "unknown key
+        // action" on every click (found in review 2026-11-26, bundled into the commit that
+        // added headset detection above; this device has no real pointer support to offer
+        // one anyway -- touch and the on-screen mouse pad are the only pointer input).
         None
     }
 }

@@ -86,6 +86,11 @@ fn loads_filters_and_reports_installed_only() {
     assert!(a.status(&r)[0].running);
     assert!(a.request_close("sleeper", Instant::now()));
     assert!(!a.running("sleeper"), "closing counts as not running");
+    assert!(
+        a.running_pids().is_empty(),
+        "Sleep must never freeze a closing app: reap()'s later SIGKILL would queue against a \
+         frozen process and not be delivered until thaw"
+    );
     assert_eq!(
         a.spawn("sleeper", &r),
         Err(LaunchError::Closing),

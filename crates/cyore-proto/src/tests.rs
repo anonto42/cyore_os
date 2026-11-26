@@ -172,6 +172,35 @@ fn setting_stay_awake_while_charging() {
 }
 
 #[test]
+fn storage_mount_dev_is_a_plain_device_name_never_shell_text() {
+    // omitted/null dev: every attached device
+    assert!(req(r#"{"v":1,"id":1,"cmd":"storage_mount","args":{}}"#).is_ok());
+    assert!(req(r#"{"v":1,"id":1,"cmd":"storage_unmount","args":{"dev":null}}"#).is_ok());
+    // a real device leaf name
+    assert!(req(r#"{"v":1,"id":1,"cmd":"storage_mount","args":{"dev":"mmcblk1p1"}}"#).is_ok());
+    assert!(req(r#"{"v":1,"id":1,"cmd":"storage_unmount","args":{"dev":"sda1"}}"#).is_ok());
+    // this reaches a command the core runs: nothing but ASCII alphanumerics may ever pass,
+    // regardless of what the review found reachable from here (review 2026-11-26)
+    for bad in [
+        "sda1; rm -rf /",
+        "$(reboot)",
+        "`id`",
+        "../../etc/passwd",
+        "sda1 extra",
+        "",
+        &"a".repeat(33),
+    ] {
+        assert_eq!(
+            code(req(&format!(
+                r#"{{"v":1,"id":1,"cmd":"storage_mount","args":{{"dev":{bad:?}}}}}"#
+            ))),
+            ErrorCode::InvalidArgs,
+            "dev = {bad:?} must be rejected"
+        );
+    }
+}
+
+#[test]
 fn unknown_fields_ignored() {
     assert!(req(r#"{"v":1,"id":1,"cmd":"get_status","extra":5}"#).is_ok());
 }

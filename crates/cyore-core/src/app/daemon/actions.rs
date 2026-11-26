@@ -223,17 +223,24 @@ impl Daemon {
         }
         let d = cpu::desired(profile, &policies, self.brain.cpu.idle_max_khz());
         for cpu in &d.online {
-            if sysfs::write_cpu_online(&self.root, *cpu, true).is_ok()
-                && sysfs::read_cpu_online(&self.root, *cpu) != Some(true)
-            {
-                eprintln!("cyore-core: cpu{cpu} did not come online");
+            match sysfs::write_cpu_online(&self.root, *cpu, true) {
+                // cpu0 is always in `d.online` (the boot cpu is never offlined) and
+                // `write_cpu_online` refuses it unconditionally: not a failure to log.
+                Err(_) if *cpu == 0 => {}
+                Err(e) => eprintln!("cyore-core: cpu{cpu} online write failed: {e}"),
+                Ok(()) if sysfs::read_cpu_online(&self.root, *cpu) != Some(true) => {
+                    eprintln!("cyore-core: cpu{cpu} did not come online");
+                }
+                Ok(()) => {}
             }
         }
         for cpu in &d.offline {
-            if sysfs::write_cpu_online(&self.root, *cpu, false).is_ok()
-                && sysfs::read_cpu_online(&self.root, *cpu) != Some(false)
-            {
-                eprintln!("cyore-core: cpu{cpu} did not go offline");
+            match sysfs::write_cpu_online(&self.root, *cpu, false) {
+                Err(e) => eprintln!("cyore-core: cpu{cpu} offline write failed: {e}"),
+                Ok(()) if sysfs::read_cpu_online(&self.root, *cpu) != Some(false) => {
+                    eprintln!("cyore-core: cpu{cpu} did not go offline");
+                }
+                Ok(()) => {}
             }
         }
         if let Some((policy, khz)) = &d.cap {

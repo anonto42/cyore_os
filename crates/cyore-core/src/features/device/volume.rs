@@ -91,12 +91,19 @@ impl Volume {
     }
 
     /// Check whether any audio sink is currently RUNNING (exit 0 from `cyore-volume playing`).
+    /// Unlike every other call in this file, this blocks the caller (review 2026-11-26): Sleep
+    /// is a discrete, owner-triggered action, not the poll loop, so a bounded wait here is a
+    /// one-off, not a stall of input/touch handling on every tick. `CYORE_VOLUME_TIMEOUT=1`
+    /// keeps that bound to ~1 s instead of the script's own 3 s default, pending a proper fix
+    /// (tracking "is playing" the same async spawn+poll way as the rest of `Volume`, so Sleep
+    /// reads an already-known answer instead of ever waiting on one).
     pub fn is_playing(&self) -> bool {
         let mut cmd = Command::new(&self.script);
         cmd.arg("playing")
             .env_clear()
             .env("PATH", PATH)
             .env("HOME", "/root")
+            .env("CYORE_VOLUME_TIMEOUT", "1")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());

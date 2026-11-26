@@ -219,6 +219,14 @@ pub fn valid_app_id(app: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
 }
 
+/// Removable storage device for `storage_mount`/`storage_unmount`: `None`/empty means every
+/// attached device; otherwise the sysfs block device leaf name (`sda1`, `mmcblk1p1`), 1-32 ASCII
+/// alphanumeric characters only -- this reaches a shell command built by the core, so nothing
+/// else (`/`, spaces, `;`, `$()`, ...) may appear in it.
+pub fn valid_storage_dev(s: &str) -> bool {
+    (1..=32).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
 /// Device hostname: 1-63 characters of A-Z a-z 0-9 -, not starting or ending with `-`.
 pub fn valid_hostname(s: &str) -> bool {
     (1..=63).contains(&s.len())

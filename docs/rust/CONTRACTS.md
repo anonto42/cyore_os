@@ -36,7 +36,7 @@
 - Firefox: `/usr/lib/firefox-esr/defaults/pref/cyore-audio.js` (`media.cubeb.backend` = pulse, `media.cubeb.sandbox` = false, `media.autoplay.default` = 1) and `distribution/policies.json` (autoplay `block-audio`: sound starts after a tap).
 - `/usr/local/sbin/cyore-volume` (fixed path, empty environment + PATH, own process group, every pactl/amixer/player call has a timeout): `get` prints `volume= muted= available=0|1 backend=pulse|mixer|none`; `set N`, `up|down [N]`, `mute`, `unmute`, `apply N 0|1` (what the core runs), `test` (1 s 440 Hz mono 44.1 kHz WAV generated in a temp dir, played with `paplay` on the default sink, or `aplay -D default` without a sound server; never raw hw). Backend pulse: `pactl set-sink-volume|set-sink-mute @DEFAULT_SINK@`; fallback (no server): `Lineout_PGAL/R_GAIN` index 0..8 (0 = silent/mute, 8 = 0 dB, no boost; coarse).
 - Core: owns the value, persisted in `/var/lib/cyore/volume` (`<percent> <muted 0|1>`, written 0.8 s after the last change; default 60 / unmuted). One `cyore-volume` child at a time (8 s timeout, killed), newest wanted state applied when it ends (slider drags coalesce). A `get` at start and every 10 s fills `status.audio.available`; when its `backend` changes (sound server up/down) the stored state is applied again, so a late PulseAudio gets the saved level.
-- Commands: `volume_set {percent: 0-100}`, `volume_delta {delta: -100..100}` (clamped; a positive delta unmutes), `mute {on: bool}` answer `{volume, muted, available}`; `volume_test` (no args) runs `cyore-volume test` (`busy` while one plays, `internal` when the script is missing) and answers `{playing: true}`. `available` false never makes a command fail: the level is kept and applied once something can set it.
+- Commands: `volume_set {percent: 0-100}`, `volume_delta {delta: -100..100}` (clamped; a positive delta unmutes), `mute {on: bool}` answer `{volume, muted, available}`; `volume_test` (no args) runs `cyore-volume test` (`busy` while one plays, `internal` when the script is missing) and answers `{playing: true}`. `volume_restart` (no args, owner request 2026-11-26, change `settings-manageability`) runs `cyore-volume restart` (fire-and-forget) and answers `{restarting: true}`: restarts PulseAudio, the parec|aplay bridge and codec routing from Settings, same bounded/timed-child pattern as every other script call in this file. `available` false never makes a command fail: the level is kept and applied once something can set it.
 - `status.audio`: `{volume: 0-100, muted, available}` (default 60 / false / false). Event `audio` on the `status` topic after every change: `{volume, muted, available, source: "key"|"ipc"}`; the shell draws its volume pill for `key` only.
 - Volume keys: key action `volume:+N` / `volume:-N` (keys.json) = `volume_delta`, source `key`. The shipped keys.json maps the volume buttons to Up/Down/Home etc., so no default gesture changes the volume until one is set to `volume:+5` / `volume:-5`.
 - cyore-ctl: `volume N|+N|-N`, `mute on|off`.
@@ -209,6 +209,19 @@ any otg or other thinks was connected".
   `phone_ui::paint_badge` unread count; tapping it opens the `Tab::Notifications` screen (a plain
   list, newest first, tap a row to mark it read, Clear all button). Day-grouping and swipe-to-clear
   are left out (a plain list and a Clear all button cover the same need, owner: keep it minimal).
+
+## Removable storage control (owner request 2026-11-26, change `settings-manageability`)
+- Commands `storage_mount {dev: string?}` / `storage_unmount {dev: string?}`: `dev` omitted/null
+  mounts or unmounts every attached removable device (`cyore-storage mount`/`unmount` with no
+  argument, its own sweep); given, it must be 1-32 ASCII alphanumeric characters (a sysfs block
+  device leaf name like `mmcblk1` or `sda1` -- `Command::validate` rejects anything else, since the
+  core runs `timeout 10s cyore-storage mount|unmount [dev]` as its own argv, no shell). Both answer
+  at once (`{mounting: true}` / `{unmounting: true}`): fire-and-forget, the actual state shows up a
+  moment later in `status.sys.removable_mounts` / `sd_card_present` (existing notification-centre
+  signals, `docs/rust/CONTRACTS.md` Notification centre section).
+- Shell: Settings > System lists the MicroSD card and every mounted USB disk with a Mount/Unmount
+  action per `docs/plans` card `settings-manageability`; `StorageMountSd`/`StorageUnmountSd` always
+  target `mmcblk1`, `StorageMountAll`/`StorageUnmountAll` pass no `dev`.
 
 ## Device Profile & Multi-Device Portability (owner request 2026-11-15, OpenSpec `multi-device-portability`)
 - Profiles live under `/etc/cyore/device.toml` (target device runtime) or `platforms/<vendor>/<model>/device.toml` (source tree).

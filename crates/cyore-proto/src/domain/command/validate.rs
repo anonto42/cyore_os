@@ -280,6 +280,13 @@ impl Command {
             Command::LockConfig { auto_lock_s } if *auto_lock_s > 3600 => {
                 Err("auto_lock_s must be 0-3600".into())
             }
+            Command::StorageMount { dev } | Command::StorageUnmount { dev } => {
+                if dev.as_deref().is_some_and(|d| !valid_storage_dev(d)) {
+                    Err("dev must be a device name like \"mmcblk1\" or \"sda1\"".into())
+                } else {
+                    Ok(())
+                }
+            }
             _ => Ok(()),
         }
     }
