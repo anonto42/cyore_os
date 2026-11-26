@@ -73,7 +73,11 @@ case "$cmd" in
         set_ctl Audio_Amp_L_Switch Off
         set_ctl Audio_Amp_R_Switch Off
         set_ctl Headset_Speaker_Amp_Switch Off
+        # Off then On, as at boot (commit 93730ab): the driver applies the DAC power only on a
+        # change, so a switch that already reads On after a codec reset would stay silent.
+        set_ctl Speaker_Amp_Switch Off
         set_ctl Speaker_Amp_Switch On
+        set_ctl Ext_Speaker_Amp_Switch Off
         set_ctl Ext_Speaker_Amp_Switch On
         set_ctl Lineout_PGAL_GAIN 8
         set_ctl Lineout_PGAR_GAIN 8

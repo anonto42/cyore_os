@@ -69,6 +69,7 @@ OUT=$(run jack speaker builtin)
 echo "$OUT" | grep -q 'Audio_Amp_L_Switch = Off' && ok "speaker: headset L amp off" || bad "speaker: headset L amp off" "$OUT" Off
 echo "$OUT" | grep -q 'Speaker_Amp_Switch = On' && ok "speaker: speaker amp on" || bad "speaker: speaker amp on" "$OUT" On
 echo "$OUT" | grep -q 'Ext_Speaker_Amp_Switch = On' && ok "speaker: ext speaker amp on" || bad "speaker: ext speaker amp on" "$OUT" On
+eq "speaker: amps bounce Off then On (DAC power is applied on a change, as at boot)" "$(echo "$OUT" | grep -E '^walpad-audio: (Ext_)?Speaker_Amp_Switch' | tr '\n' '|')" "walpad-audio: Speaker_Amp_Switch = Off|walpad-audio: Speaker_Amp_Switch = On|walpad-audio: Ext_Speaker_Amp_Switch = Off|walpad-audio: Ext_Speaker_Amp_Switch = On|"
 echo "$OUT" | grep -q 'Audio_ADC_1_Switch = On' && ok "builtin mic: ADC1 on" || bad "builtin mic: ADC1 on" "$OUT" On
 echo "$OUT" | grep -q 'Audio_MicSource1_Setting = ADC1' && ok "builtin mic: MicSource1 -> ADC1" || bad "builtin mic: MicSource1" "$OUT" ADC1
 echo "$OUT" | grep -q 'Audio_ADC_2_Switch = Off' && ok "builtin mic: headset ADC2 off" || bad "builtin mic: ADC2 off" "$OUT" Off

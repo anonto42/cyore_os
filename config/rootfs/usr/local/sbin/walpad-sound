@@ -1,49 +1,107 @@
 #!/bin/sh
-# walpad-sound start|stop|status: the system-wide PulseAudio daemon (owner request 2026-11-10).
-# Firefox and other apps play through it (client.conf: unix:/run/pulse/native); it opens the codec
-# on hw:0,0 with fixed 44.1 kHz S16 stereo and its own fragments and keeps the volume in
-# software (walpad-volume).  Started from walpad-init after walpad-audio; safe to run again.
-# Configuration: /etc/pulse/{daemon.conf,system.pa,client.conf}; log /run/pulse/pulseaudio.log.
+# walpad-sound start|stop|status|keep: the system-wide PulseAudio daemon (owner request 2026-11-10).
+# Firefox and other apps play through it (client.conf: unix:/run/pulse/native); a parec|aplay bridge
+# copies its null sink to the codec on hw:0,0 at fixed 44.1 kHz S16 stereo, and the volume is kept in
+# software (walpad-volume).  Configuration: /etc/pulse/{daemon.conf,system.pa,client.conf}.
+#
+#   start   start the server and the bridge (only the part that is not running); safe to repeat
+#   stop    stop the bridge (by its own process group, never other aplay/parec) and the server
+#   status  exit 0 when the server answers and the bridge is alive
+#   keep    started by walpad-init (owner request 2026-11-26, "sound available all the time"):
+#           runs `start` now and again whenever the server or the bridge is gone; never exits while
+#           there is a sound card and pulseaudio.  Check interval WALPAD_SOUND_KEEP_S (10 s), with a
+#           back-off to 60 s after 3 failed starts in a row.
+#
+# Test hooks: WALPAD_SOUND_RUN (/run/pulse), WALPAD_SOUND_ROOT (prefix for /dev/snd),
+# WALPAD_SOUND_LOG (/var/log).
 PATH=$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export PULSE_SERVER=${PULSE_SERVER:-unix:/run/pulse/native}
+RUN=${WALPAD_SOUND_RUN:-/run/pulse}
+SND=${WALPAD_SOUND_ROOT:-}/dev/snd
+PIDF=$RUN/bridge.pid
+LOG=${WALPAD_SOUND_LOG:-/var/log}
 running() { timeout 3 pactl info >/dev/null 2>&1; }
+# alive = exists and is not a zombie (orphans are reparented to the ramdisk PID 1, which may not reap)
+bridge_alive() {
+  p=$(cat "$PIDF" 2>/dev/null) || return 1
+  case $p in ''|*[!0-9]*) return 1 ;; esac
+  kill -0 "$p" 2>/dev/null || return 1
+  [ "$(sed -n 's/^State:[[:space:]]*\([A-Z]\).*/\1/p' "/proc/$p/status" 2>/dev/null)" != Z ]
+}
+# the bridge runs under setsid: its pid is the process-group id of the loop, parec and aplay
+bridge_stop() {
+  if [ -r "$PIDF" ]; then
+    pg=$(cat "$PIDF" 2>/dev/null)
+    case $pg in ''|*[!0-9]*) ;; *) kill -TERM "-$pg" 2>/dev/null || kill "$pg" 2>/dev/null ;; esac
+  fi
+  rm -f "$PIDF"
+  # a bridge left from before the pidfile (or a failed group kill): only parec on our monitor matches
+  pkill -f "parec.*walpad.monitor" 2>/dev/null
+}
+can_run() {
+  [ -e "$SND/controlC0" ] || { echo "walpad-sound: no sound card"; return 1; }
+  command -v pulseaudio >/dev/null 2>&1 || { echo "walpad-sound: pulseaudio is not installed"; return 1; }
+}
+server_start() {
+  # system mode drops to the pulse user (created by build_rootfs.sh: apk runs with --no-scripts)
+  id pulse >/dev/null 2>&1 || { echo "walpad-sound: no pulse user"; return 1; }
+  mkdir -p "$RUN" /var/lib/pulse
+  chown pulse:pulse "$RUN" /var/lib/pulse
+  chmod 755 "$RUN"
+  chgrp audio "$SND"/* 2>/dev/null; chmod 660 "$SND"/* 2>/dev/null
+  rm -f "$RUN/pid" "$RUN/native"
+  timeout 15 pulseaudio --system --daemonize=yes --disallow-exit --exit-idle-time=-1 >> "$LOG/pulseaudio.out" 2>&1
+  i=0; while [ $i -lt 20 ] && ! running; do sleep 0.5; i=$((i + 1)); done
+  running || { echo "walpad-sound: pulseaudio did not come up (see $LOG/pulseaudio.out)"; return 1; }
+  chmod 777 "$RUN/native" 2>/dev/null
+  # the stored level (walpad-core writes /var/lib/walpad/volume as "<percent> <muted>")
+  if [ -r /var/lib/walpad/volume ]; then
+    set -- $(cat /var/lib/walpad/volume 2>/dev/null)
+    [ -n "$1" ] && walpad-volume apply "$1" "${2:-0}" >/dev/null 2>&1
+  fi
+  echo "walpad-sound: server up"
+}
+bridge_start() {
+  command -v parec >/dev/null 2>&1 && command -v aplay >/dev/null 2>&1 || { echo "walpad-sound: no parec/aplay"; return 1; }
+  bridge_stop
+  # latency >= 100 ms and buffer >= 8192 frames: less starved aplay during video (known-issues)
+  ( setsid sh -c 'echo $$ > "$1"; while timeout 3 pactl info >/dev/null 2>&1; do nice -n -11 parec -s unix:/run/pulse/native -d walpad.monitor --raw --rate=44100 --channels=2 --format=s16le --latency-msec=100 | nice -n -11 aplay -D hw:0,0 -f S16_LE -r 44100 -c 2 -t raw --period-size=1024 --buffer-size=8192; sleep 1; done' walpad-sound-bridge "$PIDF" >> "$LOG/walpad-audio-bridge.log" 2>&1 < /dev/null & )
+  i=0; while [ $i -lt 10 ] && [ ! -s "$PIDF" ]; do sleep 0.2; i=$((i + 1)); done
+  echo "walpad-sound: bridge up"
+}
+do_start() {
+  can_run || return 0
+  if ! running; then
+    bridge_stop
+    server_start || return 1
+  fi
+  bridge_alive || bridge_start || return 1
+  echo "walpad-sound: up"
+}
+do_stop() {
+  bridge_stop
+  timeout 5 pactl exit 2>/dev/null; sleep 1
+  pkill -x pulseaudio 2>/dev/null
+  echo "walpad-sound: stopped"
+}
+do_keep() {
+  every=${WALPAD_SOUND_KEEP_S:-10}; fails=0; n=0
+  while :; do
+    can_run >/dev/null || { echo "walpad-sound: keep: nothing to supervise"; return 0; }
+    if ! running || ! bridge_alive; then
+      if do_start; then fails=0; else fails=$((fails + 1)); fi
+    fi
+    n=$((n + 1)); [ -n "${WALPAD_SOUND_KEEP_ROUNDS:-}" ] && [ "$n" -ge "$WALPAD_SOUND_KEEP_ROUNDS" ] && return 0
+    if [ "$fails" -ge 3 ]; then sleep 60; else sleep "$every"; fi
+  done
+}
 case $1 in
-  start)
-    [ -e /dev/snd/controlC0 ] || { echo "walpad-sound: no sound card"; exit 0; }
-    command -v pulseaudio >/dev/null 2>&1 || { echo "walpad-sound: pulseaudio is not installed"; exit 0; }
-    running && { echo "walpad-sound: already running"; exit 0; }
-    # system mode drops to the pulse user (created by build_rootfs.sh: apk runs with --no-scripts)
-    id pulse >/dev/null 2>&1 || { echo "walpad-sound: no pulse user"; exit 1; }
-    mkdir -p /run/pulse /var/lib/pulse
-    chown pulse:pulse /run/pulse /var/lib/pulse
-    chmod 755 /run/pulse
-    chgrp audio /dev/snd/* 2>/dev/null; chmod 660 /dev/snd/* 2>/dev/null
-    rm -f /run/pulse/pid /run/pulse/native
-    pulseaudio --system --daemonize=yes --disallow-exit --exit-idle-time=-1 >> /var/log/pulseaudio.out 2>&1
-    i=0; while [ $i -lt 20 ] && ! running; do sleep 0.5; i=$((i + 1)); done
-    if running; then
-      chmod 777 /run/pulse/native 2>/dev/null
-      # the stored level (walpad-core writes /var/lib/walpad/volume as "<percent> <muted>")
-      if [ -r /var/lib/walpad/volume ]; then
-        set -- $(cat /var/lib/walpad/volume 2>/dev/null)
-        [ -n "$1" ] && walpad-volume apply "$1" "${2:-0}" >/dev/null 2>&1
-      fi
-      if command -v parec >/dev/null 2>&1 && command -v aplay >/dev/null 2>&1; then
-        pkill -f "parec.*walpad.monitor" 2>/dev/null; pkill -x parec 2>/dev/null; pkill -x aplay 2>/dev/null
-        ( setsid sh -c 'echo $$ > /run/pulse/bridge.pid; while timeout 3 pactl info >/dev/null 2>&1; do nice -n -11 parec -s unix:/run/pulse/native -d walpad.monitor --raw --rate=44100 --channels=2 --format=s16le --latency-msec=100 | nice -n -11 aplay -D hw:0,0 -f S16_LE -r 44100 -c 2 -t raw --period-size=1024 --buffer-size=8192; sleep 1; done' >> /var/log/walpad-audio-bridge.log 2>&1 < /dev/null & )
-      fi
-      echo "walpad-sound: up"
-    else
-      echo "walpad-sound: pulseaudio did not come up (see /run/pulse/pulseaudio.log)"; exit 1
-    fi ;;
-  stop)
-    [ -r /run/pulse/bridge.pid ] && kill "$(cat /run/pulse/bridge.pid)" 2>/dev/null
-    rm -f /run/pulse/bridge.pid
-    pkill -f "parec.*walpad.monitor" 2>/dev/null
-    pkill -x parec 2>/dev/null; pkill -x aplay 2>/dev/null
-    timeout 5 pactl exit 2>/dev/null; sleep 1
-    pkill -x pulseaudio 2>/dev/null; echo "walpad-sound: stopped" ;;
+  start) do_start ;;
+  stop) do_stop ;;
   status)
-    if running; then echo "walpad-sound: running"; timeout 3 pactl list short sinks 2>/dev/null; else echo "walpad-sound: not running"; exit 1; fi ;;
-  *) echo "usage: walpad-sound start|stop|status" >&2; exit 2 ;;
+    if running && bridge_alive; then echo "walpad-sound: running"; timeout 3 pactl list short sinks 2>/dev/null
+    elif running; then echo "walpad-sound: server running, bridge down"; exit 1
+    else echo "walpad-sound: not running"; exit 1; fi ;;
+  keep) do_keep ;;
+  *) echo "usage: walpad-sound start|stop|status|keep" >&2; exit 2 ;;
 esac

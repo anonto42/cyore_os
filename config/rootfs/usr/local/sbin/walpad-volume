@@ -7,6 +7,9 @@
 #   mute / unmute
 #   apply N 0|1      volume and mute in one call (what walpad-core runs)
 #   test             1 s 440 Hz tone at 44.1 kHz through the DEFAULT sink only (never raw hw)
+#   restart          manual "run the sound driver" (owner request 2026-11-17): re-assert the codec routing
+#                    (it is reset when the panel/PMIC powers down), then restart PulseAudio and its
+#                    parec|aplay bridge.  Keeps the owner's jack override.  Bounded; safe to repeat.
 # Backend 1: the PulseAudio sink (software volume, any percentage).  Backend 2, when no sound server
 # answers: the codec's Lineout PGA gain (enumerated 0..19, 8 = 0 dB; we use 0..8, 0 = silent), which is
 # coarse.  Playback never goes through raw hw:0,0 at other rates (it hung the tablet): see asound.conf.
@@ -100,6 +103,17 @@ cmd_test() {
   fi
 }
 
+cmd_restart() {
+  r=speaker; mic=builtin
+  case $(cat "${WALPAD_JACK_FILE:-${WALPAD_VOLUME_ROOT:-}/var/lib/walpad/jack-force}" 2>/dev/null) in
+    headphones) r=headphone ;;
+    headset) r=headphone; mic=headset ;;
+  esac
+  timeout 20 walpad-audio jack "$r" "$mic" >/dev/null 2>&1
+  timeout 15 walpad-sound stop >/dev/null 2>&1
+  timeout 30 walpad-sound start
+}
+
 case $1 in
   get) cmd_get ;;
   set)
@@ -124,5 +138,6 @@ case $1 in
     num "$2" && case $3 in 0|1) true;; *) false;; esac || { echo "usage: walpad-volume apply 0-100 0|1" >&2; exit 2; }
     cmd_apply "$2" "$3" ;;
   test) cmd_test ;;
-  *) echo "usage: walpad-volume get|set N|up [N]|down [N]|mute|unmute|apply N 0|1|test" >&2; exit 2 ;;
+  restart) cmd_restart ;;
+  *) echo "usage: walpad-volume get|set N|up [N]|down [N]|mute|unmute|apply N 0|1|test|restart" >&2; exit 2 ;;
 esac

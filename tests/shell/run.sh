@@ -679,6 +679,12 @@ grep -q "^paplay" "$VB/calls" && bad "vol: no paplay without a server" present a
 touch "$VB/nomixer"; OUT=$(vol get | tr '\n' ' '); eq "vol: none get" "$OUT" "volume=0 muted=0 available=0 backend=none "
 vol get >/dev/null; eq "vol: none get exits 1" "$?" 1
 vol set 40 >/dev/null; eq "vol: none set exits 1" "$?" 1
+# restart: re-assert the codec routing (keeping the jack override), then stop + start the sound server
+for n in walpad-audio walpad-sound; do printf '#!/bin/sh\necho "%s $*" >> "$VB/rcalls"\n' "$n" > "$VB/bin/$n"; chmod +x "$VB/bin/$n"; done
+rm -f "$VB/rcalls"; WALPAD_JACK_FILE=$VB/nojack vol restart >/dev/null
+eq "vol: restart routes the speaker, then stops and starts the sound server" "$(tr '\n' '|' < "$VB/rcalls")" "walpad-audio jack speaker builtin|walpad-sound stop|walpad-sound start|"
+echo headset > "$VB/jack"; rm -f "$VB/rcalls"; WALPAD_JACK_FILE=$VB/jack vol restart >/dev/null
+eq "vol: restart keeps the headset override" "$(head -n 1 "$VB/rcalls")" "walpad-audio jack headphone headset"
 # a hanging pactl is cut by the timeout
 rm -f "$VB/nopulse" "$VB/nomixer"
 printf '#!/bin/sh\nsleep 20\n' > "$VB/bin/pactl"; chmod +x "$VB/bin/pactl"
@@ -688,6 +694,31 @@ t0=$(date +%s); WALPAD_VOLUME_TIMEOUT=1 PATH=$VB/bin:$PATH WALPAD_VOLUME_FILE=$V
 for p in pulseaudio pulseaudio-utils; do case " $(WALPAD_PRINT_PKGS=1 bash scripts/build_rootfs.sh) " in *" $p "*) ok "image has $p";; *) bad "image has $p" missing present;; esac; done
 case " $(WALPAD_PRINT_PKGS=1 bash scripts/build_rootfs.sh) " in *" pulseaudio-alsa "*|*" alsa-plugins-pulse "*) bad "no ALSA-to-pulse default (would loop with the pulse sink)" present absent;; *) ok "no ALSA-to-pulse default";; esac
 sh -n "$S/walpad-sound" && ok "syntax walpad-sound" || bad "syntax walpad-sound" error ok
+# walpad-sound start/keep/stop with fake pulseaudio/pactl/parec/aplay (owner request 2026-11-26: sound always available)
+SB=$T/sound; mkdir -p "$SB/bin" "$SB/dev/snd" "$SB/run" "$SB/log" "$SB/other"; : > "$SB/dev/snd/controlC0"
+printf '#!/bin/sh\necho start >> "%s/pa.calls"; : > "%s/up"\n' "$SB" "$SB" > "$SB/bin/pulseaudio"
+printf '#!/bin/sh\ncase $1 in exit) rm -f "%s/up";; *) [ -e "%s/up" ];; esac\n' "$SB" "$SB" > "$SB/bin/pactl"
+printf '#!/bin/sh\nexec sleep 30\n' > "$SB/bin/parec"; printf '#!/bin/sh\nexec cat >/dev/null\n' > "$SB/bin/aplay"
+printf '#!/bin/sh\nexit 0\n' > "$SB/bin/id"; printf '#!/bin/sh\nexit 0\n' > "$SB/bin/walpad-volume"
+printf '#!/bin/sh\nexec sleep 30\n' > "$SB/other/aplay"; chmod +x "$SB"/bin/* "$SB/other/aplay"
+snd() { PATH=$SB/bin:$PATH WALPAD_SOUND_RUN=$SB/run WALPAD_SOUND_ROOT=$SB WALPAD_SOUND_LOG=$SB/log WALPAD_SOUND_KEEP_ROUNDS=1 WALPAD_SOUND_KEEP_S=0 sh "$S/walpad-sound" "$@" 2>/dev/null; }
+"$SB/other/aplay" & OTHER=$!
+snd keep >/dev/null
+eq "sound: keep starts the server once" "$(wc -l < "$SB/pa.calls" | tr -d ' ')" 1
+snd status >/dev/null; eq "sound: server + bridge running after keep" "$?" 0
+kill -TERM "-$(cat "$SB/run/bridge.pid")" 2>/dev/null; sleep 0.3
+snd status >/dev/null; eq "sound: status fails when the bridge died" "$?" 1
+snd keep >/dev/null
+snd status >/dev/null; eq "sound: keep brings the bridge back" "$?" 0
+eq "sound: ... without restarting a healthy server" "$(wc -l < "$SB/pa.calls" | tr -d ' ')" 1
+rm -f "$SB/up"; snd keep >/dev/null
+eq "sound: keep restarts a dead server" "$(wc -l < "$SB/pa.calls" | tr -d ' ')" 2
+B=$(cat "$SB/run/bridge.pid"); snd stop >/dev/null; sleep 0.3
+kill -0 "$B" 2>/dev/null && bad "sound: stop ends the bridge" alive gone || ok "sound: stop ends the bridge"
+kill -0 "$OTHER" 2>/dev/null && ok "sound: stop leaves other aplay processes alone" || bad "sound: stop leaves other aplay processes alone" killed alive
+kill "$OTHER" 2>/dev/null
+rm "$SB/dev/snd/controlC0"; eq "sound: keep exits when there is no sound card" "$(snd keep)" "walpad-sound: keep: nothing to supervise"
+grep -q 'walpad-sound keep' config/rootfs/sbin/walpad-init && ok "init keeps the sound server up (walpad-sound keep)" || bad "init keeps the sound server up" missing present
 for f in "$PWD"/config/rootfs/etc/pulse/daemon.conf "$PWD"/config/rootfs/etc/pulse/system.pa "$PWD"/config/rootfs/etc/pulse/client.conf; do
   [ -f "$f" ] && ok "image ships ${f#*/rootfs}" || bad "image ships ${f#*/rootfs}" missing present
 done
