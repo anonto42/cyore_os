@@ -703,6 +703,7 @@ cat > "$VB/bin/pactl" <<'EOF'
 #!/bin/sh
 echo "pactl $*" >> "$VB/calls"
 [ -f "$VB/nopulse" ] && exit 1
+if [ "$1 $2" = "list sinks" ]; then cat "$VB/sinks_short" 2>/dev/null; exit 0; fi
 case $1 in
   info) echo "Server Name: pulseaudio" ;;
   get-sink-volume) echo "Volume: front-left: 26214 /  $(cat "$VB/vol")% / -11.93 dB,   front-right: 26214 /  $(cat "$VB/vol")% / -11.93 dB"; echo "        balance 0.00" ;;
@@ -783,6 +784,15 @@ rm -f "$VB/rcalls"; CYORE_JACK_FILE=$VB/nojack vol restart >/dev/null
 eq "vol: restart routes the speaker, then stops and starts the sound server" "$(tr '\n' '|' < "$VB/rcalls")" "cyore-audio jack speaker builtin|cyore-sound stop|cyore-sound start|"
 echo headset > "$VB/jack"; rm -f "$VB/rcalls"; CYORE_JACK_FILE=$VB/jack vol restart >/dev/null
 eq "vol: restart keeps the headset override" "$(head -n 1 "$VB/rcalls")" "cyore-audio jack headphone headset"
+# playing: Sleep's music exception (owner request 2026-11-26) -- a RUNNING sink means audio is
+# flowing; a sink that merely exists (IDLE/SUSPENDED, e.g. a paused player) does not count
+rm -f "$VB/nopulse"
+printf '0\tnullsink\tmodule-null-sink.c\ts16le 2ch 44100Hz\tIDLE\n' > "$VB/sinks_short"
+vol playing; eq "vol: not playing (sink idle)" "$?" 1
+printf '0\tnullsink\tmodule-null-sink.c\ts16le 2ch 44100Hz\tRUNNING\n' > "$VB/sinks_short"
+vol playing; eq "vol: playing (sink running)" "$?" 0
+: > "$VB/nopulse"; vol playing; eq "vol: no sound server -> not playing" "$?" 1
+rm -f "$VB/nopulse"
 # a hanging pactl is cut by the timeout
 rm -f "$VB/nopulse" "$VB/nomixer"
 printf '#!/bin/sh\nsleep 20\n' > "$VB/bin/pactl"; chmod +x "$VB/bin/pactl"

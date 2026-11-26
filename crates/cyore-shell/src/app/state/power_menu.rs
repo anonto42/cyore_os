@@ -76,8 +76,9 @@ impl App {
         self.model.overlay = None;
         out.cmd(Cmd::PowerMenuState(false));
         match i {
-            0 if self.model.connected => out.cmd(Cmd::ScreenOff),
-            1 | 2 if self.model.connected => out.cmd(Cmd::Power { poweroff: i == 2 }),
+            0 if self.model.connected => out.cmd(Cmd::Sleep),
+            1 if self.model.connected => out.cmd(Cmd::ScreenOff),
+            2 | 3 if self.model.connected => out.cmd(Cmd::Power { poweroff: i == 3 }),
             _ => {}
         }
     }

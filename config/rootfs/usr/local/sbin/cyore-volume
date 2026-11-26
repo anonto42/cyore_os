@@ -10,6 +10,8 @@
 #   restart          manual "run the sound driver" (owner request 2026-11-17): re-assert the codec routing
 #                    (it is reset when the panel/PMIC powers down), then restart PulseAudio and its
 #                    parec|aplay bridge.  Keeps the owner's jack override.  Bounded; safe to repeat.
+#   playing          exit 0 iff a sink is actually flowing audio right now (Sleep's music
+#                    exception, owner request 2026-11-26); exit 1 otherwise, including no server.
 # Backend 1: the PulseAudio sink (software volume, any percentage).  Backend 2, when no sound server
 # answers: the codec's Lineout PGA gain (enumerated 0..19, 8 = 0 dB; we use 0..8, 0 = silent), which is
 # coarse.  Playback never goes through raw hw:0,0 at other rates (it hung the tablet): see asound.conf.
@@ -103,6 +105,14 @@ cmd_test() {
   fi
 }
 
+cmd_playing() {   # Sleep's music exception (owner request 2026-11-26): exit 0 iff a sink is
+  # actually flowing audio right now.  The standard PulseAudio signal for this is the sink's own
+  # state (RUNNING only while audio flows; a paused/corked stream leaves the sink IDLE even though
+  # its sink-input still exists), not just "is there a sink-input" -- the same check desktop power
+  # managers use before refusing to suspend.
+  pa list sinks short 2>/dev/null | grep -q '[[:space:]]RUNNING\([[:space:]]\|$\)'
+}
+
 cmd_restart() {
   r=speaker; mic=builtin
   case $(cat "${CYORE_JACK_FILE:-${CYORE_VOLUME_ROOT:-}/var/lib/cyore/jack-force}" 2>/dev/null) in
@@ -139,5 +149,6 @@ case $1 in
     cmd_apply "$2" "$3" ;;
   test) cmd_test ;;
   restart) cmd_restart ;;
-  *) echo "usage: cyore-volume get|set N|up [N]|down [N]|mute|unmute|apply N 0|1|test|restart" >&2; exit 2 ;;
+  playing) cmd_playing ;;
+  *) echo "usage: cyore-volume get|set N|up [N]|down [N]|mute|unmute|apply N 0|1|test|restart|playing" >&2; exit 2 ;;
 esac

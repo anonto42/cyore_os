@@ -21,6 +21,9 @@ pub struct Cfg {
     pub charge_limit_pct: u8,
     /// Maximum charger input current in mA (500, 1000, 1500, 2000; default 1500).
     pub charge_current_ma: u32,
+    /// Keep awake / skip sleep while charging (owner request 2026-11-26, Android-style).
+    #[serde(alias = "keep_awake_while_charging")]
+    pub stay_awake_while_charging: bool,
 }
 impl Default for Cfg {
     fn default() -> Self {
@@ -32,6 +35,7 @@ impl Default for Cfg {
             charge_mode: "smart".into(),
             charge_limit_pct: 85,
             charge_current_ma: 1500,
+            stay_awake_while_charging: false,
         }
     }
 }

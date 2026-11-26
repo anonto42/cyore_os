@@ -33,6 +33,16 @@ fn charger_online_means_charging_and_the_estimate_drops_the_charge_voltage() {
 }
 
 #[test]
+fn stay_awake_while_charging_cfg_deserialization() {
+    let cfg1: Cfg = serde_json::from_str(r#"{"stay_awake_while_charging": true}"#).unwrap();
+    assert!(cfg1.stay_awake_while_charging);
+    let cfg2: Cfg = serde_json::from_str(r#"{"keep_awake_while_charging": true}"#).unwrap();
+    assert!(cfg2.stay_awake_while_charging);
+    let cfg3: Cfg = serde_json::from_str(r#"{}"#).unwrap();
+    assert!(!cfg3.stay_awake_while_charging);
+}
+
+#[test]
 fn rule1_estimate_table() {
     for (cap, mv, want) in [
         (Some(80), Some(3000), (Some(80), BatterySource::Gauge)),

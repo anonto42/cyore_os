@@ -62,6 +62,10 @@ fn lock_clear_removes_the_lock_without_a_core_and_without_a_pin() {
         build_request(&s(&["lock-now"])).unwrap(),
         ("lock_now".into(), Value::Null)
     );
+    assert_eq!(
+        build_request(&s(&["sleep"])).unwrap(),
+        ("sleep".into(), Value::Null)
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 

@@ -5,6 +5,7 @@ pub const COMMAND_NAMES: &[&str] = &[
     "subscribe",
     "get_status",
     "screen",
+    "sleep",
     "set_brightness",
     "rotate",
     "wifi_scan",
@@ -97,6 +98,7 @@ pub const COMMAND_NAMES: &[&str] = &[
 /// Commands without arguments.
 pub(super) const NO_ARG_COMMANDS: &[&str] = &[
     "get_status",
+    "sleep",
     "wifi_scan",
     "wifi_list_saved",
     "wifi_disconnect",

@@ -1459,10 +1459,11 @@ fn menu_armed(app: &App) -> Option<usize> {
         _ => None,
     }
 }
-const ITEM_SCREEN_OFF: usize = 0;
-const ITEM_RESTART: usize = 1;
-const ITEM_SHUTDOWN: usize = 2;
-const ITEM_CANCEL: usize = 3;
+const ITEM_SLEEP: usize = 0;
+const ITEM_SCREEN_OFF: usize = 1;
+const ITEM_RESTART: usize = 2;
+const ITEM_SHUTDOWN: usize = 3;
+const ITEM_CANCEL: usize = 4;
 
 #[test]
 fn long_power_opens_the_menu_with_cancel_focused_and_tells_the_core() {
@@ -1505,20 +1506,15 @@ fn volume_keys_move_the_focus_and_wrap() {
     let mut app = online();
     hw_key(&mut app, ShellInput::PowerMenuOpen, 1000);
     hw_key(&mut app, ShellInput::VolumeDown, 1100);
-    assert_eq!(
-        menu_focus(&app),
-        Some(ITEM_SCREEN_OFF),
-        "down wraps past Cancel"
-    );
+    assert_eq!(menu_focus(&app), Some(ITEM_SLEEP), "down wraps past Cancel");
+    hw_key(&mut app, ShellInput::VolumeDown, 1150);
+    assert_eq!(menu_focus(&app), Some(ITEM_SCREEN_OFF));
     hw_key(&mut app, ShellInput::VolumeDown, 1200);
     assert_eq!(menu_focus(&app), Some(ITEM_RESTART));
     hw_key(&mut app, ShellInput::VolumeUp, 1300);
     hw_key(&mut app, ShellInput::VolumeUp, 1400);
-    assert_eq!(
-        menu_focus(&app),
-        Some(ITEM_CANCEL),
-        "up wraps before Screen off"
-    );
+    hw_key(&mut app, ShellInput::VolumeUp, 1450);
+    assert_eq!(menu_focus(&app), Some(ITEM_CANCEL), "up wraps before Sleep");
     // keys do nothing without a menu
     let mut closed = online();
     assert!(hw_key(&mut closed, ShellInput::VolumeDown, 5)
@@ -1539,10 +1535,18 @@ fn short_power_press_activates_the_focused_item() {
     assert_eq!(out.cmds, vec![Cmd::PowerMenuState(false)]);
     assert!(app.model.overlay.is_none());
 
-    // Screen off: one press, no confirmation
+    // Sleep: one press, no confirmation
     hw_key(&mut app, ShellInput::PowerMenuOpen, 2000);
-    hw_key(&mut app, ShellInput::VolumeDown, 2100); // Cancel -> Screen off
+    hw_key(&mut app, ShellInput::VolumeDown, 2100); // Cancel -> Sleep
     let out = hw_key(&mut app, ShellInput::PowerShort, 2200);
+    assert_eq!(out.cmds, vec![Cmd::PowerMenuState(false), Cmd::Sleep]);
+    assert!(app.model.overlay.is_none());
+
+    // Screen off: one press, no confirmation
+    hw_key(&mut app, ShellInput::PowerMenuOpen, 3000);
+    hw_key(&mut app, ShellInput::VolumeDown, 3100); // Cancel -> Sleep
+    hw_key(&mut app, ShellInput::VolumeDown, 3150); // Sleep -> Screen off
+    let out = hw_key(&mut app, ShellInput::PowerShort, 3200);
     assert_eq!(out.cmds, vec![Cmd::PowerMenuState(false), Cmd::ScreenOff]);
     assert!(app.model.overlay.is_none());
 }
@@ -1656,7 +1660,7 @@ fn power_menu_geometry_is_560_wide_centred_and_touchable_in_both_orientations() 
             .iter()
             .filter(|(_, t)| matches!(t, Target::PowerItem(_)))
             .collect();
-        assert_eq!(hits.len(), 4);
+        assert_eq!(hits.len(), 5);
         for (r, _) in &hits {
             assert!(r.h >= TOUCH_MIN, "{r:?}");
             assert_eq!(r.w + 2 * SP_5, 560, "sheet is 560 wide");

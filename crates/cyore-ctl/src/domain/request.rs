@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 pub const USAGE: &str = "usage: cyore-ctl <command>
   status                          show device status (JSON)
   screen on|off|toggle
+  sleep                           toggle Sleep (same as short power-key press)
   brightness N|+N|-N              native units 0-255
   volume N|+N|-N                  output volume in percent (0-100)
   mute on|off
@@ -50,6 +51,7 @@ pub fn build_request(args: &[String]) -> Result<(String, Value), String> {
     Ok(match a.first().copied() {
         Some("status") => ("get_status".into(), Value::Null),
         Some("screen") => ("screen".into(), json!({"mode": need(1)?})),
+        Some("sleep") => ("sleep".into(), Value::Null),
         Some("rotate") => ("rotate".into(), json!({"mode": need(1)?})),
         Some("brightness") => {
             let s = need(1)?;

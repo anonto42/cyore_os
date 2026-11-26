@@ -39,7 +39,7 @@ session_pids() {
   found=""
   for d in "$PROC"/[0-9]*; do
     pid=${d##*/}
-    comm=$(cat "$d/comm" 2>/dev/null) || continue
+    read -r comm < "$d/comm" 2>/dev/null || continue
     for name in $SESSION_NAMES; do [ "$comm" = "$name" ] && { found="$found $pid"; break; }; done
   done
   for pid in "$@"; do
@@ -52,7 +52,16 @@ session_pids() {
     for d in "$PROC"/[0-9]*; do
       pid=${d##*/}
       case " $found " in *" $pid "*) continue ;; esac
-      ppid=$(sed -n 's/^PPid:[[:space:]]*//p' "$d/status" 2>/dev/null)
+      ppid=""
+      while IFS=: read -r key val; do
+        case $key in PPid*)
+          # trim leading tabs and spaces
+          val=${val#	}; val=${val# }; val=${val%%[[:space:]]*}
+          ppid=$val
+          break
+          ;;
+        esac
+      done < "$d/status" 2>/dev/null
       case " $found " in *" $ppid "*) found="$found $pid"; grown=1 ;; esac
     done
     [ $grown = 1 ] || break

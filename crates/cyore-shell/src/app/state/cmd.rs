@@ -25,6 +25,8 @@ pub enum Cmd {
     /// Show the clipboard history list (seltools.rs). Shell-local like the mouse pad.
     ClipboardShow,
     ScreenOff,
+    /// Toggle Sleep (owner request 2026-11-26): same as a short power-key press.
+    Sleep,
     /// The Back control (dock button): the core sends Alt+Left or Esc to the focused window.
     Back,
     Launch(String),

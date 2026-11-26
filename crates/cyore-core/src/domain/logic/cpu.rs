@@ -23,6 +23,8 @@ pub struct Cfg {
     pub idle_max_khz: u32,
     /// Idle reverts to Active when the 1-minute load average rises above this (a task is busy
     /// even though nothing has been touched, e.g. video playback with no hardware decode path).
+    /// Default 14.0 because MTK MT6765 kernel has 11 kernel threads permanently in uninterruptible
+    /// sleep (D state), establishing a baseline idle load average of ~11.2 - 11.5.
     pub idle_loadavg_max: f64,
 }
 impl Default for Cfg {
@@ -30,7 +32,7 @@ impl Default for Cfg {
         Cfg {
             idle_after_s: 3,
             idle_max_khz: 1_200_000,
-            idle_loadavg_max: 1.5,
+            idle_loadavg_max: 14.0,
         }
     }
 }

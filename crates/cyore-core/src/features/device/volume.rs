@@ -90,6 +90,22 @@ impl Volume {
         self.st
     }
 
+    /// Check whether any audio sink is currently RUNNING (exit 0 from `cyore-volume playing`).
+    pub fn is_playing(&self) -> bool {
+        let mut cmd = Command::new(&self.script);
+        cmd.arg("playing")
+            .env_clear()
+            .env("PATH", PATH)
+            .env("HOME", "/root")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        if let Some(b) = &self.base {
+            cmd.env("CYORE_VOLUME_ROOT", b);
+        }
+        cmd.status().is_ok_and(|s| s.success())
+    }
+
     /// `volume_test`: play the 1 s tone through the default sink. False while one is still playing.
     pub fn test_tone(&mut self, now: Instant) -> Result<bool, String> {
         if self.tone.is_some() {

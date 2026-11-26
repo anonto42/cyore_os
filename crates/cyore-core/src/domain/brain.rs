@@ -129,21 +129,24 @@ impl Brain {
             gesture::Out::Wheel { button, ctrl } => Effect::Wheel { button, ctrl },
         }));
     }
+    /// Toggle Sleep: the same thing a short power-key press does, also used by the shell's power
+    /// menu / an IPC `sleep` command. Entering: we were on, this turns the screen off. Waking: we
+    /// were off (or dim), this turns it back on. The idle timeout and a plain IPC `screen`
+    /// command call `screen()` directly and never go through here, so they never enter or leave
+    /// Sleep on their own.
+    pub fn toggle_sleep(&mut self, now: Ms, out: &mut Vec<Effect>) {
+        let was_on = self.screen.state() != ScreenState::Off;
+        Self::screen_effects(self.screen.screen(ScreenMode::Toggle, now), out);
+        if self.screen.state() == ScreenState::Off {
+            out.push(Effect::LockNow);
+        }
+        out.push(Effect::Sleep(was_on));
+    }
+
     fn power_effects(&mut self, a: Vec<pk::Act>, now: Ms, out: &mut Vec<Effect>) {
         for x in a {
             match x {
-                pk::Act::ToggleScreen => {
-                    // entering Sleep: we were on, this press turns the screen off. Waking from it:
-                    // we were off (or dim), this press turns it back on. Only the power key emits
-                    // this; the idle timeout and an IPC `screen` command call `screen()` directly
-                    // and never go through here, so they never enter or leave Sleep on their own.
-                    let was_on = self.screen.state() != ScreenState::Off;
-                    Self::screen_effects(self.screen.screen(ScreenMode::Toggle, now), out);
-                    if self.screen.state() == ScreenState::Off {
-                        out.push(Effect::LockNow);
-                    }
-                    out.push(Effect::Sleep(was_on));
-                }
+                pk::Act::ToggleScreen => self.toggle_sleep(now, out),
                 pk::Act::WakeScreen => {
                     Self::screen_effects(self.screen.screen(ScreenMode::On, now), out)
                 }

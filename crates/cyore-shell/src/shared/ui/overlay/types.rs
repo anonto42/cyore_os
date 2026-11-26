@@ -97,11 +97,12 @@ impl Overlay {
 }
 
 /// Items of the power menu: (label, needs two taps).
-pub const POWER_ITEMS: [(&str, bool); 4] = [
+pub const POWER_ITEMS: [(&str, bool); 5] = [
+    ("Sleep", false),
     ("Screen off", false),
     ("Restart", true),
     ("Shut down", true),
     ("Cancel", false),
 ];
 /// Index of Cancel: the focus when the menu opens.
-pub const POWER_CANCEL: usize = 3;
+pub const POWER_CANCEL: usize = 4;

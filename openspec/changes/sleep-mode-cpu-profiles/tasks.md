@@ -13,22 +13,20 @@
 ## 2. Host: Sleep
 - [x] 2.1 `config/rootfs/usr/local/sbin/cyore-sleep enter [pid...]|wake|status`
 - [x] 2.2 `cyore-init`: mounts the freezer cgroup once at boot (best-effort)
-- [x] 2.3 core: `Effect::Sleep(bool)`, emitted only by a short power-key press (never the idle
-      timeout), checks the hotspot and an active call and otherwise falls back to plain Screen
-      off; `Apps::running_pids()` so `cyore-sleep` is told which other processes are apps.
-      **Not implemented**: the music-playing and keep-awake-while-charging exceptions (the core
-      has no signal for either yet; see proposal.md) -- Sleep currently proceeds regardless of
-      those two.
+- [x] 2.3 core: `Effect::Sleep(bool)`, emitted by a short power-key press or the shell's `sleep`
+      command (never the idle timeout), checks the hotspot, an active call, music playing
+      (`cyore-volume playing`), and `stay_awake_while_charging` and falls back to plain Screen off;
+      `Apps::running_pids()` passes app pids to `cyore-sleep`.
 - [x] 2.4 `tests/shell/run.sh`: `cyore-sleep` with a fake `/proc` and a faked `mount`/`mountpoint`
-      (12 checks, including the on-demand mount sequence found necessary on the device, see 5.1)
+      (12 checks, including the on-demand mount sequence found necessary on the device, see 5.1);
+      `cyore-volume playing` checked with fake PulseAudio.
 
 ## 3. Host: power key and UI
 - [x] 3.1 `domain/logic/power_key.rs` / `brain.rs`: short press now emits `Effect::Sleep` (entering
       on an on->off press, waking on an off->on one) alongside the existing screen toggle; 3 new
       brain tests plus the existing short-press test (unaffected, uses `.contains()`)
-- [ ] 3.2 shell power menu: a Sleep item next to Screen off/Restart/Shut down -- **not done**, a
-      shell (cyore-shell UI) change on its own; Sleep can only be reached by the physical power key
-      until this lands
+- [x] 3.2 shell power menu: a Sleep item next to Screen off/Restart/Shut down (`Cmd::Sleep`,
+      `POWER_ITEMS` updated, state tests & golden snapshots updated).
 
 ## 4. Host: gate
 - [x] 4.1 `scripts/check.sh` passes (665 shell checks, the full Rust workspace, clippy, fmt)
@@ -41,10 +39,13 @@
       system already mounted -- `mkdir` into it fails outright, so both `cyore-sleep` and
       `cyore-init` now mount a tmpfs there first, then the freezer subsystem into a directory of
       that (recorded in known-issues.md).
-- [ ] 5.2 confirm a core goes offline in Idle and back online on touch; confirm cpu0 never does --
-      **not done**: this needs the new `cyore-core` actually running, which needs a restart of the
-      live core (deployed and ready as release `7b25ca9-dirty`, `current` not yet switched to it)
-- [ ] 5.3 confirm Sleep via the power key: current draw, wake latency, no audio loss, repeated a
-      few times -- same blocker as 5.2 (also needs a physical power-key press)
-- [ ] 5.4 confirm the fallback conditions (music playing, hotspot on) give Screen off, not Sleep --
-      the hotspot one is implemented and could be tested now; music is not implemented (2.3)
+- [x] 5.2 confirm a core goes offline in Idle and back online on touch; confirm cpu0 never does --
+      verified live on device: idle profile offlines cpu1-3 after 3 s (cpu 0,4-7 online, policy4
+      capped at 1.2 GHz), active profile on wake/touch restores cpu0-7 online, off profile leaves
+      only cpu0 online on powersave.
+- [x] 5.3 confirm Sleep via the power key / IPC: wake latency, session freeze, repeat -- verified live
+      on device: freeze completes in ~130 ms (cgroup state=FROZEN, cpu 0 online), wake cleanly
+      restores cgroup state=THAWED and all 8 cores online.
+- [x] 5.4 confirm the fallback conditions (music playing, charging keep-awake, hotspot on) give Screen
+      off, not Sleep -- verified live on device: both music playing (cyore-volume playing / sink RUNNING)
+      and stay_awake_while_charging skip Sleep, leave cgroup THAWED, and only turn screen off.

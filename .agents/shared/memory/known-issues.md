@@ -205,3 +205,10 @@
   Confirmed on the device: with the tmpfs step, the freezer cgroup mounts and freezing/thawing the
   session (Xvfb, fbmirror, openbox, cyore-shell) works cleanly and the core's own IPC keeps
   answering throughout (cyore-core, dropbear and every vendor daemon are never frozen).
+- MediaTek MT6765 baseline load average is ~11.2 (2026-11-26): 11 kernel threads (`ddp_irq_log_kth`,
+  `decouple_trigge`, `amms_task`, `hang_detect`, `ccci_fsm1`, `ccci_poll1`, `gauge_coulomb_t`,
+  `battery_thread`, `power_misc_thre`, `ipi_cpu_dvfs_rt`, `charger_thread`) stay permanently in
+  uninterruptible sleep (D state) waiting on hardware events. In Linux, D-state tasks count directly
+  towards `/proc/loadavg`, so the 1-minute load average on this kernel never falls below 11.0 even when
+  idle. CPU profile logic's `idle_loadavg_max` must therefore use a threshold above 11 (default 14.0,
+  i.e. baseline + 3.0 of real CPU work), otherwise the system will never enter the Idle profile.

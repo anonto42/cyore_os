@@ -22,6 +22,7 @@ impl Cmd {
             Cmd::MousePadHide => ("mouse_pad", json!({"mode": "hide"})),
             Cmd::ClipboardShow => ("clipboard", json!({"mode": "show"})),
             Cmd::ScreenOff => ("screen", json!({"mode": "off"})),
+            Cmd::Sleep => ("sleep", Value::Null),
             Cmd::Back => ("back", Value::Null),
             Cmd::Launch(id) => ("launch", json!({"app": id})),
             Cmd::LaunchFile { app, path } => {

@@ -37,6 +37,10 @@ pub enum Command {
     Screen {
         mode: ScreenMode,
     },
+    /// Sleep (owner request 2026-11-26): same as a short power-key press, for the shell's power
+    /// menu. Falls back to plain Screen off under the same conditions the power key does (a call
+    /// active, the hotspot on); never an error either way.
+    Sleep,
     SetBrightness(BrightnessArgs),
     Rotate {
         mode: RotateMode,

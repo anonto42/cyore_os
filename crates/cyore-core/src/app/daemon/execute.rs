@@ -28,6 +28,12 @@ impl Daemon {
                     json!({"screen": self.brain.screen.state(), "brightness": self.brain.screen.brightness()}),
                 )
             }
+            Command::Sleep => {
+                let mut fx = Vec::new();
+                self.brain.toggle_sleep(now, &mut fx);
+                self.apply(fx, true);
+                Ok(json!({"screen": self.brain.screen.state()}))
+            }
             Command::SetBrightness(args) => {
                 let req = match (args.value, args.delta) {
                     (Some(v), _) => st::Brightness::Absolute(v),

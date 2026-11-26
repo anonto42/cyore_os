@@ -18,3 +18,10 @@ fn output_fields() {
     assert_eq!(field(o, "backend"), Some("pulse"));
     assert_eq!(field(o, "nope"), None);
 }
+
+#[test]
+fn is_playing_returns_false_when_unsupported_or_not_running() {
+    let root = Root::new(std::path::PathBuf::from("/nonexistent"));
+    let vol = Volume::new(&root, Instant::now());
+    assert!(!vol.is_playing());
+}

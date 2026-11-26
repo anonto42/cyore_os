@@ -256,10 +256,9 @@ impl Daemon {
     /// same way the jack route is applied: `cyore-sleep` is quick and bounded, and nothing here
     /// currently shows the owner whether it is frozen (a status/UI follow-up).
     ///
-    /// Not yet checked (see proposal.md): music playing (the core has no such signal yet) and
-    /// keep-awake-while-charging (no setting yet exists for it). Only the hotspot and an active
-    /// call are checked; either one falls back to the plain Screen off the Backlight effect
-    /// already applied, by simply not also running `cyore-sleep enter`.
+    /// Fallback exceptions (see proposal.md): music playing, keep-awake-while-charging, the
+    /// hotspot, and an active call. Any of these falls back to the plain Screen off the Backlight
+    /// effect already applied, by simply not also running `cyore-sleep enter`.
     pub(super) fn apply_sleep(&mut self, entering: bool) {
         if !entering {
             self.spawn_simple("cyore-sleep", &["wake"]);
@@ -275,6 +274,17 @@ impl Daemon {
             cyore_proto::CallState::Idle | cyore_proto::CallState::Ended
         ) {
             eprintln!("cyore-core: sleep skipped (a call is active): screen off only");
+            return;
+        }
+        if self.volume.is_playing() {
+            eprintln!("cyore-core: sleep skipped (music is playing): screen off only");
+            return;
+        }
+        let raw = cyore_hw::battery::read_battery(&self.root);
+        if self.brain.batt_cfg.stay_awake_while_charging && raw.charger_online {
+            eprintln!(
+                "cyore-core: sleep skipped (keep awake while charging is on): screen off only"
+            );
             return;
         }
         let mut args: Vec<String> = vec!["enter".into()];
