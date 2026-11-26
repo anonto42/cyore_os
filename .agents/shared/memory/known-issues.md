@@ -162,3 +162,12 @@
   make this split, so a pre-existing, harmless `int`-vs-`void` `.remove` mismatch (present identically
   in both `mt6357` and `mt6358` codec drivers) only errors under the stand-in toolchain; suppress it
   in the build script's flags, don't "fix" source that builds fine on the real toolchain.
+- Process groups in scripts (2026-11-26): `kill -TERM -- -PGID` is rejected by both dash ("Illegal
+  number") and busybox ash ("invalid number '--'"); write `kill -TERM "-$PGID"`. A wrong form silently
+  kills only the loop and leaves parec/aplay running.
+- Host X tests (2026-11-26): killed test runs leave `/tmp/.X<n>-lock` files of dead Xvfb servers; a later
+  Xvfb on that display refuses to start, so walpad-core/walpad-shell X tests fail with "Connection
+  refused"/"Permission denied" only in full runs. Delete locks whose pid is dead, then rerun.
+- Hotspot state (2026-11-26): `walpad-hotspot status` only knows APs it started (state file in /run),
+  so an access point started by anything else is invisible to walpad-core; `walpad-hotspot guard`
+  (run by walpad-init) finds hostapd via /proc instead.
