@@ -165,7 +165,10 @@ int cmain(long *sp) {
             cur = nxt;
             if (!woke) { write_file("/sys/class/graphics/fb0/blank", "1"); msleep(40); write_file("/sys/class/graphics/fb0/blank", "0"); woke = 1; }
             inited = 1;
-            long now[2] = { 0, 0 }; sc3(SYS_clock_gettime, 0, now, 0);
+            /* CLOCK_MONOTONIC (1), not CLOCK_REALTIME (0): a wall-clock step backward (this runs
+             * before NTP+RTC sync completes at boot) must never make a window's elapsed time go
+             * negative and never close (/code-review, 2026-11-27). */
+            long now[2] = { 0, 0 }; sc3(SYS_clock_gettime, 1, now, 0);
             if (fps_tick(&fps, now[0] * 1000 + now[1] / 1000000)) {
                 say("fbmirror: "); say_long(fps.frames_done); say(" frames in "); say_long(fps.ms_done); say("ms\n");
             }

@@ -151,12 +151,25 @@ impl Brain {
         out.push(Effect::Sleep(was_on));
     }
 
+    /// A screen-on path other than `toggle_sleep` (the cover, an IPC `screen` command, the power
+    /// key's own long-press-wakes-for-the-menu case) just ran: if that left the screen lit while
+    /// `sleeping` was still set (/code-review, 2026-11-27), the session is still frozen even
+    /// though the display is on -- clear it and thaw, the same as the original 2026-11-26 fix for
+    /// touch/key wake intended, just scoped to these deliberate actions rather than passive input.
+    pub fn thaw_sleep_if_needed(&mut self, out: &mut Vec<Effect>) {
+        if self.sleeping && self.screen.state() != ScreenState::Off {
+            self.sleeping = false;
+            out.push(Effect::Sleep(false));
+        }
+    }
+
     fn power_effects(&mut self, a: Vec<pk::Act>, now: Ms, out: &mut Vec<Effect>) {
         for x in a {
             match x {
                 pk::Act::ToggleScreen => self.toggle_sleep(now, out),
                 pk::Act::WakeScreen => {
-                    Self::screen_effects(self.screen.screen(ScreenMode::On, now), out)
+                    Self::screen_effects(self.screen.screen(ScreenMode::On, now), out);
+                    self.thaw_sleep_if_needed(out);
                 }
                 pk::Act::ActivateMenuItem => out.push(Effect::PowerMenuActivate),
                 pk::Act::OpenPowerMenu => out.push(Effect::PowerMenuOpen),
@@ -180,7 +193,12 @@ impl Brain {
         probe: &mut dyn FnMut(i32, i32) -> gesture::Mode,
     ) -> Vec<Effect> {
         let mut out = Vec::new();
-        if self.cpu.on_activity(now) {
+        // Asleep (screen off, session frozen): a stray touch or key must not bump the CPU profile
+        // either (/code-review, 2026-11-27) -- it would otherwise go to Active and stay there for
+        // the rest of the sleep, since the screen never actually turns on to trigger the profile
+        // correction `tick()` does on a real screen-state change.
+        let asleep = self.sleeping && self.screen.state() == ScreenState::Off;
+        if !asleep && self.cpu.on_activity(now) {
             out.push(Effect::CpuProfile(self.cpu.profile()));
         }
         match role {
@@ -191,6 +209,7 @@ impl Brain {
                     out.push(Effect::Cover(closed));
                 }
                 Self::screen_effects(acts, &mut out);
+                self.thaw_sleep_if_needed(&mut out);
             }
             Role::Headset if ev.kind == EV_SW && ev.code == SW_HEADPHONE_INSERT => {
                 out.push(Effect::HeadsetPlug(ev.value != 0));
@@ -202,7 +221,14 @@ impl Brain {
             // Sleep wakes on the power key only (owner decision 2026-11-26): everything else
             // touch/key-related is swallowed here, before it can reach the touch fallback arm
             // below (which has no `ev.kind` guard of its own, so it would otherwise still run).
-            Role::Touch | Role::Key if self.sleeping => {}
+            // Also requires the screen to still be Off (/code-review, 2026-11-27): `sleeping`
+            // alone is not enough -- the cover, an IPC `screen` command or the power key's own
+            // long-press-wakes-for-the-menu path can all light the screen without going through
+            // `toggle_sleep`, and each of those now clears `sleeping` via `thaw_sleep_if_needed`,
+            // but this check is the backstop: input must never be swallowed once the screen is
+            // actually lit, whatever turned it on.
+            Role::Touch | Role::Key if self.sleeping && self.screen.state() == ScreenState::Off => {
+            }
             Role::Key | Role::Touch if ev.kind == EV_KEY || ev.kind == EV_ABS => {
                 let is_key = role == Role::Key;
                 let kind = if is_key && ev.kind == EV_ABS {
@@ -319,10 +345,10 @@ impl Brain {
     /// The `GESTURE_TICK` cap only applies while a finger is down or a fling runs
     /// (`gest.active()`); otherwise there is no pending gesture timer to check, so the screen
     /// being on is not by itself a reason to tick at 25 Hz forever.
-    pub fn poll_interval_ms(&self) -> Ms {
+    pub fn poll_interval_ms(&self, now: Ms) -> Ms {
         let base = self.power.poll_interval_ms();
-        if self.gest.active() {
-            base.min(GESTURE_TICK).min(TOUCH_TICK)
+        if self.gest.active() || self.gestures.active(now) {
+            base.min(TOUCH_TICK)
         } else if self.screen.state() == ScreenState::Off && base >= GESTURE_TICK {
             1000
         } else {

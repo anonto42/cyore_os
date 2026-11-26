@@ -19,6 +19,10 @@ impl Daemon {
                 let a = self.brain.screen.screen(mode, now);
                 let mut fx = Vec::new();
                 Brain::screen_effects(a, &mut fx);
+                // the screen could now be lit while `sleeping` is still set (/code-review,
+                // 2026-11-27): a plain IPC screen-on does not otherwise go through Brain's own
+                // wake paths, so it must clear it and thaw the session itself
+                self.brain.thaw_sleep_if_needed(&mut fx);
                 self.apply(fx, true);
                 // switching the screen off by hand locks at once (like the short power press)
                 if mode != ScreenMode::On && self.brain.screen.state() == ScreenState::Off {

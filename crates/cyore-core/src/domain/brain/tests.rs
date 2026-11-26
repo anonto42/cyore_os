@@ -159,6 +159,56 @@ fn only_the_power_key_wakes_from_sleep_a_touch_or_other_key_does_nothing() {
 }
 
 #[test]
+fn opening_the_cover_while_asleep_thaws_and_input_is_not_stuck() {
+    // /code-review 2026-11-27: `sleeping` was only ever cleared by toggle_sleep (the power key),
+    // but the cover, an IPC `screen` command and the power key's own long-press-wakes-for-the-menu
+    // path can all light the screen without going through it. Any of those must also thaw, or
+    // every subsequent touch/key stays silently swallowed forever even with the screen lit.
+    let mut b = brain();
+    b.on_event(Role::Key, &key(KEY_POWER, 1), 0);
+    b.on_event(Role::Key, &key(KEY_POWER, 0), 100); // enters Sleep
+    assert_eq!(b.screen.state(), ScreenState::Off);
+
+    let hall = InputEvent {
+        sec: 0,
+        usec: 0,
+        kind: EV_SW,
+        code: 0,
+        value: 0, // 0 = open
+    };
+    let fx = b.on_event(Role::Hall, &hall, 200);
+    assert_eq!(
+        b.screen.state(),
+        ScreenState::On,
+        "opening the cover wakes the screen"
+    );
+    assert!(fx.contains(&Effect::Sleep(false)), "must also thaw: {fx:?}");
+    assert!(
+        !b.sleeping,
+        "sleeping must be cleared once the screen is actually lit, or every later touch/key \
+         stays silently swallowed by the arm at line ~205 forever"
+    );
+}
+
+#[test]
+fn a_touch_while_asleep_does_not_leave_the_cpu_profile_stuck_active() {
+    // /code-review 2026-11-27: cpu.on_activity() ran unconditionally before the sleeping guard,
+    // so a stray touch while actually asleep bumped the CPU profile to Active and it never
+    // reverted (the screen never turns on, so tick()'s own screen-transition correction never
+    // fires either) -- defeating the Off profile's battery saving for the rest of the sleep.
+    let mut b = brain();
+    b.on_event(Role::Key, &key(KEY_POWER, 1), 0);
+    b.on_event(Role::Key, &key(KEY_POWER, 0), 100); // enters Sleep
+    assert_eq!(b.screen.state(), ScreenState::Off);
+
+    let fx = b.on_event(Role::Touch, &key(0, 1), 200);
+    assert!(
+        !fx.iter().any(|e| matches!(e, Effect::CpuProfile(_))),
+        "a stray touch while asleep must not touch the CPU profile either: {fx:?}"
+    );
+}
+
+#[test]
 fn a_dim_screen_also_enters_sleep_not_wakes() {
     // pressing power while merely dim (not fully On) must still be read as "was awake": entering
     // Sleep, not waking from it.
@@ -184,8 +234,26 @@ fn an_idle_screen_does_not_tick_at_the_gesture_rate_forever() {
     assert!(!b.gest.active());
     assert_eq!(b.screen.state(), ScreenState::On);
     assert_eq!(
-        b.poll_interval_ms(),
+        b.poll_interval_ms(0),
         400,
         "idle, no gesture: power_key's own 400ms, uncapped"
+    );
+}
+
+#[test]
+fn a_held_volume_key_still_ticks_fast_for_its_own_long_press_and_tap_window() {
+    // Regression (/code-review, 2026-11-27): the 40ms-tick fix only looked at the touch gesture
+    // engine (`gest`), not the volume-key one (`gestures`), so poll_interval_ms() fell back to
+    // the power key's 400ms while a volume key was held or within its double-tap window --
+    // long-press/multi-tap recognition, which key_gestures::Gestures::tick expects to be called
+    // every ~40ms, could fire up to ~360ms late.
+    let mut b = brain();
+    b.on_event(Role::Key, &key(KEY_VOLUMEDOWN, 1), 0);
+    assert_eq!(b.poll_interval_ms(10), TOUCH_TICK, "held: must tick fast");
+    b.on_event(Role::Key, &key(KEY_VOLUMEDOWN, 0), 60); // a short tap: opens the double-tap window
+    assert_eq!(
+        b.poll_interval_ms(70),
+        TOUCH_TICK,
+        "inside the tap window: must still tick fast"
     );
 }

@@ -269,7 +269,8 @@ impl Daemon {
             } else if self.live.is_some() {
                 self.pump_live();
                 let cap = if self.real_root() { 1000 } else { 40 };
-                let wait = self.brain.poll_interval_ms().clamp(10, cap);
+                let now = self.now_ms();
+                let wait = self.brain.poll_interval_ms(now).clamp(10, cap);
                 self.step(Duration::from_millis(wait));
             } else {
                 self.step(Duration::from_millis(200));

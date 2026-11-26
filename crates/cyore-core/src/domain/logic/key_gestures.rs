@@ -152,6 +152,14 @@ impl Gestures {
     pub fn note_wake(&mut self, now: Ms) {
         self.last_wake = Some(now);
     }
+    /// A volume key is held (long-press timing in progress) or a tap is waiting on its
+    /// double-tap window: the caller should tick fast (`Brain::poll_interval_ms`).
+    pub fn active(&self, now: Ms) -> bool {
+        self.up.down
+            || self.down.down
+            || (self.up.taps > 0 && now < self.up.deadline)
+            || (self.down.taps > 0 && now < self.down.deadline)
+    }
     /// wake-ts >= press time - 50 ms
     fn wake_after(&self, t: Ms) -> bool {
         self.last_wake.is_some_and(|w| w + 50 >= t)

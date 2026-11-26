@@ -42,7 +42,7 @@ pub fn present<C: Connection>(
     cv: &Canvas,
     damage: Rect,
 ) -> Result<(), XError> {
-    let start = std::time::Instant::now();
+    let start = fps::enabled().then(std::time::Instant::now);
     let bounds = cv.bounds();
     let x0 = damage.x.max(0).min(bounds.w) as usize;
     let y0 = damage.y.max(0).min(bounds.h) as usize;
@@ -75,19 +75,21 @@ pub fn present<C: Connection>(
     // waking fbmirror, so fast scrolls never present a torn half-frame.
     let _ = conn.get_input_focus().map(|c| c.reply());
     wake_fbmirror();
-    fps::tick(start.elapsed());
+    if let Some(start) = start {
+        fps::tick(start.elapsed());
+    }
     Ok(())
 }
 
 /// Frame-pacing instrumentation (owner audit 2026-11-26: no frame-time number existed anywhere
-/// in this pipeline). Off unless `CYORE_FPS` is set in the environment, so the one atomic load
-/// this costs on every present when disabled is the only overhead.
+/// in this pipeline). Off unless `CYORE_FPS` is set in the environment; `present()` only pays for
+/// the clock reads at all once `enabled()` says so, so the disabled cost really is one atomic load.
 mod fps {
-    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::sync::OnceLock;
     use std::time::{Duration, Instant};
 
-    fn enabled() -> bool {
+    pub fn enabled() -> bool {
         static ON: OnceLock<bool> = OnceLock::new();
         *ON.get_or_init(|| std::env::var_os("CYORE_FPS").is_some())
     }
@@ -101,18 +103,19 @@ mod fps {
     static FRAMES: AtomicU64 = AtomicU64::new(0);
     static BUSY_US: AtomicU64 = AtomicU64::new(0);
     static WINDOW_START_MS: AtomicU64 = AtomicU64::new(0);
+    /// Whether a window has ever been opened. `WINDOW_START_MS == 0` cannot mean this by itself:
+    /// 0 is also a legitimate `start().elapsed()` reading in the same millisecond `start()`'s
+    /// `OnceLock` first initializes (/code-review, 2026-11-27).
+    static OPENED: AtomicBool = AtomicBool::new(false);
 
     /// Call once per completed `present()`, with its wall-clock cost.
     pub fn tick(cost: Duration) {
-        if !enabled() {
-            return;
-        }
         let now_ms = start().elapsed().as_millis() as u64;
-        let window_start = WINDOW_START_MS.load(Ordering::Relaxed);
-        if window_start == 0 {
+        if !OPENED.swap(true, Ordering::Relaxed) {
             WINDOW_START_MS.store(now_ms, Ordering::Relaxed);
             return;
         }
+        let window_start = WINDOW_START_MS.load(Ordering::Relaxed);
         let frames = FRAMES.fetch_add(1, Ordering::Relaxed) + 1;
         let busy_us =
             BUSY_US.fetch_add(cost.as_micros() as u64, Ordering::Relaxed) + cost.as_micros() as u64;
