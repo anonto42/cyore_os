@@ -7,7 +7,7 @@ pub const USAGE: &str = "usage: walpad-ctl <command>
   volume N|+N|-N                  output volume in percent (0-100)
   mute on|off
   jack off|headphones|headset     force the headphone/mic route (no live jack detection on this
-                                  kernel build yet; see docs/45-headphone-mic.md)
+                                  kernel build yet; see docs/plans/45-headphone-mic.md)
   rotate auto|lock|toggle|0|90|180|270
   keyboard [show|hide|toggle]
   home | back | screenshot | restart-shell

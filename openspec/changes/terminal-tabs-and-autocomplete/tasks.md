@@ -1,4 +1,4 @@
-## 1. Research (done, evidence in docs/46-terminal-tabs-and-autocomplete.md)
+## 1. Research (done, evidence in docs/plans/47-terminal-tabs-and-autocomplete.md)
 - [x] 1.1 Confirm terminal tabs already exist (`wmbar.rs`, `multitasking-windows`, apps.json
       `max_instances`) by reading the code, not assuming
 - [x] 1.2 Real `apk` check (docker, `--arch aarch64`, Alpine 3.24 main/community/edge-testing) for
@@ -12,7 +12,7 @@
 - [x] 2.1 `scripts/build_rootfs.sh`: add `fish` to `GUI_PKGS`, kept out of the `NO_PY` trim list
 - [x] 2.2 `config/rootfs/etc/walpad/apps.json` and `config/rootfs-nopython/files/etc/walpad/apps.json`:
       `terminal` entry's `exec` gains `-e fish`; `kali` entry unchanged
-- [x] 2.3 `docs/46-terminal-tabs-and-autocomplete.md`: findings and the tabbed/wmbar decision
+- [x] 2.3 `docs/plans/47-terminal-tabs-and-autocomplete.md`: findings and the tabbed/wmbar decision
 - [ ] 2.4 `tests/shell/run.sh` passes (package-list and apps.json assertions unaffected)
 
 ## 3. Device (needs the tablet; no flashing by this change)

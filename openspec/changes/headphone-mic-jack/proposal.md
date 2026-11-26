@@ -10,7 +10,7 @@ no capture path (no PulseAudio source, no ALSA capture device wired up).
 
 - `config/rootfs/usr/local/sbin/walpad-audio` gets a `jack <headphone|speaker> <builtin|headset>`
   subcommand that flips the MT6357 codec's confirmed-real mixer switches (research:
-  `docs/45-headphone-mic.md`); the no-arg boot behaviour (speaker on) is unchanged.
+  `docs/plans/45-headphone-mic.md`); the no-arg boot behaviour (speaker on) is unchanged.
 - `/etc/asound.conf` + `/etc/pulse/system.pa` gain a capture PCM/source on hw:0,1 (the codec's
   separate `MultiMedia1_Capture` device), at the same safe 44.1 kHz S16 stereo as the existing sink.
 - `walpad-core`: `walpad_hw::jack` (hardware read of a switch/extcon node; always `None` on this
@@ -26,7 +26,7 @@ no capture path (no PulseAudio source, no ALSA capture device wired up).
 
 - Loading `mt6357-accdet.ko` (the real jack-insert-detection kernel module; present, prebuilt, at
   `/vendor/lib/modules/mt6357-accdet.ko`, confirmed not loaded) — that is a live hardware
-  experiment, explicitly deferred to its own approved change (`docs/45-headphone-mic.md`). Until
+  experiment, explicitly deferred to its own approved change (`docs/plans/45-headphone-mic.md`). Until
   then, route selection is a manual Settings/`walpad-ctl` override, never a sensed plug-in; the
   status field is labelled honestly (`detected` stays `None`).
 - Opening the new capture PCM/PulseAudio source on the device, and recording a test clip: not run
@@ -57,4 +57,4 @@ green.
 
 Device (not done by this agent, for the owner next): `walpad-ctl jack headphones` + wired
 headphones + `amixer -c 0 cget` to confirm the switches really flipped, then listen; only after
-that, try the mic path; see the ordered list at the end of `docs/45-headphone-mic.md`.
+that, try the mic path; see the ordered list at the end of `docs/plans/45-headphone-mic.md`.

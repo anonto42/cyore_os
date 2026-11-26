@@ -28,7 +28,7 @@ done
 if [ -z "$VDEV" ]; then
     echo "!! no vendor partition found under /dev/block/by-name/"
     echo "   available:"; ls /dev/block/by-name/ 2>/dev/null
-    echo "   -> dump it from the host instead (see docs/10-wifi-plan.md)"
+    echo "   -> dump it from the host instead (see docs/plans/10-wifi-plan.md)"
     exit 1
 fi
 echo "vendor device: $VDEV"

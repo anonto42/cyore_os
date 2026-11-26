@@ -8,11 +8,11 @@
   (`lite-xl` + `lua5.4-libs`); geany adds 1 (`geany`, since GTK3 already comes in via
   firefox-esr/pcmanfm/gpicview) but its *runtime* dependency closure is the full GTK3 stack
 - [x] 1.4 `readelf -d` on the installed `lite-xl` binary: 4 dynamic libs, no libSDL2 (statically
-  linked) — write up in `docs/46-ide.md`
+  linked) — write up in `docs/plans/46-ide.md`
 
 ## 2. Decision and docs
 
-- [x] 2.1 `docs/46-ide.md`: decision (Lite XL), the owner's stated condition, and the exact `apk`
+- [x] 2.1 `docs/plans/46-ide.md`: decision (Lite XL), the owner's stated condition, and the exact `apk`
   evidence for both candidates
 
 ## 3. Image
@@ -37,7 +37,7 @@
 - [ ] 6.1 Not done here: this change was made from an isolated agent worktree with no
   `build/ssh/config` and no network path to the tablet. A read-only SSH sanity check
   (`apk update`/`apk search`, no install) is left for the owner or a device-connected agent
-  (exact commands in `docs/46-ide.md`)
+  (exact commands in `docs/plans/46-ide.md`)
 - [ ] 6.2 Not done (out of scope for this change): real on-device launch, `WM_CLASS` via `xprop`,
   and a touch test of the editor view — needs a rebuilt image and a flash, which needs the
   owner's explicit approval

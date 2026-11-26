@@ -15,7 +15,7 @@ instruction in the bootloader by hand."
 > plus an on-device touch UI (`tools/padui`).  Display and hardware buttons work; touch and the
 > battery gauge are being fixed.  Android restore was attempted and stopped (see the status log);
 > the plan to turn this into a browsing/terminal/Wi-Fi tablet is in
-> [docs/20-real-device-plan.md](docs/20-real-device-plan.md).  Details: [AGENTS.md](AGENTS.md).
+> [docs/plans/20-real-device-plan.md](docs/plans/20-real-device-plan.md).  Details: [AGENTS.md](AGENTS.md).
 
 > **Status (2026-08-20): the built-in WiFi works.** The tablet associates with a
 > WPA2 network, takes a DHCP lease, reaches the internet, and serves SSH — so a
@@ -35,7 +35,7 @@ instruction in the bootloader by hand."
 > root shell on `/dev/ttyACM0` plus USB ethernet (RNDIS + ECM). With the battery
 > low it power-cycles through BROM → preloader → WalPad-Server; BROM mode (hold
 > Vol Up + Power + plug USB) is reachable for flashing. See
-> [docs/99-status-log.md](docs/99-status-log.md) for the full field log.
+> [docs/plans/99-status-log.md](docs/plans/99-status-log.md) for the full field log.
 
 ---
 
@@ -173,7 +173,7 @@ walton/
 
 ## Quick start
 
-New to the project? Read [docs/99-status-log.md](docs/99-status-log.md) first.
+New to the project? Read [docs/plans/99-status-log.md](docs/plans/99-status-log.md) first.
 
 Just need to *do* something:
 
@@ -227,5 +227,5 @@ moon over make.
 - **Never** flash a `preloader` or `lk` you are unsure of — a bad one means
   BROM-only recovery (or a paperweight). Keep `lk_a.bin.orig` as the escape hatch.
 - **Never** do blind PMIC charger pokes on a lithium cell. See
-  [docs/06-charging-lockout.md](docs/06-charging-lockout.md).
+  [docs/plans/06-charging-lockout.md](docs/plans/06-charging-lockout.md).
 - Keep the full stock images intact; they are the only known-good restore point.

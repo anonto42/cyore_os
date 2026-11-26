@@ -19,7 +19,7 @@ IchiBazar is no longer hosted here; do not restore Caddy/Cloudflare/Redis/Next/G
 - Session: Xvfb 1280x1280 + openbox + walpad-shell; apps by id from `/etc/walpad/apps.json`
   (browser, terminal `st`, files `pcmanfm`).
 - Plans/contracts: `docs/rust/CONTRACTS.md` (IPC), `docs/rust/UI.md`, `docs/rust/TASKS.md`,
-  `docs/rust/FLASH-RUNBOOK.md`; history: `docs/99-status-log.md`.
+  `docs/rust/FLASH-RUNBOOK.md`; history: `docs/plans/99-status-log.md`.
 
 ## Device state (2026-11-10)
 

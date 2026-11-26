@@ -11,7 +11,7 @@
 #
 # Control names are confirmed on the device (`amixer -c 0 controls`/`contents`) and cross-checked
 # against tools/kernel-mt6765-4.19/sound/soc/mediatek/codec/mt6357/mtk-soc-codec-6357.c; see
-# docs/45-headphone-mic.md for the full research notes (what is confirmed vs. not yet tested).
+# docs/plans/45-headphone-mic.md for the full research notes (what is confirmed vs. not yet tested).
 #
 # Test hook: WALPAD_AUDIO_ROOT prefixes /dev/snd (tests/shell/jack.sh), same convention as
 # WALPAD_CALLAUDIO_ROOT.

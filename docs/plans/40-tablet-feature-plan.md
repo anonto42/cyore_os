@@ -433,4 +433,4 @@ Each has proposal.md, tasks.md and one spec; hardware behaviour not yet seen is 
 - zbus: https://github.com/dbus2/zbus
 - Open-Meteo: https://open-meteo.com
 - Project facts: `data/kernel/walpad-4.19.127.config`, `.agents/shared/memory/{hardware,known-issues,decisions}.md`,
-  `docs/rust/{UI,CONTRACTS}.md`, `docs/30-bluetooth.md`, `openspec/changes/camera-bringup`.
+  `docs/rust/{UI,CONTRACTS}.md`, `docs/plans/30-bluetooth.md`, `openspec/changes/camera-bringup`.

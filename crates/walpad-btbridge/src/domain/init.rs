@@ -1,6 +1,6 @@
 //! MediaTek controller start-up sequence (what Android's `libbluetooth_mtk.so` sends through
 //! `BT_VND_OP_FW_CFG` right after `/dev/stpbt` is opened), recovered from the vendor library
-//! (docs/30-bluetooth.md, "Recovered vendor init sequence").
+//! (docs/plans/30-bluetooth.md, "Recovered vendor init sequence").
 //!
 //! For chip id 0x6765 (MT6765 + MT6631 A-die) the library selects `bt_init_preload_script_connac`:
 //!

@@ -6,7 +6,7 @@
 //! Text entry (search, contact name and number, message) uses the shell's own text sheet with its
 //! on-screen keyboard (`overlay::PasswordSheet`): it does not depend on X focus. It is a Latin
 //! keyboard: Bangla messages can be received and shown (given a font with the glyphs) and sent,
-//! but not typed here yet (the keyboard-languages work in docs/40-tablet-feature-plan.md).
+//! but not typed here yet (the keyboard-languages work in docs/plans/40-tablet-feature-plan.md).
 //! Call audio is experimental until verified on the device: the screen says so under the tabs.
 mod geom;
 mod messages;

@@ -35,7 +35,7 @@ content there.
 
 - IPC contract: `docs/rust/CONTRACTS.md`; UI spec: `docs/rust/UI.md`; task cards:
   `docs/rust/TASKS.md`; flash runbook: `docs/rust/FLASH-RUNBOOK.md`; full history:
-  `docs/99-status-log.md` (read sections, not the whole file)
+  `docs/plans/99-status-log.md` (read sections, not the whole file)
 
 ## Daily History (Asia/Dhaka date, gitignored)
 

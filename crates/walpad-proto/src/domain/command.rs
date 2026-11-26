@@ -270,7 +270,7 @@ pub enum Command {
     /// Headphone jack route / mic source override (owner request 2026-11-12, change
     /// `headphone-mic-jack`). `None` clears the override (back to speaker + built-in mic): this
     /// kernel build has no live jack detection, so this is the only way to switch route until a
-    /// future change loads the accdet module (docs/45-headphone-mic.md).
+    /// future change loads the accdet module (docs/plans/45-headphone-mic.md).
     JackForce {
         #[serde(default)]
         route: Option<JackKind>,

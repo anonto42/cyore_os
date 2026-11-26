@@ -116,12 +116,12 @@ After that the console, recon, and mtkclient all run unprivileged.
    presence, battery state, partition layout.
 4. Bring up `usb0` on the tablet to get IP-over-USB working (fixes the TX
    watchdog, and gives a path to copy binaries without the SD card).
-5. Then the WiFi plan in `docs/10-wifi-plan.md`.
+5. Then the WiFi plan in `docs/plans/10-wifi-plan.md`.
 
 ### 2026-08-19 — device-side WiFi survey complete
 
 Full 49-probe recon completed in two boot windows (`make recon-watch`). See
-`docs/10-wifi-plan.md` for the measured results. Key findings:
+`docs/plans/10-wifi-plan.md` for the measured results. Key findings:
 - The stock kernel (4.19.127) already carries the WiFi driver built in (`phy0`
   registered, `cfg80211` + `mac80211` loaded), but `wlan0` does not exist —
   the firmware from the unmounted `/vendor` partition (likely inside `super`,
@@ -535,7 +535,7 @@ everything after association.
 
 Goal changed on 2026-11-06: stop hosting IchiBazar and use the tablet as a normal device
 (touch, buttons, display, Wi-Fi).  Android restore was tried first; it was dropped on
-2026-11-08 in favour of an on-device Linux touch UI (see `docs/20-real-device-plan.md`).
+2026-11-08 in favour of an on-device Linux touch UI (see `docs/plans/20-real-device-plan.md`).
 
 ### How the tablet is reached now (all verified)
 - **mtkclient in preloader mode needs no preloader file** (BROM mode failed at DRAM setup).

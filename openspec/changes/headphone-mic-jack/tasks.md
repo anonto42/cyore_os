@@ -4,7 +4,7 @@
       against `tools/kernel-mt6765-4.19/sound/soc/mediatek/codec/mt6357/mtk-soc-codec-6357.c`
 - [x] 1.2 Confirm accdet module state: built as `=m`, prebuilt `.ko` present on `/vendor`, not in
       `lsmod`, no switch/extcon/input node
-- [x] 1.3 Write up confirmed-vs-theoretical in `docs/45-headphone-mic.md`
+- [x] 1.3 Write up confirmed-vs-theoretical in `docs/plans/45-headphone-mic.md`
 
 ## 2. Host
 

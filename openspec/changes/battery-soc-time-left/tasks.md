@@ -1,6 +1,6 @@
 ## 1. Host
 - [x] 1.1 logic/soc.rs estimator and tests
-- [x] 1.2 proto fields, CONTRACTS.md, UI.md, docs/44-battery-soc.md
+- [x] 1.2 proto fields, CONTRACTS.md, UI.md, docs/plans/44-battery-soc.md
 - [x] 1.3 shell rows and goldens
 - [ ] 1.4 `scripts/check.sh` passes
 

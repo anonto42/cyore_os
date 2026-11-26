@@ -87,7 +87,7 @@ Spacing 4 8 12 16 24 32 48. Zero border radius (`RADIUS = 0`, `RADIUS_CARD = 0`,
 | Settings (+ subpages) | sidebar Settings, or the Settings icon on Home / in the Apps panel |
 | Power menu | long power press, or Settings > Maintenance > Power menu |
 | Mouse pad | sidebar chevron > Apps panel > Tools > Mouse pad |
-| Media (photos, videos, music, recent) | Home grid "Media", or Apps panel > Tools > Media (`Tab::Media`, scrolled screen; details in `docs/41-media.md`) |
+| Media (photos, videos, music, recent) | Home grid "Media", or Apps panel > Tools > Media (`Tab::Media`, scrolled screen; details in `docs/plans/41-media.md`) |
 
 The old bottom navigation is gone. `Tab::Apps` is kept for compatibility and shows Home (the grid
 is the app list); `Target::Nav(1)` is the Apps-panel toggle.

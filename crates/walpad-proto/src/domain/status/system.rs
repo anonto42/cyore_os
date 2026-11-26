@@ -21,7 +21,7 @@ impl Default for AudioStatus {
 
 /// Headphone jack route / microphone source (owner request 2026-11-12). Honest limits: this kernel
 /// build does not run the MT6357 accdet module (present at /vendor/lib/modules/mt6357-accdet.ko
-/// but not insmod'd; see docs/45-headphone-mic.md), so there is no live jack-insert interrupt.
+/// but not insmod'd; see docs/plans/45-headphone-mic.md), so there is no live jack-insert interrupt.
 /// `detected` stays `None` until a future, explicitly-approved boot image loads it; `forced` is the
 /// owner's manual Settings override, applied the same way either source would be.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

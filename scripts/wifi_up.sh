@@ -104,7 +104,7 @@ if [ ! -e "/sys/class/net/$IFACE" ] && command -v iw >/dev/null 2>&1; then
     done
 fi
 
-[ -e "/sys/class/net/$IFACE" ] || die "no wireless interface — see docs/10-wifi-plan.md, phase 1"
+[ -e "/sys/class/net/$IFACE" ] || die "no wireless interface — see docs/plans/10-wifi-plan.md, phase 1"
 
 ip link set "$IFACE" up 2>/dev/null || ifconfig "$IFACE" up
 say "$IFACE is up"

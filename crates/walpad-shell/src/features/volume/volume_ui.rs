@@ -64,7 +64,7 @@ fn speaker(m: &Model) -> Icon {
 
 /// Headphone jack route caption (owner request 2026-11-12, change headphone-mic-jack): "Volume"
 /// normally; "Headphones" / "Headset mic" while the route is in effect. This kernel build has no
-/// live jack-insert detection (docs/45-headphone-mic.md), so it is always the owner's manual
+/// live jack-insert detection (docs/plans/45-headphone-mic.md), so it is always the owner's manual
 /// Settings override, never a sensed plug-in — the word itself is the whole status row.
 pub fn route_caption(m: &Model) -> &'static str {
     match m.status.as_ref().and_then(|s| s.jack.route) {

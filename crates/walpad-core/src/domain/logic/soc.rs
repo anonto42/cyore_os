@@ -10,7 +10,7 @@
 //!   never falls while charging), slew-limited and seeded from the value saved before the last
 //!   shutdown. `Full` forces 100; charging never shows 100 before `Full`.
 //!
-//! Design and sources: docs/44-battery-soc.md. All inputs are optional; nothing is guessed.
+//! Design and sources: docs/plans/44-battery-soc.md. All inputs are optional; nothing is guessed.
 
 mod ocv;
 #[cfg(test)]

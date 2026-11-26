@@ -8,7 +8,7 @@
 #   -> walpad-btbridge (copies packets /dev/stpbt <-> /dev/vhci, creates hciN)
 #   -> dbus-daemon (system bus, if not running) -> hciconfig hciN up -> bluetoothd
 # Every step has a timeout and logs one line ("[bt] ..."), also to /dev/kmsg as WALPAD-BT.
-# walpad-btbridge sends the MediaTek vendor init sequence (docs/30-bluetooth.md) before hciN is
+# walpad-btbridge sends the MediaTek vendor init sequence (docs/plans/30-bluetooth.md) before hciN is
 # created.  BD address: BDADDR= in /etc/walpad/bluetooth.conf (AA:BB:CC:DD:EE:FF), else the
 # BT_Addr record of the nvdata partition (copied once, read-only, to /var/lib/walpad/bt-nvram.bin),
 # else a random address kept in /var/lib/walpad/bt-addr.  INIT=0 in the conf skips the sequence.

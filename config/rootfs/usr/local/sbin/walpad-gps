@@ -9,7 +9,7 @@
 #   walpad-gps status
 # Called by walpad-core (GPS switch) with a timeout; prints key=value lines (state=on|off|failed,
 # reason, mnld, gnssd) and exits 0 when the requested state was reached.  Protocol and evidence:
-# docs/43-gnss.md.  Nothing here writes to a partition.
+# docs/plans/43-gnss.md.  Nothing here writes to a partition.
 # Test hook: WALPAD_GPS_ROOT prefixes every file path; WALPAD_GPS_MNLD_PATTERN overrides the
 # pgrep pattern that finds mnld.
 R=${WALPAD_GPS_ROOT:-}

@@ -17,7 +17,7 @@ Owner request 2026-11-12 (verbatim, typos kept), two asks:
   that one (`close_window`), tracked safely by pid even though `terminal` and `kali` share
   WM_CLASS `st`. Full reasoning, including why adding `tabbed` (suckless) on top was considered
   and rejected (not packaged for Alpine at all, and would conflict with the window bar's own
-  per-window tabs), is in `docs/46-terminal-tabs-and-autocomplete.md`.
+  per-window tabs), is in `docs/plans/47-terminal-tabs-and-autocomplete.md`.
 - **Ask 2 (autocomplete/autosuggestion)**: the `terminal` app's `st` now runs `fish` (`-e fish`)
   instead of the user's login shell. `fish` gives autosuggestions and tab completion with no
   config needed, verified available for Alpine 3.24 aarch64 (`fish-4.6.0-r1`) through the same

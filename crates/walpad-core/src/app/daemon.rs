@@ -74,7 +74,7 @@ pub struct Daemon {
     pub(super) last_pushed: Option<Status>,
     pub(super) next_status: Instant,
     pub(super) next_battery: Instant,
-    /// Smoothed battery percent / time estimator (docs/44-battery-soc.md), stepped every 10 s.
+    /// Smoothed battery percent / time estimator (docs/plans/44-battery-soc.md), stepped every 10 s.
     pub(super) soc: soc::Estimator,
     pub(super) soc_out: soc::Output,
     pub(super) next_soc: Instant,

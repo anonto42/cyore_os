@@ -119,7 +119,7 @@ Never paste your Wi-Fi passphrase; logs are redacted but check before sharing.
 3. **Boot ramdisk fallback:** if the session never reports healthy, the ramdisk starts `padui` after 150 s on its own.
 4. **Reflash the previous image:** `scripts/flash_os.sh build/rootfs/rootfs.ext4 build/android-restore/boot_a-os.img`
    (same procedure as section 2). Check `sha256sum build/rootfs/rootfs.ext4` starts with `2501122a42db339e` first.
-5. **Last resort:** `build/android-restore/super-sparse-as-found.img` and `firmware/MT6765/backups/` (see `docs/99-status-log.md`).
+5. **Last resort:** `build/android-restore/super-sparse-as-found.img` and `firmware/MT6765/backups/` (see `docs/plans/99-status-log.md`).
 
 ## 7. Known risks and what is unverified
 
@@ -128,7 +128,7 @@ Never paste your Wi-Fi passphrase; logs are redacted but check before sharing.
 * Unverified details: the `gsensor` ioctl, `EVIOCGKEY` (safe mode), `mknod` of input nodes, Firefox/`st` WM_CLASS and
   `_NET_WM_PID` under openbox, `st` exit codes (a false "closed unexpectedly" may need `"exit_ok":[1]` in `apps.json`),
   the new `fbmirror` (its `stat` offset and `clock_gettime` syscall number; if either is wrong it just keeps copying).
-* Wi-Fi from a cold boot was already unverified before this work (docs/20-real-device-plan.md).
+* Wi-Fi from a cold boot was already unverified before this work (docs/plans/20-real-device-plan.md).
 * Touch calibration is still inaccurate, the battery gauge reads -1 (a voltage estimate is shown and labelled), audio,
   Bluetooth, SD card and USB OTG are not working or not attempted, and the camera is unsupported.
 * Telnet on the USB addresses is root without a password (Settings > Security shows its scope).

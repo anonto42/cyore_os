@@ -1,5 +1,5 @@
 //! The datagram protocol between MediaTek's `mnld` and its GNSS HAL (`gps.default.so`), recovered
-//! statically from the stock vendor image (docs/43-gnss.md has the evidence and the confidence of
+//! statically from the stock vendor image (docs/plans/43-gnss.md has the evidence and the confidence of
 //! every message).  Both directions are AF_UNIX SOCK_DGRAM in the abstract namespace; the peers
 //! use the full 110-byte address length, so the name is padded with NULs to 108 bytes.
 //!
@@ -215,7 +215,7 @@ impl Location {
 pub enum Msg {
     Location(Location),
     Status(i32),
-    /// Raw legacy satellite blob (layout unconfirmed: see docs/43-gnss.md); NMEA GSV is used instead.
+    /// Raw legacy satellite blob (layout unconfirmed: see docs/plans/43-gnss.md); NMEA GSV is used instead.
     Sv(Vec<u8>),
     Nmea {
         time_ms: i64,

@@ -1,6 +1,6 @@
 //! The NMEA 0183 sentences that mnld forwards (message 0x68): GGA, RMC, GSV, GSA.  Satellites in
 //! view and the satellites used in the fix come from here, because the binary satellite blob of
-//! message 0x67 is not confirmed (docs/43-gnss.md).
+//! message 0x67 is not confirmed (docs/plans/43-gnss.md).
 //! Every parser is total: a malformed sentence is `None`, never a panic.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]

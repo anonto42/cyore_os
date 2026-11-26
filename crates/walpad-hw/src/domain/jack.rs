@@ -4,7 +4,7 @@
 //! (`CONFIG_SND_SOC_MT6357_ACCDET=m`) and it is present, prebuilt, at
 //! `/vendor/lib/modules/mt6357-accdet.ko`, but it is not in `lsmod` on this boot image, so there
 //! is no `/sys/class/switch`, no extcon node, no jack-related `/proc/bus/input/devices` entry and
-//! no live jack-insert interrupt (see docs/45-headphone-mic.md). `Headphone Plugged In`
+//! no live jack-insert interrupt (see docs/plans/45-headphone-mic.md). `Headphone Plugged In`
 //! (an ALSA control the codec driver exposes) is a write-only software flag the vendor HAL used to
 //! set by hand after its own accdet read; the kernel never updates it by itself, so it is not a
 //! sensor either.

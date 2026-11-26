@@ -55,3 +55,9 @@ core.[0-9]*
 
 # built binaries (rebuild with tools/*/build.sh)
 /data/camera/camacdk
+
+# mtkclient hwparam dump: this tablet's MEID / SoC-ID / CID (device-unique, keep local)
+/hwparam.json
+
+# graphify dated snapshots (regenerate with `graphify update .`); only the current graph is tracked
+/graphify-out/20*/

@@ -7,7 +7,7 @@ lite xl chouse the best one for me". The owner's own lean, stated beforehand: pr
 its much lower CPU/RAM footprint (the tablet is already CPU-constrained: software-rendered X,
 high load averages even just playing video) if it is realistically available/buildable for
 Alpine aarch64; fall back to Geany otherwise. This change verifies real package availability
-first (not a web guess) and documents the decision in `docs/46-ide.md`.
+first (not a web guess) and documents the decision in `docs/plans/46-ide.md`.
 
 ## What changes
 
@@ -50,7 +50,7 @@ first (not a web guess) and documents the decision in `docs/46-ide.md`.
   of `walpad-wifi`.
 - Confirming the real WM_CLASS lite-xl reports and real touch behaviour on-device — both need a
   rebuilt, flashed image (owner's step, explicit approval, out of scope here); see
-  `docs/46-ide.md` for what is verified vs. assumed.
+  `docs/plans/46-ide.md` for what is verified vs. assumed.
 
 ## Device risk
 
@@ -59,7 +59,7 @@ future `scripts/build_rootfs.sh` rebuild + flash, which needs the owner's explic
 read-only on-device SSH sanity check (`apk update`/`apk search`, no install) was in scope if
 straightforward, but this change was made from an isolated agent worktree with no
 `build/ssh/config` and no network path to the tablet, so it was not done here (see
-`docs/46-ide.md` for the exact commands left for the owner or a device-connected agent to run).
+`docs/plans/46-ide.md` for the exact commands left for the owner or a device-connected agent to run).
 
 ## Secrets impact
 
@@ -71,7 +71,7 @@ Host: `scripts/rust.sh fmt`, `scripts/check.sh` (fmt, clippy, workspace tests in
 unit tests, aarch64 cross build, qemu smoke, shell tests incl. `WALPAD_PRINT_PKGS` package-list
 checks), `tests/shell/run.sh`. Package availability verified directly against the Alpine 3.24
 aarch64 repos using the same docker/apk mechanism as `scripts/build_rootfs.sh` (see
-`docs/46-ide.md` for the exact `apk` output).
+`docs/plans/46-ide.md` for the exact `apk` output).
 
 On the tablet (not done here, needs a rebuilt image + the owner's explicit flash approval):
 confirm `lite-xl` launches from the Apps panel, record its real `WM_CLASS` with `xprop` (or the

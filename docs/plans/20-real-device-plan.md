@@ -1,6 +1,6 @@
 # Plan: make the WalPad 8G a real device (browser, terminal, Wi-Fi, touch UI)
 
-Written 2026-11-08.  Status of the tablet and how we got here: `docs/99-status-log.md`.
+Written 2026-11-08.  Status of the tablet and how we got here: `docs/plans/99-status-log.md`.
 
 ## Decision and honest expectations
 

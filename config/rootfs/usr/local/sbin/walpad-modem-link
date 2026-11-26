@@ -1,6 +1,6 @@
 #!/bin/sh
 # walpad-modem-link: bind the mobile data context to its ccmni interface (what MediaTek's NetAgent
-# does inside the RIL: docs/42-mobile-data-link.md).  Called by `walpad-modem data on|off`.
+# does inside the RIL: docs/plans/42-mobile-data-link.md).  Called by `walpad-modem data on|off`.
 #   walpad-modem-link up <ip> <dns1> <dns2> [mtu]
 #   walpad-modem-link down
 # The interface is ccmni<transIntfId % 100> (the number in "+EIF: <id>, ifup"): walpad-modem passes

@@ -1,6 +1,6 @@
 #!/bin/sh
 # walpad-camera: still photos from the built-in cameras through MediaTek's ACDK (libacdk.so), without
-# the Android camera HAL.  See docs/31-camera-acdk.md.
+# the Android camera HAL.  See docs/plans/31-camera-acdk.md.
 #
 #   walpad-camera start                       prepare the Android environment (idempotent)
 #   walpad-camera stop                        stop what start launched (mounts stay)

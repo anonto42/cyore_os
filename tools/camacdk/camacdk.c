@@ -5,7 +5,7 @@
  *   linker64 camacdk capture main /root/x.jpg
  *
  * Everything it knows about the ACDK API was recovered from /vendor/bin/factory (the camera test)
- * and libacdk.so itself; see docs/31-camera-acdk.md (function addresses, confidence levels).
+ * and libacdk.so itself; see docs/plans/31-camera-acdk.md (function addresses, confidence levels).
  *
  *   camacdk list                       camera_info + a probe of the main and the sub sensor
  *   camacdk capture <main|sub> <out.jpg>
@@ -70,7 +70,7 @@ extern void __libc_init(void *raw_args, void (*onexit)(void), int (*slingshot)(i
 #define SIGALRM 14
 #define SYS_getdents64 61
 
-/* ---- ACDK ABI (recovered from the binaries; docs/31-camera-acdk.md) ---- */
+/* ---- ACDK ABI (recovered from the binaries; docs/plans/31-camera-acdk.md) ---- */
 #define ACDK_CMD_PREVIEW_START 0x80001001u
 #define ACDK_CMD_PREVIEW_STOP 0x80001002u
 #define ACDK_CMD_CAPTURE 0x80001003u

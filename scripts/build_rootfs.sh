@@ -51,7 +51,7 @@ GUI_PKGS="xvfb libxtst py3-xlib xset xsetroot xrandr xinput setxkbmap xdotool xr
 # matchbox-keyboard and alsa-utils (amixer), which walpad-core spawns; xset/xsetroot (session);
 # st, firefox-esr (apps.json); xkbcomp/xrdb/xclip/xrandr/xinput/setxkbmap (X tooling, no gain dropping).
 # lite-xl (owner request 2026-11-12, "an ide ... geany or lite xl"): a prebuilt Alpine community
-# aarch64 package (2.1.8-r3, apk-verified, docs/46-ide.md), chosen over geany for CPU/RAM footprint
+# aarch64 package (2.1.8-r3, apk-verified, docs/plans/46-ide.md), chosen over geany for CPU/RAM footprint
 # (SDL2 + Lua, no GTK/dbus/at-spi2 stack): it adds only itself + lua5.4-libs on top of this package
 # set (freetype/pcre2/zlib/libpng/brotli-libs/musl are already pulled in by fontconfig/firefox-esr).
 # tmux (owner report 2026-11-13, "normal terminal need scrollable feature"): st itself has no

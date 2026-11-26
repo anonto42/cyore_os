@@ -7,7 +7,7 @@
 #   make mtk-info   try to talk to the device via mtkclient (BROM/preloader)
 #   make reset      tell the device to reset (mtkclient reset)
 #
-# WiFi (see docs/99-status-log.md):
+# WiFi (see docs/plans/99-status-log.md):
 #   make wifi-up    bring the radio up over serial and print the DHCP address
 #   make ssh        shell in over WiFi once wifi-up has run
 #

@@ -86,7 +86,7 @@ confirmed, the stock kernel already carries the WiFi driver, so no module work.
 > order so the CONNSYS EMI base is set before `wlan_drv_gen4m` arrives, and a
 > hand-`mknod`'d `/dev/wmtWifi` because there is no `ueventd`. That whole sequence
 > is `scripts/mtk_stack_up.sh`, and it does now produce `wlan0`. The blow-by-blow
-> is in `docs/99-status-log.md`.
+> is in `docs/plans/99-status-log.md`.
 
 ---
 

@@ -2,7 +2,7 @@
 
 ## Why
 
-Owner request 2026-11-10. BlueZ, hci_vhci.ko and walpad-btbridge exist (docs/30-bluetooth.md) but the Quick Settings Bluetooth row says Not supported and there is no pairing UI.
+Owner request 2026-11-10. BlueZ, hci_vhci.ko and walpad-btbridge exist (docs/plans/30-bluetooth.md) but the Quick Settings Bluetooth row says Not supported and there is no pairing UI.
 
 ## What changes
 

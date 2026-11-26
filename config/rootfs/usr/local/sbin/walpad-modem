@@ -56,7 +56,7 @@ vendor_daemon() {  # name args...: run a vendor binary through the bionic linker
 
 md_state() { timeout 2 cat /sys/kernel/ccci/md_en 2>/dev/null; }
 
-# ---- mobile data (owner request 2026-11-10; link sequence: docs/42-mobile-data-link.md) ---------
+# ---- mobile data (owner request 2026-11-10; link sequence: docs/plans/42-mobile-data-link.md) ---------
 # The AT channel is gsm0710muxd's pseudo-terminal; one opener at a time (walpad-core pauses its own
 # AT polling while this runs).  WALPAD_MODEM_ROOT prefixes the paths (host tests only).
 # MediaTek's NetAgent (inside libmtk-ril) owns two more channels: pttynwcmd (commands: the interface
@@ -205,7 +205,7 @@ data_on_run() {
   else
     tid=302; say "data on: no ifup URC, assuming transIntfId $tid (unverified)"
   fi
-  # binding the context to its ccmni interface is the hook's job (docs/42-mobile-data-link.md)
+  # binding the context to its ccmni interface is the hook's job (docs/plans/42-mobile-data-link.md)
   if [ ! -x "$LINK_HOOK" ]; then
     say "data on: context active ($ip), no link hook"
     result failed "data link not supported yet" "$ip" "$apn"; return 1

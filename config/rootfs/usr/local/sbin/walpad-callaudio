@@ -15,7 +15,7 @@
 # path is a hardware loop between the modem (MD1) and the codec, which normally the vendor audio HAL
 # sets up with more than mixer switches (speech mode, PCM bridge, gains).  Whether flipping these
 # switches is enough is the open experiment, see docs/rust/CONTRACTS.md (phone) and
-# docs/40-tablet-feature-plan.md 4.10.  The UI marks call audio as experimental for that reason.
+# docs/plans/40-tablet-feature-plan.md 4.10.  The UI marks call audio as experimental for that reason.
 #
 # Test hook: WALPAD_CALLAUDIO_ROOT prefixes /dev/snd and /run (tests/shell/callaudio.sh).
 R=${WALPAD_CALLAUDIO_ROOT:-}
