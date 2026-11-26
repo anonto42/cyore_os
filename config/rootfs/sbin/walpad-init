@@ -80,6 +80,9 @@ fi
 
 # Wi-Fi: stack bring-up, association and reconnection (own loop, never blocks the session)
 ( walpad-wifi >> /var/log/walpad-wifi.log 2>&1 ) &
+# hotspot stays off unless the owner switches it on: stop any access point WalPad did not start
+# (checked at 30 s, 90 s and 180 s after boot; see walpad-hotspot guard)
+( for t in 30 60 90; do sleep $t; walpad-hotspot guard >/dev/null 2>&1; done ) &
 # Bluetooth (owner request 2026-11-10): only once walpad-wifi has the chip fully up (wlan0 exists):
 # opening /dev/stpbt powers CONNSYS on, and doing that before wmt_launcher serves wedges the chip for
 # the whole boot (no Wi-Fi, no Bluetooth).  Unless the

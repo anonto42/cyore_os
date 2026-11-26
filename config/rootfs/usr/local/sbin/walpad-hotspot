@@ -1,5 +1,5 @@
 #!/bin/sh
-# walpad-hotspot start|stop|status   Wi-Fi hotspot (owner request 2026-11-10).
+# walpad-hotspot start|stop|status|guard   Wi-Fi hotspot (owner request 2026-11-10).
 # hostapd (WPA2-PSK) on the MediaTek gen4m AP interface (ap0), busybox udhcpd for the clients and
 # iptables NAT to the uplink when there is one.  Called by walpad-core with a timeout; prints
 # key=value lines (state, reason, iface, channel, internet, exclusive, clients) and exits 0 when the
@@ -218,9 +218,43 @@ do_status() {
   report; exit 0
 }
 
+# guard (owner request 2026-11-26: "the hotspot turns on by itself; it must stay off unless I switch
+# it on").  WalPad's own access point exists only between `start` writing hostapd.conf and `stop`
+# removing it, all under /run (a fresh tmpfs every boot).  Any other hostapd is not ours (e.g. a
+# leftover legacy recovery-AP service): stop it, take ap0 down, and log what it was and which
+# process started it so its source can be removed.  Run by walpad-init a few times after boot.
+do_guard() {
+  if [ -e "$HCONF" ] || { [ "$(get state)" = on ] && alive "$HPID" hostapd; }; then
+    echo "state=$(get state)"; echo "foreign=0"; exit 0
+  fi
+  n=0; pids=""
+  for d in "$R"/proc/[0-9]*; do
+    [ "$(cat "$d/comm" 2>/dev/null)" = hostapd ] || continue
+    p=${d##*/}
+    pp=$(sed -n 's/^PPid:[[:space:]]*//p' "$d/status" 2>/dev/null)
+    c=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null | cut -c1-160)
+    pc=$(tr '\0' ' ' < "$R/proc/${pp:-0}/cmdline" 2>/dev/null | cut -c1-160)
+    case "$c $pc" in *[Pp][Aa][Ss][Ss]*|*[Pp][Ss][Kk]*) c="(hidden)"; pc="(hidden)" ;; esac
+    log "guard: hostapd not started by WalPad: pid $p [$c], parent ${pp:-?} [$pc]; stopping it"
+    kill "$p" 2>/dev/null; pids="$pids $p"; n=$((n + 1))
+  done
+  if [ $n -gt 0 ]; then
+    i=0; while [ $i -lt 20 ]; do
+      left=""; for p in $pids; do kill -0 "$p" 2>/dev/null && left="$left $p"; done
+      [ -n "$left" ] || break; sleep 0.1 2>/dev/null || sleep 1; i=$((i + 1))
+    done
+    for p in $pids; do kill -9 "$p" 2>/dev/null; done
+    ip addr flush dev $AP 2>/dev/null
+    ip link set $AP down 2>/dev/null
+  fi
+  [ -f "$STATE" ] || put_state off "" "" "" 0
+  echo "state=$(get state)"; echo "foreign=$n"; exit 0
+}
+
 case ${1:-} in
   start) do_start ;;
   stop) do_stop ;;
   status) do_status ;;
-  *) echo "usage: walpad-hotspot start|stop|status" >&2; exit 2 ;;
+  guard) do_guard ;;
+  *) echo "usage: walpad-hotspot start|stop|status|guard" >&2; exit 2 ;;
 esac

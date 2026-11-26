@@ -393,6 +393,30 @@ eq "  reason" "$(kv "$OUT" reason)" "hostapd could not start the access point"
 [ -e "$HR/run/walpad/hostapd.conf" ] && bad "  no hostapd.conf left" present removed || ok "  no hostapd.conf left"
 rm -f "$HS/hostapd-fail"
 OUT=$(hs bogus); eq "unknown verb" "$?" 2
+# guard (owner request 2026-11-26): a hostapd WalPad did not start is stopped and logged; ours is left alone
+fake_proc() { # pid comm ppid cmdline
+  mkdir -p "$HR/proc/$1"; echo "$2" > "$HR/proc/$1/comm"; printf 'Name:\t%s\nPPid:\t%s\n' "$2" "$3" > "$HR/proc/$1/status"
+  printf '%s' "$4" | tr ' ' '\000' > "$HR/proc/$1/cmdline"
+}
+"$HS/daemons/hostapd" 300 > /dev/null 2>&1 & FOREIGN=$!
+fake_proc 4242 sh 1 "sh /opt/walpad/recovery_ap.sh"; fake_proc "$FOREIGN" hostapd 4242 "hostapd -B /run/recovery/hostapd.conf"
+: > "$HS/calls"; hs stop >/dev/null; : > "$HS/calls"
+OUT=$(hs guard); eq "guard: foreign hostapd found" "$(kv "$OUT" foreign)/$(kv "$OUT" state)" 1/off
+sleep 0.2; kill -0 "$FOREIGN" 2>/dev/null && bad "guard: foreign hostapd stopped" running stopped || ok "guard: foreign hostapd stopped"
+grep -q 'ip link set ap0 down' "$HS/calls" && ok "guard: ap0 taken down" || bad "guard: ap0 taken down" "$(cat "$HS/calls")" "ip link set ap0 down"
+grep -q 'not started by WalPad.*recovery_ap.sh' "$HR/var/log/walpad-hotspot.log" && ok "guard: log names the process that started it" || bad "guard: log names the starter" "$(tail -n 2 "$HR/var/log/walpad-hotspot.log")" recovery_ap.sh
+rm -rf "$HR/proc/$FOREIGN"
+"$HS/daemons/hostapd" 300 > /dev/null 2>&1 & FOREIGN=$!
+fake_proc "$FOREIGN" hostapd 4242 "hostapd -o wpa_passphrase=$HSECRET"
+hs guard >/dev/null
+case "$(cat "$HR/var/log/walpad-hotspot.log")" in *"$HSECRET"*|*"pass 42"*) bad "guard: a passphrase in a command line never reaches the log" found absent;; *) ok "guard: a passphrase in a command line never reaches the log";; esac
+rm -rf "$HR/proc/$FOREIGN" "$HR/proc/4242"
+excl_combo > "$HS/iwlist"; OUT=$(hs start); eq "guard: own hotspot starts" "$(kv "$OUT" state)" on
+fake_proc "$(cat "$HR/run/walpad/hostapd.pid")" hostapd 1 "hostapd -B -P $HR/run/walpad/hostapd.pid"
+OUT=$(hs guard); eq "guard: leaves WalPad's own access point alone" "$(kv "$OUT" foreign)/$(kv "$OUT" state)" 0/on
+alive_own=$(kill -0 "$(cat "$HR/run/walpad/hostapd.pid")" 2>/dev/null && echo yes); eq "guard: own hostapd still running" "$alive_own" yes
+rm -rf "$HR"/proc/[0-9]*; hs stop >/dev/null
+grep -q 'walpad-hotspot guard' config/rootfs/sbin/walpad-init && ok "init runs the hotspot guard after boot" || bad "init runs the hotspot guard" missing present
 eq "no fake daemons left at the end" "$(ps -eo comm | grep -cx 'hostapd\|udhcpd')" 0
 
 # ===== walpad-modem data on|off|status (owner request 2026-11-10): fake AT channel on a pty =====
