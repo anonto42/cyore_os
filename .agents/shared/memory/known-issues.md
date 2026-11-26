@@ -184,3 +184,17 @@
   needed) — `chmod 700 /root; chmod 700 /root/.ssh; chmod 600 /root/.ssh/authorized_keys` from there
   restores pubkey login at once. The ramdisk's telnet-over-USB (192.168.42.1, scripts/console.py)
   works even if the touchscreen session itself is unusable.
+- Rename and a stale `runtime.conf` (2026-11-26): `upgrade_to_cyore.sh` moved `/etc/walpad` to
+  `/etc/cyore` (correct), then preserved every existing file there over the shipped defaults
+  (meant to protect the owner's own settings). But `runtime.conf`'s own field names changed as
+  part of the rename (`WALPAD_DEVICE` -> `CYORE_DEVICE`), so the kept-old file made the new
+  `cyore-rust-check` see no value at all for `CYORE_DEVICE`, decide the device was unusable, and
+  fall back to the ramdisk's padui rescue screen. The image's own shipped config files
+  (apps.json, catalogue.json, defaults.json, devd.json, keys.json, openbox-rc.xml, runtime.conf,
+  touch.json) are never owner data (owner data such as hotspot.conf is never part of the image in
+  the first place), so the script now always overwrites them with the current version instead of
+  preserving an old copy across a rename.
+  Once the ramdisk's own 150 s padui fallback has triggered, it keeps restarting padui in a loop
+  for the rest of that boot no matter what is fixed inside the chroot (config/boot/init-os
+  `start_padui`'s `while true` loop; there is no code path to cancel it short of a reboot) --
+  fixing the cause only pays off on the *next* boot.

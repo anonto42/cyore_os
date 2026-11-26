@@ -4,11 +4,13 @@
 #   scripts/device/upgrade_to_cyore.sh [--host IP] [--dry-run]
 #
 # On the tablet (every remote call has a timeout; nothing of the old system is deleted):
-#   1. /etc/walpad -> /etc/cyore and /var/lib/walpad -> /var/lib/cyore (saved settings: Wi-Fi,
-#      hotspot, volume, switches).  cyore-init would do the same on boot; doing it first keeps the
-#      tablet's own files from being shadowed by the defaults in step 2.
-#   2. config/rootfs is copied over /, except that a file that already exists in /etc/cyore is kept
-#      (the tablet's settings win over the shipped defaults).
+#   1. /etc/walpad -> /etc/cyore and /var/lib/walpad -> /var/lib/cyore (the directories themselves).
+#      cyore-init would do the same on boot; doing it first means the device's own runtime state
+#      (Wi-Fi, hotspot.conf, volume, switches -- nothing the image ships, so step 2 cannot touch it)
+#      is already in place under its new name before anything else runs.
+#   2. config/rootfs is copied over /, file by file, always overwriting.  Every file this overwrites
+#      is one the image itself ships (apps.json, runtime.conf, ...): never the owner's own runtime
+#      state, which step 1 already moved and which the image never ships in the first place.
 #   3. The Rust binaries become release /usr/local/lib/cyore/<git sha> (current -> it) with the
 #      /usr/local/bin links, the same layout scripts/build_rootfs.sh and scripts/deploy.sh use.
 #      fbmirror is rebuilt (it reads /run/cyore/...).
@@ -76,13 +78,19 @@ rsh "timeout 120 sh -euc '
   for d in /etc /var/lib; do
     if [ -d \$d/walpad ] && [ ! -L \$d/walpad ] && [ ! -e \$d/cyore ]; then mv \$d/walpad \$d/cyore; echo \"moved \$d/walpad -> \$d/cyore\"; fi
   done
-  mkdir -p /etc/cyore /var/lib/cyore
-  cp -an \$S/etc/cyore/. /etc/cyore/ && rm -rf \$S/etc/cyore
   if [ -f /sbin/walpad-init ] && [ ! -L /sbin/walpad-init ]; then mv /sbin/walpad-init /sbin/walpad-init.old; echo \"old init kept: /sbin/walpad-init.old\"; fi
-  # Install file by file, never a directory-wide cp over the live tree.  The staged tree came from
-  # a local git checkout whose directory permissions are whatever this host happened to give them
-  # (git tracks only a file executable bit, never a directory mode) -- not the permissions this
-  # tablet already has.  A 2026-11-26 run of an earlier version of this script copied the checkout
+  # Install file by file, never a directory-wide cp over the live tree, and never \"keep whatever the
+  # tablet already has\" for the handful of config files the image itself ships (apps.json,
+  # catalogue.json, defaults.json, devd.json, keys.json, openbox-rc.xml, runtime.conf, touch.json).
+  # Those always overwrite with the shipped version below: they are not owner data (owner state such
+  # as hotspot.conf is never part of \$S, so it is never touched either way), and keeping an old copy
+  # across a rename is actively wrong -- a 2026-11-26 run of this script kept an old runtime.conf
+  # whose field names were still WALPAD_* (the rename changed them to CYORE_*), so the new cyore-rust-
+  # check read none of them, decided the device was unusable and fell back to the rescue screen.
+  #
+  # The staged tree \$S also came from a local git checkout whose directory permissions are whatever
+  # this host happened to give them (git tracks only a file executable bit, never a directory mode)
+  # -- not the permissions this tablet already has.  That same earlier run copied the checkout
   # directory /root (group- and world-writable) onto the live /root, and dropbear then refused every
   # key login (it checks that the home directory is not writable by anyone else).  mkdir -p below
   # creates a missing parent directory but never changes the mode of one that already exists, so an
