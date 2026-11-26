@@ -11,7 +11,7 @@ IchiBazar is no longer hosted here; do not restore Caddy/Cloudflare/Redis/Next/G
 - Boot: `boot_a` = `build/android-restore/boot_a-os.img` (ramdisk `config/boot/init-os` mounts
   `userdata` and runs `/sbin/walpad-init` in a **chroot**; kernel threads keep the ramdisk root).
 - Root fs: Alpine 3.24 on `userdata`, built by `scripts/build_rootfs.sh`
-  (`WALPAD_NO_PYTHON=1` = the image in use: Rust runtime, no Python).
+  (one image since 2026-11-26: Rust runtime, no Python; overlay `config/rootfs/`).
 - Rust workspace `crates/`: walpad-core (device daemon, IPC `/run/walpad/control.sock`),
   walpad-shell (touch UI, tiny-skia, X client), walpad-ui, walpad-proto, walpad-ctl, walpad-x.
 - C tools: `tools/fbmirror` (Xvfb -> /dev/fb0), `tools/propshim[32]` (Android property shim),

@@ -70,14 +70,13 @@ sh "$S/walpad-supervise" y --require definitely-not-running-proc -- "$T/bin/true
 sh "$S/walpad-supervise" z 2>/dev/null; eq "no command -> 2" "$?" 2
 [ -e "$T/run/fallback-y" ] && bad "no flag when required proc is gone" present absent || ok "no flag when required proc is gone"
 
-# --- no-Python mode (M7.1): config/rootfs-nopython
-NP=$PWD/config/rootfs-nopython; NS=$NP/files/usr/local/sbin
+# --- Rust-only image (M7.1; the only image since 2026-11-26): rust-check, rescue, no Python left
+NS=$S
 rm -rf "$T/run"; mkdir -p "$T/run"
-eq "default runtime.conf stays python" "$(grep -c '=python$' config/rootfs/etc/walpad/runtime.conf)" 3
-eq "no-python runtime.conf is rust" "$(grep -c '=rust$' "$NP/files/etc/walpad/runtime.conf")" 3
+eq "runtime.conf is rust" "$(grep -c '=rust$' config/rootfs/etc/walpad/runtime.conf)" 3
 chk() { PATH=$T/bin:$PATH WALPAD_RUNTIME="sh $S/walpad-runtime" sh "$NS/walpad-rust-check" 2>&1; }
 rm -f "$T/bin/walpad-core" "$T/bin/walpad-shell"
-cp "$NP/files/etc/walpad/runtime.conf" "$T/runtime.conf"
+cp config/rootfs/etc/walpad/runtime.conf "$T/runtime.conf"
 out=$(chk); rc=$?
 eq "check: nothing installed -> fail" "$rc" 1
 case $out in *"not installed"*) ok "check: reason names the missing binary";; *) bad "check: reason names the missing binary" "$out" "...not installed...";; esac
@@ -124,33 +123,22 @@ resc again
 [ -e "$T/padui.marker" ] && bad "rescue: no second padui if one runs" started none || ok "rescue: no second padui if one runs"
 unset WALPAD_OK_FILE WALPAD_LOG_DIR WALPAD_PADUI_ONCE
 
-# the overlay applied to a copy of config/rootfs
-for f in "$NS"/* "$NP/apply.sh" "$NP/files/sbin/walpad-init"; do sh -n "$f" 2>/dev/null && ok "syntax $(basename "$f")" || bad "syntax $(basename "$f")" error ok; done
-cp -a config/rootfs "$T/img"
-if sh "$NP/apply.sh" "$T/img" 2>"$T/apply.err"; then ok "apply.sh succeeds"; else bad "apply.sh succeeds" "$(cat "$T/apply.err")" ok; fi
-eq "no .py left in the image" "$(find "$T/img" -name '*.py' | wc -l | tr -d ' ')" 0
-eq "no python word in sbin, usr/local, etc/walpad (except walpad-runtime)" "$(cd "$T/img" && grep -rIlE 'python|\.py([^a-z]|$)' sbin usr/local etc/walpad | grep -vc 'walpad-runtime$')" 0
-eq "wifi Tk app not in apps.json" "$(grep -c 'wifi' "$T/img/etc/walpad/apps.json")" 0
-[ -x "$T/img/usr/local/sbin/walpad-rescue" ] && ok "rescue installed executable" || bad "rescue installed executable" no yes
-grep -q 'walpad-rescue' "$T/img/sbin/walpad-init" && grep -q 'walpad-rescue' "$T/img/usr/local/sbin/walpad-session" && ok "init and session hand over to walpad-rescue" || bad "init and session hand over to walpad-rescue" no yes
-cp -a config/rootfs "$T/img2"; echo 'exec python3 x' >> "$T/img2/usr/local/sbin/walpad-wifi"
-sh "$NP/apply.sh" "$T/img2" 2>/dev/null && bad "apply.sh rejects a leftover python reference" accepted rejected || ok "apply.sh rejects a leftover python reference"
+# the overlay itself: rescue, init and session; no Python anywhere in what we ship
+for f in "$NS/walpad-rescue" "$NS/walpad-rust-check"; do sh -n "$f" 2>/dev/null && ok "syntax $(basename "$f")" || bad "syntax $(basename "$f")" error ok; done
+[ -d config/rootfs-nopython ] && bad "single overlay" "config/rootfs-nopython exists" absent || ok "single overlay (no config/rootfs-nopython)"
+eq "no .py in the overlay" "$(find config/rootfs -name '*.py' | wc -l | tr -d ' ')" 0
+eq "no python word in sbin, usr/local, etc/walpad (except walpad-runtime)" "$(cd config/rootfs && grep -rIlE 'python|\.py([^a-z]|$)' sbin usr/local etc/walpad | grep -v '^usr/local/lib/' | grep -vc 'walpad-runtime$')" 0
+eq "wifi Tk app not in apps.json" "$(grep -c 'wifi' config/rootfs/etc/walpad/apps.json)" 0
+[ -x "$NS/walpad-rescue" ] && ok "rescue executable" || bad "rescue executable" no yes
+grep -q 'walpad-rescue' config/rootfs/sbin/walpad-init && grep -q 'walpad-rescue' "$NS/walpad-session" && ok "init and session hand over to walpad-rescue" || bad "init and session hand over to walpad-rescue" no yes
+grep -q 'insmod /vendor/lib/modules/mt6357-accdet.ko' config/rootfs/sbin/walpad-init && ok "init loads the accdet jack driver" || bad "init loads the accdet jack driver" missing present
+grep -q 'policy\*/schedutil' config/rootfs/sbin/walpad-init && ok "init tunes schedutil per policy" || bad "init tunes schedutil per policy" missing present
 # build script package selection (dry run, needs bash)
 if command -v bash >/dev/null 2>&1; then
-  d=$(WALPAD_PRINT_PKGS=1 bash scripts/build_rootfs.sh | tr -s " " "\n" | tr "\n" " "); n=$(WALPAD_NO_PYTHON=1 WALPAD_PRINT_PKGS=1 bash scripts/build_rootfs.sh | tr -s " " "\n" | tr "\n" " ")
-  keep=0; for p in python3 python3-tkinter tk py3-xlib xdotool; do case " $d " in *" $p "*) keep=$((keep+1));; esac; done; eq "default packages keep python3 tk py3-xlib xdotool" "$keep" 5
+  n=$(WALPAD_PRINT_PKGS=1 bash scripts/build_rootfs.sh | tr -s " " "\n" | tr "\n" " ")
   gone=0; for p in python3 python3-tkinter tk py3-xlib xdotool; do case " $n " in *" $p "*) gone=1;; esac; done
-  eq "no-python packages drop python3 tk py3-xlib xdotool" "$gone" 0
-  for p in matchbox-keyboard alsa-utils st firefox-esr xvfb openbox; do case " $n " in *" $p "*) ;; *) bad "no-python keeps $p" missing present;; esac; done
-  eq "only 5 packages differ" "$(for p in $d; do case " $n " in *" $p "*) ;; *) echo $p;; esac; done | wc -l | tr -d ' ')" 5
-  WALPAD_NO_PYTHON=2 bash scripts/build_rootfs.sh >/dev/null 2>&1; eq "bad WALPAD_NO_PYTHON rejected" "$?" 2
-fi
-
-# --- walpad-keys.py launch:/run: dispatch (M5.9 prep); needs python3 on the host
-if command -v python3 >/dev/null 2>&1; then
-  if python3 -I tests/shell/keys_py_test.py >"$T/keys_py.out" 2>&1; then ok "walpad-keys.py launch:/run: unit tests"; else bad "walpad-keys.py launch:/run: unit tests" "$(tail -5 "$T/keys_py.out")" ok; fi
-else
-  echo "SKIP walpad-keys.py unit tests (python3 not installed)"
+  eq "packages have no python3 tk py3-xlib xdotool" "$gone" 0
+  for p in matchbox-keyboard alsa-utils st firefox-esr xvfb openbox; do case " $n " in *" $p "*) ;; *) bad "packages keep $p" missing present;; esac; done
 fi
 
 # ===== M9.1 log caps: walpad-logcap soak (a long-lived `>>` writer across several cap cycles) =====
@@ -194,11 +182,10 @@ if sleep 0.01 2>/dev/null; then
   echo "PASS soak stats: cycles=$CYCLES peak=$PEAK final=$FINAL (written ~$((12000 * 90)) bytes)"
 fi
 # every service redirection in init/session appends (>>), otherwise truncation would leave sparse holes
-for f in config/rootfs/sbin/walpad-init config/rootfs-nopython/files/sbin/walpad-init config/rootfs/usr/local/sbin/walpad-session \
-         config/rootfs-nopython/files/usr/local/sbin/walpad-session config/rootfs/usr/local/sbin/walpad-python-daemons; do
+for f in config/rootfs/sbin/walpad-init config/rootfs/usr/local/sbin/walpad-session; do
   eq "append redirections only in $f" "$(grep -E '[^>0-9]> *"?/var/log/(walpad-|Xvfb|fbmirror|openbox|dropbear)' "$f" | wc -l | tr -d ' ')" 0
 done
-for f in config/rootfs/sbin/walpad-init config/rootfs-nopython/files/sbin/walpad-init; do
+for f in config/rootfs/sbin/walpad-init; do
   eq "init runs logcap at start and in its main loop ($f)" "$(grep -c "walpad-logcap" "$f")" 2
 done
 
@@ -227,7 +214,7 @@ if command -v timeout >/dev/null 2>&1; then
   [ $((t1 - t0)) -le 3 ] && ok "hanging ctl is cut off after about 1 s" || bad "hanging ctl timeout" "$((t1 - t0)) s" "<=3"
 fi
 # init wiring: decided early, core and session only inside the not-safe branch, padui + ok marker in safe mode
-for f in config/rootfs/sbin/walpad-init config/rootfs-nopython/files/sbin/walpad-init; do
+for f in config/rootfs/sbin/walpad-init; do
   a=$(grep -n 'walpad-safemode-check' "$f" | head -n 1 | cut -d: -f1); b=$(grep -n 'if \[ -z "\$SAFE" \]' "$f" | head -n 1 | cut -d: -f1)
   c=$(grep -n 'walpad-session >>' "$f" | head -n 1 | cut -d: -f1); d=$(grep -n 'walpad-wifi >>' "$f" | head -n 1 | cut -d: -f1)
   e=$(grep -n 'walpad-core \$CORE_ARGS' "$f" | head -n 1 | cut -d: -f1); g=$(grep -n '^fi  # SAFE' "$f" | cut -d: -f1)
@@ -588,7 +575,7 @@ grep -q '^rmmod wmt_drv\|^rmmod bt_drv' "$BT/calls" && bad "bt: never rmmod wmt_
 bt stop > /dev/null
 OUT=$(bt bogus); eq "bt: unknown verb" "$?" 2
 # --- init starts walpad-bluetooth after walpad-wifi, in its own subshell, unless the switch says off
-for f in config/rootfs/sbin/walpad-init config/rootfs-nopython/files/sbin/walpad-init; do
+for f in config/rootfs/sbin/walpad-init; do
   w=$(grep -n 'walpad-wifi >>' "$f" | head -n 1 | cut -d: -f1); b=$(grep -n 'walpad-bluetooth start' "$f" | head -n 1 | cut -d: -f1)
   g=$(grep -n 'if \[ -z "\$SAFE" \]' "$f" | head -n 1 | cut -d: -f1)
   [ -n "$w" ] && [ -n "$b" ] && [ "$w" -lt "$b" ] && ok "init starts walpad-bluetooth after walpad-wifi ($f)" || bad "init bluetooth order ($f)" "$w $b" "wifi < bluetooth"

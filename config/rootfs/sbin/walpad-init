@@ -91,22 +91,22 @@ if [ -x /usr/local/sbin/walpad-bluetooth ] && [ "$(cat /var/lib/walpad/bluetooth
 fi
 # SD card / USB disks -> /mnt/sd, /mnt/usb/* (own loop: insert and remove while running)
 ( walpad-storage >> /var/log/walpad-storage.log 2>&1 ) &
-# Load MediaTek accdet headset/jack driver if present so walpad-core detects plug/unplug.
+# MediaTek accdet headset/jack driver, so walpad-core sees plug/unplug (evdev "mt63xx-accdet Headset")
 [ -f /vendor/lib/modules/mt6357-accdet.ko ] && ! grep -q "^mt6357_accdet " /proc/modules && insmod /vendor/lib/modules/mt6357-accdet.ko >> /var/log/walpad-audio.log 2>&1
 walpad-audio >> /var/log/walpad-audio.log 2>&1   # speaker amps on (sound plays via /etc/asound.conf)
 # sound server for Firefox and other apps (PulseAudio system daemon on the safe 44.1 kHz plug; never blocks boot)
 ( walpad-sound start >> /var/log/walpad-sound.log 2>&1 ) &
 
 if [ -z "$SAFE" ]; then
-# Rust core (own restart loop, outside the session so a UI/X crash never stops it).  Started only when
-# runtime.conf asks for it (rust device/input or shadow mode); the default config starts nothing new.
+# Rust core (own restart loop, outside the session so a UI/X crash never stops it).  There is no
+# second implementation in this image: if the core is not usable the session rescues (padui), and
+# if it crashes 3 times in a row walpad-rescue hands the panel to padui.
 RT_DEVICE=$(walpad-runtime WALPAD_DEVICE); RT_INPUT=$(walpad-runtime WALPAD_INPUT); RT_SHADOW=$(walpad-runtime WALPAD_SHADOW)
 if [ "$RT_DEVICE" = rust ] || [ "$RT_INPUT" = rust ] || [ "$RT_SHADOW" = 1 ]; then
-  FB=""; [ "$RT_DEVICE" = rust ] && FB="$FB devd"; [ "$RT_INPUT" = rust ] && FB="$FB keys touchd"
   CORE_ARGS=""; [ "$RT_SHADOW" = 1 ] && CORE_ARGS="--shadow"
   [ "$RT_DEVICE" = rust ] && CORE_ARGS="$CORE_ARGS --device"; [ "$RT_INPUT" = rust ] && CORE_ARGS="$CORE_ARGS --input"
   klog "starting walpad-core ($CORE_ARGS) device=$RT_DEVICE input=$RT_INPUT"
-  ( walpad-supervise core --on-fallback "walpad-python-daemons$FB" -- walpad-core $CORE_ARGS >> /var/log/walpad-core.log 2>&1 ) &
+  ( walpad-supervise core --on-fallback "walpad-rescue walpad-core exited 3 times within 10 s" -- walpad-core $CORE_ARGS >> /var/log/walpad-core.log 2>&1 ) &
 fi
 
 # graphical session with automatic restart
@@ -114,9 +114,13 @@ fi
 
 fi  # SAFE
 
-# Kernel/VM/CPU/eMMC tuning for smoother UI, browser, and audio stability
-[ -w /sys/devices/system/cpu/cpufreq/schedutil/up_rate_limit_us ] && echo 500 > /sys/devices/system/cpu/cpufreq/schedutil/up_rate_limit_us 2>/dev/null
-[ -w /sys/devices/system/cpu/cpufreq/schedutil/down_rate_limit_us ] && echo 20000 > /sys/devices/system/cpu/cpufreq/schedutil/down_rate_limit_us 2>/dev/null
+# Kernel/VM/CPU/eMMC tuning for a smoother UI, browser and audio.  The MTK cpufreq driver keeps one
+# governor per policy, so the schedutil knobs live under policyN/schedutil (the global path is tried
+# too for other kernels).  walpad-core switches the governor on screen off/on, which resets them.
+for d in /sys/devices/system/cpu/cpufreq/schedutil /sys/devices/system/cpu/cpufreq/policy*/schedutil; do
+  [ -w "$d/up_rate_limit_us" ] && echo 500 > "$d/up_rate_limit_us" 2>/dev/null
+  [ -w "$d/down_rate_limit_us" ] && echo 20000 > "$d/down_rate_limit_us" 2>/dev/null
+done
 [ -w /sys/block/mmcblk0/queue/scheduler ] && echo none > /sys/block/mmcblk0/queue/scheduler 2>/dev/null
 [ -w /proc/sys/vm/vfs_cache_pressure ] && echo 50 > /proc/sys/vm/vfs_cache_pressure 2>/dev/null
 [ -w /proc/sys/vm/dirty_background_ratio ] && echo 5 > /proc/sys/vm/dirty_background_ratio 2>/dev/null

@@ -12,7 +12,7 @@ erase a partition without explicit owner approval).
 | Root filesystem (`userdata`) | **New:** `build/rootfs-candidate/rootfs.ext4` (1.5 GiB, ext4, clean `e2fsck`). |
 | Default runtime | **Still Python.** `/etc/walpad/runtime.conf` = `WALPAD_DEVICE/INPUT/SHELL=python`, `WALPAD_SHADOW=0`. A fresh boot behaves like the image you flashed on 2026-11-08, plus the additions below. |
 | New but switched off | Rust `walpad-core`, `walpad-shell`, `walpad-ctl-rs` (installed, not started), safe mode, log caps, new `fbmirror` (pauses while the screen is off), `walpad-runtime`/`walpad-supervise` fallbacks. |
-| Python-free image | Separate, opt-in (`WALPAD_NO_PYTHON=1 scripts/build_rootfs.sh`). **Do not flash it first.** |
+| Python-free image | Separate, opt-in (`WALPAD_NO_PYTHON=1 scripts/build_rootfs.sh`). **Do not flash it first.** (2026-11-26: this is now the only image; `scripts/build_rootfs.sh` builds it into `build/rootfs/`.) |
 
 Hashes at the time of writing (first 16 hex digits; full values in `build/rootfs-candidate/image.sha256`):
 
