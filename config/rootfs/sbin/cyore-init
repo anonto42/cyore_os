@@ -128,6 +128,21 @@ fi
 # graphical session with automatic restart
 ( while true; do cyore-session >> /var/log/cyore-session.log 2>&1; klog "session exited, restarting in 3 s"; sleep 3; done ) &
 
+# padui's Retry button (cyore-recovery-screen, owner request 2026-11-26): cyore-session's own
+# rescue path never returns on its own (an idle loop keeping padui on screen), so clearing the
+# markers alone would not be seen until the stuck process is killed; the restart loop above then
+# retries at once instead of leaving padui up for good.
+( while true; do
+    if [ -f /run/cyore/retry-requested ]; then
+      rm -f /run/cyore/retry-requested
+      rm -rf /run/cyore/rescue.d
+      rm -f /run/cyore/fallback-core /run/cyore/fallback-shell
+      klog "retry requested: clearing rescue markers and restarting the session"
+      pkill -x cyore-session 2>/dev/null
+    fi
+    sleep 1
+  done ) &
+
 fi  # SAFE
 
 # Kernel/VM/CPU/eMMC tuning for a smoother UI, browser and audio.  The MTK cpufreq driver keeps one

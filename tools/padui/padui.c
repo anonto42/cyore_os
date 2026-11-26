@@ -44,6 +44,7 @@ static long sc6(long n, long a, long b, long c, long d, long e, long f) {
 #define O_WRONLY 1
 #define O_RDWR 2
 #define O_NONBLOCK 04000
+#define O_CREAT 0100
 
 static long sys_open(const char *p, int fl) { return sc3(SYS_openat, AT_FDCWD, p, fl); }
 static void sys_close(long fd) { sc3(SYS_close, fd, 0, 0); }
@@ -70,6 +71,15 @@ static int read_file(const char *path, char *buf, int n) {
     while (r > 0 && (buf[r - 1] == '\n' || buf[r - 1] == ' ')) buf[--r] = 0;
     return (int)r;
 }
+static int file_exists(const char *path) {
+    long fd = sys_open(path, O_RDONLY);
+    if (fd < 0) return 0;
+    sys_close(fd);
+    return 1;
+}
+static int cyore_ok(void) {
+    return file_exists("/run/walpad-ok") || file_exists("/newroot/run/walpad-ok");
+}
 static void msleep(long ms) {
     struct { long s; long ns; } ts = { ms / 1000, (ms % 1000) * 1000000L };
     sc3(SYS_nanosleep, &ts, 0, 0);
@@ -85,6 +95,32 @@ static void itoa_(long v, char *o) {
 static long atoi_(const char *s) { long v = 0, neg = 0; if (*s == '-') { neg = 1; s++; } while (*s >= '0' && *s <= '9') v = v * 10 + (*s++ - '0'); return neg ? -v : v; }
 static void scat(char *d, const char *s) { while (*d) d++; while ((*d++ = *s++)); }
 static void scpy(char *d, const char *s) { while ((*d++ = *s++)); }
+/* cyore-rescue's own flag file, and whichever one of /run/cyore and /newroot/run/cyore (the
+   ramdisk's own un-chrooted view of the rootfs, see config/boot/init-os NEWROOT) is live: padui
+   itself can run either inside the chroot (started by cyore-rescue) or, for the no-rootfs and
+   150 s boot-health cases, un-chrooted from the ramdisk. */
+static int read_cyore_run(const char *rel, char *buf, int n) {
+    char p[160];
+    scpy(p, "/run/cyore/"); scat(p, rel);
+    int r = read_file(p, buf, n);
+    if (r > 0) return r;
+    scpy(p, "/newroot/run/cyore/"); scat(p, rel);
+    return read_file(p, buf, n);
+}
+/* like write_file, but creates the file if it does not exist yet (write_file never does: every
+   other caller only ever writes an existing sysfs node).  Written to both candidate roots: only
+   one of them is real on this boot, and writing to the other's missing parent directory just
+   fails silently (sys_open returns < 0, nothing is touched). */
+static void touch_cyore_run(const char *rel, const char *val) {
+    char p[160];
+    for (int root = 0; root < 2; root++) {
+        scpy(p, root == 0 ? "/run/cyore/" : "/newroot/run/cyore/"); scat(p, rel);
+        long fd = sc6(SYS_openat, AT_FDCWD, (long)p, O_WRONLY | O_CREAT, 0644, 0, 0);
+        if (fd < 0) continue;
+        sc3(SYS_write, fd, val, slen(val));
+        sys_close(fd);
+    }
+}
 
 /* ---------------------------------------------------------------- graphics */
 static u32 *fbmem;            /* 3 pages */
@@ -144,11 +180,39 @@ static void text(int x, int y, const char *s, u32 c, int sc) {
     }
 }
 static void ctext(int cx, int y, const char *s, u32 c, int sc) { text(cx - slen(s) * (FW + 1) * sc / 2, y, s, c, sc); }
+/* word-wrap at a fixed column, breaking at the last space within the final 10 characters of the
+   column when there is one; a single word longer than the column hard-breaks (never overflows).
+   `linew` is chars, so `line[80]` is never indexed past `linew` (<= 44 in this file's only use). */
+static int draw_wrapped(int x, int y, const char *s, u32 c, int sc, int linew) {
+    char line[80];
+    int n = slen(s), i = 0;
+    while (i < n) {
+        int take = n - i; if (take > linew) take = linew;
+        int cut = take;
+        if (i + take < n) {
+            int back = take;
+            while (back > take - 10 && back > 0 && s[i + back - 1] != ' ') back--;
+            if (back > 0 && s[i + back - 1] == ' ') cut = back;
+        }
+        if (cut <= 0) cut = take;
+        if (cut > (int)sizeof(line) - 1) cut = (int)sizeof(line) - 1;
+        for (int k = 0; k < cut; k++) line[k] = s[i + k];
+        line[cut] = 0;
+        text(x, y, line, c, sc);
+        y += FH * sc + 10;
+        i += cut;
+        while (i < n && s[i] == ' ') i++;
+    }
+    return y;
+}
 
 /* ---------------------------------------------------------------- UI state */
-enum { S_HOME, S_PAD, S_KEYS, S_STATUS, S_BRIGHT, S_DIAG };
+enum { S_HOME, S_PAD, S_KEYS, S_STATUS, S_BRIGHT, S_DIAG, S_RESCUE, S_RECOVERING };
 static int screen = S_HOME;
 static int sel = 0;                 /* highlighted button (hardware-key navigation) */
+static char rescue_reason[200];     /* set once at startup from cyore-rescue's own flag file */
+static long recover_started_ms;     /* 0 when not recovering */
+#define RECOVER_TIMEOUT_MS 20000
 static long pwr_down_ms; static int pwr_handled;
 static long tcnt, tpress; static long minx = 9999, maxx = -1, miny = 9999, maxy = -1; static int t_down;
 static int bright = 120, screen_off = 0;
@@ -172,13 +236,20 @@ static const struct btn b_home = { 20, 20, 200, 80, "< HOME", C_PANEL };
 static const struct btn b_clear = { 580, 20, 200, 80, "CLEAR", C_PANEL };
 static const struct btn b_minus = { 60, 760, 300, 160, "-", C_TILE };
 static const struct btn b_plus = { 440, 760, 300, 160, "+", C_TILE };
+static const struct btn b_retry = { 60, 760, 320, 180, "RETRY", C_TILE2 };
+static const struct btn b_diag_btn = { 420, 760, 320, 180, "DIAGNOSTICS", C_TILE };
+static const struct btn b_rescue_corner = { 580, 20, 200, 80, "RESCUE", C_WARN };
 
-static int btn_count(void) { return screen == S_HOME ? 6 : screen == S_PAD ? 2 : screen == S_BRIGHT ? 3 : 1; }
+static int btn_count(void) {
+    return screen == S_HOME ? 6 : screen == S_PAD ? 2 : screen == S_BRIGHT ? 3
+         : screen == S_RESCUE ? 2 : screen == S_RECOVERING ? 0 : 1;
+}
 static const struct btn *btn_get(int i) {
     switch (screen) {
         case S_HOME: return &home_tiles[i];
         case S_PAD: return i == 0 ? &b_home : &b_clear;
         case S_BRIGHT: return i == 0 ? &b_home : i == 1 ? &b_minus : &b_plus;
+        case S_RESCUE: return i == 0 ? &b_retry : &b_diag_btn;
         default: return &b_home;
     }
 }
@@ -274,9 +345,10 @@ static void draw_diag(void) {
 }
 static void draw_home(void) {
     rect_back(0, 0, W, H, C_BG);
-    ctext(W / 2, 90, "WALPAD 8G", C_FG, 4);
+    ctext(W / 2, 90, "CYORE", C_FG, 4);
     ctext(W / 2, 220, "touch a tile  or  use the buttons", C_DIM, 1);
     for (int i = 0; i < 6; i++) draw_btn(&home_tiles[i]);
+    if (rescue_reason[0]) draw_btn(&b_rescue_corner);  /* touch only: not in the VOL+/- cycle */
     ctext(W / 2, 1050, "VOL +/- move   POWER select   hold POWER: screen", C_DIM, 1);
     top_status();
     draw_sel();
@@ -337,6 +409,42 @@ static void draw_bright(void) {
     draw_sel();
 }
 
+static void draw_rescue(void) {
+    rect_back(0, 0, W, H, C_BG);
+    ctext(W / 2, 90, "CYORE", C_FG, 4);
+    ctext(W / 2, 180, "could not start", C_WARN, 2);
+    draw_wrapped(40, 280, rescue_reason[0] ? rescue_reason : "no reason was recorded", C_FG, 2, 28);
+    draw_btn(&b_retry); draw_btn(&b_diag_btn);
+    ctext(W / 2, 1050, "VOL +/- move   POWER select", C_DIM, 1);
+    draw_sel();
+}
+static void go(int s);
+static void draw_recovering(void) {
+    if (cyore_ok()) {
+        rect_back(0, 0, W, H, C_BG);
+        ctext(W / 2, 560, "CYORE", C_FG, 4);
+        ctext(W / 2, 660, "recovered", C_OK, 2);
+        blit_all(); commit();
+        /* never draw again and never return: the ramdisk's or cyore-rescue's own restart-on-exit
+           loop must not get a chance to redraw over the session that just came up. */
+        for (;;) msleep(3600000);
+    }
+    long elapsed = now_ms() - recover_started_ms;
+    if (elapsed >= RECOVER_TIMEOUT_MS) {
+        /* did not come back in time: re-read the reason (it may differ from the first try) and
+           show it again instead of counting down to nothing forever */
+        read_cyore_run("rescue.d/reason", rescue_reason, sizeof rescue_reason);
+        go(S_RESCUE);
+        return;
+    }
+    rect_back(0, 0, W, H, C_BG);
+    ctext(W / 2, 90, "CYORE", C_FG, 4);
+    ctext(W / 2, 400, "recovering...", C_FG, 3);
+    long left = (RECOVER_TIMEOUT_MS - elapsed + 999) / 1000;
+    char l[32], t[16]; scpy(l, "up to "); itoa_(left, t); scat(l, t); scat(l, " s left");
+    ctext(W / 2, 500, l, C_DIM, 2);
+    /* no draw_sel(): nothing is selectable while recovering */
+}
 static void show(int s) {
     screen = s;
     switch (s) {
@@ -346,10 +454,20 @@ static void show(int s) {
         case S_STATUS: draw_status(); break;
         case S_BRIGHT: draw_bright(); break;
         case S_DIAG: draw_diag(); break;
+        case S_RESCUE: draw_rescue(); break;
+        case S_RECOVERING: draw_recovering(); break;
     }
     blit_all(); commit();
 }
-static void go(int s) { sel = 0; if (s == S_DIAG) { minx = miny = 9999; maxx = maxy = -1; tcnt = tpress = 0; } show(s); }
+static void go(int s) {
+    sel = 0;
+    if (s == S_DIAG) { minx = miny = 9999; maxx = maxy = -1; tcnt = tpress = 0; }
+    if (s == S_RECOVERING) {
+        recover_started_ms = now_ms();
+        touch_cyore_run("retry-requested", "1");
+    }
+    show(s);
+}
 
 static void logkey(int dev, int code, int val) {
     char *l = keylog[keylog_n % 8]; char t[16];
@@ -363,6 +481,7 @@ static void set_screen_power(int on);
 static void touch_tap(int x, int y) {
     switch (screen) {
         case S_HOME:
+            if (rescue_reason[0] && hit(&b_rescue_corner, x, y)) { go(S_RESCUE); return; }
             for (int i = 0; i < 6; i++) if (hit(&home_tiles[i], x, y)) {
                 if (i == 5) { set_screen_power(0); return; }
                 go(i == 0 ? S_PAD : i == 1 ? S_KEYS : i == 2 ? S_STATUS : i == 3 ? S_BRIGHT : S_DIAG); return; }
@@ -378,6 +497,10 @@ static void touch_tap(int x, int y) {
             if (hit(&b_minus, x, y)) { set_brightness(bright - 20); show(S_BRIGHT); }
             else if (hit(&b_plus, x, y)) { set_brightness(bright + 20); show(S_BRIGHT); }
             else if (y >= 580 && y < 680 && x >= 60 && x < W - 60) { set_brightness((x - 60) * 255 / (W - 120)); show(S_BRIGHT); }
+            break;
+        case S_RESCUE:
+            if (hit(&b_retry, x, y)) go(S_RECOVERING);
+            else if (hit(&b_diag_btn, x, y)) go(S_HOME);
             break;
     }
 }
@@ -403,7 +526,8 @@ static int cmain_(void) {
         if (m > 0 || m < -4096) fbmem = (u32 *)m;
     }
     set_brightness(bright);
-    go(S_HOME);
+    read_cyore_run("rescue.d/reason", rescue_reason, sizeof rescue_reason);
+    go(rescue_reason[0] ? S_RESCUE : S_HOME);
 
     struct pfd fds[12]; int idx[12]; int nfd = 0;
     for (int i = 0; i < 10; i++) {
@@ -419,7 +543,7 @@ static int cmain_(void) {
         long r = sc6(SYS_ppoll, (long)fds, nfd, (long)&to, 0, 8, 0);
         if (held_pwr && !pwr_handled && now_ms() - pwr_down_ms >= 1000) { pwr_handled = 1; set_screen_power(screen_off); }
         if (r == 0) {   /* periodic refresh */
-            if (!screen_off && (screen == S_STATUS || screen == S_DIAG)) show(screen);
+            if (!screen_off && (screen == S_STATUS || screen == S_DIAG || screen == S_RECOVERING)) show(screen);
             continue;
         }
         for (int i = 0; i < nfd; i++) {
@@ -446,8 +570,8 @@ static int cmain_(void) {
                     }
                     if (screen_off) continue;
                     if ((e.code == 115 || e.code == 114) && e.value != 0) {
-                        int n = btn_count(); sel = (sel + (e.code == 115 ? 1 : n - 1)) % n;
-                        show(screen);
+                        int n = btn_count();
+                        if (n > 0) { sel = (sel + (e.code == 115 ? 1 : n - 1)) % n; show(screen); }
                         continue;
                     }
                     if (screen == S_KEYS) show(S_KEYS);

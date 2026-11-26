@@ -423,6 +423,14 @@ OUT=$(hs guard); eq "guard: leaves Cyore's own access point alone" "$(kv "$OUT" 
 alive_own=$(kill -0 "$(cat "$HR/run/cyore/hostapd.pid")" 2>/dev/null && echo yes); eq "guard: own hostapd still running" "$alive_own" yes
 rm -rf "$HR"/proc/[0-9]*; hs stop >/dev/null
 grep -q 'cyore-hotspot guard' config/rootfs/sbin/cyore-init && ok "init runs the hotspot guard after boot" || bad "init runs the hotspot guard" missing present
+# padui's Retry button (cyore-recovery-screen, owner request 2026-11-26): a watcher clears the
+# rescue markers and kills the stuck session so the existing restart loop retries at once
+a=$(grep -n 'while true; do cyore-session' config/rootfs/sbin/cyore-init | head -n 1 | cut -d: -f1)
+b=$(grep -n 'retry-requested' config/rootfs/sbin/cyore-init | head -n 1 | cut -d: -f1)
+[ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] && ok "init starts the retry-watcher after the session loop" || bad "init retry-watcher order" "$a $b" "session < watcher"
+grep -q 'rm -rf /run/cyore/rescue.d' config/rootfs/sbin/cyore-init && grep -q 'rm -f /run/cyore/fallback-core /run/cyore/fallback-shell' config/rootfs/sbin/cyore-init && ok "retry-watcher clears the rescue and fallback markers" || bad "retry-watcher clears markers" missing present
+grep -q 'pkill -x cyore-session' config/rootfs/sbin/cyore-init && ok "retry-watcher kills cyore-session by exact name, never a wildcard" || bad "retry-watcher pkill" missing "pkill -x cyore-session"
+grep -q 'WALPAD' tools/padui/padui.c && bad "padui: no WALPAD branding left" present absent || ok "padui: no WALPAD branding left"
 eq "no fake daemons left at the end" "$(ps -eo comm | grep -cx 'hostapd\|udhcpd')" 0
 
 # ===== cyore-modem data on|off|status (owner request 2026-11-10): fake AT channel on a pty =====
