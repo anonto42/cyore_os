@@ -69,9 +69,13 @@ mkdir -p "$OUT" build/bt build/zt9101 data/camera data/zt9101/fw   # build/bt/hc
   # scripts/build_bt_module.sh (optional); build/zt9101/zt9101_ztopmac_usb.ko comes from
   # scripts/build_zt9101_module.sh (optional); data/zt9101/fw/*.bin is this chip's firmware,
   # committed (same as dobbsbp/ztop-wifi-driver's own public driver/fw/, not secret)
-# host-built static tools that go into the image (gitignored binaries): build them if missing
+# host-built static tools that go into the image (gitignored binaries): build them if missing or
+# if any source file is newer than the binary (a source edit must not silently ship a stale one)
 for t in dmlinear padui fbmirror; do
-  [ -x "tools/$t/$t" ] || { echo "building tools/$t"; bash "tools/$t/build.sh" >&2; }
+  bin="tools/$t/$t"
+  if [ ! -x "$bin" ] || [ -n "$(find "tools/$t" -name '*.[ch]' -newer "$bin" -print -quit)" ]; then
+    echo "building tools/$t"; bash "tools/$t/build.sh" >&2
+  fi
 done
 # camacdk (bionic helper for cyore-camera) is optional: the image still builds without it
 [ -x data/camera/camacdk ] || bash tools/camacdk/build.sh >&2 || echo "camacdk not built: cyore-camera will report the helper as missing" >&2

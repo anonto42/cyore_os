@@ -150,3 +150,18 @@ fn a_dim_screen_also_enters_sleep_not_wakes() {
     let fx = b.on_event(Role::Key, &key(KEY_POWER, 0), 2100);
     assert!(fx.contains(&Effect::Sleep(true)), "{fx:?}");
 }
+
+#[test]
+fn an_idle_screen_does_not_tick_at_the_gesture_rate_forever() {
+    // Regression: poll_interval_ms() used to cap every screen-on tick at GESTURE_TICK (40 ms,
+    // 25 Hz) even with no finger down and no fling running, so the device never looked idle to
+    // itself while lit. The cap must only bind while a gesture is actually in flight.
+    let b = brain();
+    assert!(!b.gest.active());
+    assert_eq!(b.screen.state(), ScreenState::On);
+    assert_eq!(
+        b.poll_interval_ms(),
+        400,
+        "idle, no gesture: power_key's own 400ms, uncapped"
+    );
+}

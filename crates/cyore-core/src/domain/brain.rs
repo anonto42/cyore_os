@@ -312,14 +312,18 @@ impl Brain {
     }
 
     /// How long the caller may sleep before the next tick is needed (power key down = faster).
+    ///
+    /// The `GESTURE_TICK` cap only applies while a finger is down or a fling runs
+    /// (`gest.active()`); otherwise there is no pending gesture timer to check, so the screen
+    /// being on is not by itself a reason to tick at 25 Hz forever.
     pub fn poll_interval_ms(&self) -> Ms {
-        let t = self.power.poll_interval_ms().min(GESTURE_TICK);
+        let base = self.power.poll_interval_ms();
         if self.gest.active() {
-            t.min(TOUCH_TICK)
-        } else if self.screen.state() == ScreenState::Off && t >= GESTURE_TICK {
+            base.min(GESTURE_TICK).min(TOUCH_TICK)
+        } else if self.screen.state() == ScreenState::Off && base >= GESTURE_TICK {
             1000
         } else {
-            t
+            base
         }
     }
 }
