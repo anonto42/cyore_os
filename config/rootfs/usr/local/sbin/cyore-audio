@@ -61,9 +61,16 @@ case "$cmd" in
     have_card || { echo "cyore-audio: no sound card"; exit 0; }
     case "$route" in
       headphone)
+        # Headset_Speaker_Amp_Switch is the entire headphone analog amp power-up sequence
+        # (confirmed against the vendor driver's Headset_Speaker_Amp_Change(): HP driver bias/core
+        # circuits, NCP regulator, HPL/HPR gain -- not a speaker control despite the name). Bug
+        # fixed 2026-11-27 (owner report, plug/unplug: "i don't get any sound"): this case set it
+        # Off, so headphone output was never actually powered on. Off then On, same pattern as the
+        # speaker case, to force a real transition.
         set_ctl Speaker_Amp_Switch Off
         set_ctl Ext_Speaker_Amp_Switch Off
         set_ctl Headset_Speaker_Amp_Switch Off
+        set_ctl Headset_Speaker_Amp_Switch On
         set_ctl Audio_Amp_L_Switch On
         set_ctl Audio_Amp_R_Switch On
         set_ctl Headset_PGAL_GAIN 8   # 0 dB

@@ -56,6 +56,11 @@ OUT=$(run jack headphone headset)
 echo "$OUT" | grep -q 'Speaker_Amp_Switch = Off' && ok "headphone: speaker off" || bad "headphone: speaker off" "$OUT" Off
 echo "$OUT" | grep -q 'Audio_Amp_L_Switch = On' && ok "headphone: headset L amp on" || bad "headphone: headset L amp on" "$OUT" On
 echo "$OUT" | grep -q 'Audio_Amp_R_Switch = On' && ok "headphone: headset R amp on" || bad "headphone: headset R amp on" "$OUT" On
+# bug fixed 2026-11-27 (owner report, plug/unplug: "i don't get any sound"): Headset_Speaker_Amp_Switch
+# is the whole headphone analog amp power-up (Headset_Speaker_Amp_Change() in the vendor driver);
+# this case used to set it Off, so headphones were never actually powered.
+eq "headphone: headset amp bounces Off then On" "$(echo "$OUT" | grep -E '^cyore-audio: Headset_Speaker_Amp_Switch' | tr '\n' '|')" "cyore-audio: Headset_Speaker_Amp_Switch = Off|cyore-audio: Headset_Speaker_Amp_Switch = On|"
+grep -q "name=Headset_Speaker_Amp_Switch On" "$T_CALLS" && ok "headphone: headset amp cset ends on" || bad "headphone: headset amp cset ends on" "$(cat "$T_CALLS")" set
 echo "$OUT" | grep -q 'no control Headset_PGAL_GAIN (skipped)' && ok "headphone: missing control skipped, not guessed" || bad "headphone: missing control skipped" "$OUT" skipped
 ! grep -q "name=Headset_PGAL_GAIN" "$T_CALLS" && ok "headphone: never csets a control that does not exist" || bad "headphone: never csets a missing control" set skipped
 echo "$OUT" | grep -q 'Audio_ADC_2_Switch = On' && ok "headset mic: ADC2 on" || bad "headset mic: ADC2 on" "$OUT" On
