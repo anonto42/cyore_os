@@ -3,8 +3,12 @@ use crate::modem::at::{AtError, Final, Outcome, Reply};
 use crate::modem::{JobKind, MobileError};
 
 pub(super) fn root() -> Root {
+    // A per-test counter: tests run in parallel and two can start in the same millisecond; a
+    // shared directory meant a shared call log (missed/answered calls leaking between tests).
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let d = std::env::temp_dir().join(format!(
-        "walpad-phone-unit-{}-{}",
+        "walpad-phone-unit-{}-{}-{n}",
         std::process::id(),
         wall_ms()
     ));

@@ -22,7 +22,8 @@ else
     'for f in build/rust/aarch64/walpad-*; do case $f in *sizes.txt) continue;; esac; qemu-aarch64 "$f" --version || exit 1; done'
 fi
 echo "== shell tests"
-if sh tests/shell/run.sh | grep -v '^PASS'; then echo "FAIL: shell tests"; exit 1; fi
+# (not `run.sh | grep`: under pipefail run.sh's non-zero exit made the `if` false and hid failures)
+if ! SHELL_OUT=$(sh tests/shell/run.sh) || printf '%s\n' "$SHELL_OUT" | grep -v '^PASS'; then echo "FAIL: shell tests"; exit 1; fi
 echo "== fbmirror logic test"
 rc=0; tools/fbmirror/test.sh || rc=$?
 if [ "$rc" = 77 ]; then echo "SKIPPED: docker unavailable, fbmirror logic test not run"
