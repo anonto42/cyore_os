@@ -1,4 +1,4 @@
-# sysfs view of the WalPad-Server gadget  (2026-08-18T22:31:13+06:00)
+# sysfs view of the Cyore-Server gadget  (2026-08-18T22:31:13+06:00)
 node: /sys/bus/usb/devices/3-1/
 
 ## device attributes
@@ -6,7 +6,7 @@ idVendor             0e8d
 idProduct            2008
 bcdDevice            0419
 manufacturer         Walton
-product              WalPad-Server
+product              Cyore-Server
 serial               0001
 version               2.00
 speed                480

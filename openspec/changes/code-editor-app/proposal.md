@@ -15,7 +15,7 @@ first (not a web guess) and documents the decision in `docs/plans/46-ide.md`.
   (`apk add --root ... --arch aarch64 -X .../main -X .../community` inside an `alpine:3.24`
   container): `lite-xl` IS a real, prebuilt Alpine 3.24 community package for aarch64
   (`lite-xl-2.1.8-r3`), not source-only. Installing it on top of the exact package set this
-  project already ships (`WALPAD_NO_PYTHON=1 WALPAD_PRINT_PKGS=1 scripts/build_rootfs.sh`) adds
+  project already ships (`CYORE_NO_PYTHON=1 CYORE_PRINT_PKGS=1 scripts/build_rootfs.sh`) adds
   only 2 new packages: `lite-xl` itself and `lua5.4-libs` (its only packaged runtime dependency
   not already present via `fontconfig`/`firefox-esr`). Its binary has 4 dynamic deps
   (`libc`, `libfreetype`, `liblua-5.4`, `libpcre2-8`) and no GTK/dbus/at-spi2/accessibility stack
@@ -27,8 +27,8 @@ first (not a web guess) and documents the decision in `docs/plans/46-ide.md`.
 - Decision: **Lite XL**, per the owner's own stated preference, now confirmed realistic
   (prebuilt package, trivial `apk add`, no from-source build). `scripts/build_rootfs.sh`
   `GUI_PKGS` gains `lite-xl` (both the Python and no-Python images; it needs no Python).
-- New app id `code` in `config/rootfs/etc/walpad/apps.json` and
-  `config/rootfs-nopython/files/etc/walpad/apps.json`: `exec: ["lite-xl"]`,
+- New app id `code` in `config/rootfs/etc/cyore/apps.json` and
+  `config/rootfs-nopython/files/etc/cyore/apps.json`: `exec: ["lite-xl"]`,
   `env: {"SDL_VIDEO_X11_WMCLASS": "lite-xl"}` (forces a known WM_CLASS instead of relying on
   SDL2's undocumented default/fallback), `wm_class: "lite-xl"`, `touch: "scroll"` (reasoned by
   analogy with other scrollable-text-view apps — pcmanfm, gpicview — **not verified**: no touch
@@ -39,7 +39,7 @@ first (not a web guess) and documents the decision in `docs/plans/46-ide.md`.
   verbatim into Lua's `ARGS` with no option parsing, and `core/init.lua` treats every
   non-directory `ARGS[i]` as a file to open — a literal `--` would open a new untitled document
   named `--` instead of being skipped).
-- New `Icon::Code` in `crates/walpad-ui/src/icons.rs` (24 px grid, 2 px stroke, matching the
+- New `Icon::Code` in `crates/cyore-ui/src/icons.rs` (24 px grid, 2 px stroke, matching the
   existing vector style): `</>` angle brackets with a slash. Icon id `"code"` (alias `"editor"`).
 
 ## Out of scope
@@ -47,7 +47,7 @@ first (not a web guess) and documents the decision in `docs/plans/46-ide.md`.
 - Geany (not shipped; documented as the fallback if Lite XL turns out impractical on-device).
 - Building SDL2 or Lite XL from source.
 - Any change to `config/boot`, `tools/propshim`, `scripts/mtk_stack_up.sh`, or the CONNSYS section
-  of `walpad-wifi`.
+  of `cyore-wifi`.
 - Confirming the real WM_CLASS lite-xl reports and real touch behaviour on-device — both need a
   rebuilt, flashed image (owner's step, explicit approval, out of scope here); see
   `docs/plans/46-ide.md` for what is verified vs. assumed.
@@ -68,7 +68,7 @@ None.
 ## Verification
 
 Host: `scripts/rust.sh fmt`, `scripts/check.sh` (fmt, clippy, workspace tests incl. the icon
-unit tests, aarch64 cross build, qemu smoke, shell tests incl. `WALPAD_PRINT_PKGS` package-list
+unit tests, aarch64 cross build, qemu smoke, shell tests incl. `CYORE_PRINT_PKGS` package-list
 checks), `tests/shell/run.sh`. Package availability verified directly against the Alpine 3.24
 aarch64 repos using the same docker/apk mechanism as `scripts/build_rootfs.sh` (see
 `docs/plans/46-ide.md` for the exact `apk` output).

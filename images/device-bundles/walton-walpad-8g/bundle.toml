@@ -20,7 +20,7 @@ dtbo_partition = "dtbo_a"
 type = "mediatek-preloader-lk"
 slot_mode = "ab"
 boot_partition = "boot_a"
-ramdisk_init = "/sbin/walpad-init"
+ramdisk_init = "/sbin/cyore-init"
 
 [firmware]
 blobs = [
@@ -33,4 +33,4 @@ vendor_mount = "/vendor"
 [overlays]
 rootfs_overlay = "platforms/walton/walpad-8g/rootfs-overlay"
 profile_source = "platforms/walton/walpad-8g/device.toml"
-destination = "/etc/walpad/device.toml"
+destination = "/etc/cyore/device.toml"

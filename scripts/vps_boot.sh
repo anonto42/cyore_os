@@ -47,12 +47,12 @@ ip addr add 127.0.0.1/8 dev lo 2>/dev/null || \
     ifconfig lo 127.0.0.1 netmask 255.0.0.0 2>/dev/null || true
 
 # Docker is optional until `make docker-setup` installs and validates it.
-[ -x "$ROOT/opt/walpad/docker_boot.sh" ] && \
-    sh "$ROOT/opt/walpad/docker_boot.sh" >>"$VPS/docker-boot.log" 2>&1
+[ -x "$ROOT/opt/cyore/docker_boot.sh" ] && \
+    sh "$ROOT/opt/cyore/docker_boot.sh" >>"$VPS/docker-boot.log" 2>&1
 
 # User-managed services. Keep failures from preventing remote access.
-[ -x "$ROOT/opt/walpad/start.sh" ] && \
-    chroot "$ROOT" /opt/walpad/start.sh >>"$VPS/services.log" 2>&1 &
+[ -x "$ROOT/opt/cyore/start.sh" ] && \
+    chroot "$ROOT" /opt/cyore/start.sh >>"$VPS/services.log" 2>&1 &
 
 if [ -x "$VPS/tailscale/tailscaled" ]; then
     if ! ps | grep -v grep | grep -q '[t]ailscaled'; then

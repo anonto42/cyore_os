@@ -1,4 +1,4 @@
-# Camera bring-up on WalPad OS
+# Camera bring-up on Cyore OS
 
 ## Why
 
@@ -13,8 +13,8 @@ Ordered experiments, each gated on the previous result:
 1. Read-only probe of the camera device nodes, sensors and binder/GPU nodes.
 2. Run MediaTek's factory camera test (`/vendor/bin/factory`, ACDK via `libacdk.so`) through the
    64-bit bionic linker with the property shim: preview on fb0 and `/data/acdkCap.jpg`.
-3. If 2 works: `walpad-camera`, a small bionic helper on `libacdk` (MDK_Open/Init/IOControl) that
-   streams preview frames to `/run/walpad` and captures JPEGs, plus a Rust camera app.
+3. If 2 works: `cyore-camera`, a small bionic helper on `libacdk` (MDK_Open/Init/IOControl) that
+   streams preview frames to `/run/cyore` and captures JPEGs, plus a Rust camera app.
 4. Fallbacks: USB webcam via an out-of-tree `uvcvideo.ko`; Halium-style camera HAL
    (hwservicemanager + camerahalserver + HIDL client) for full 3A/video.
 

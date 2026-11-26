@@ -8,7 +8,7 @@ context: |
   approval, and every write is read back and hash-compared.
   The stock vendor kernel 4.19.127 cannot change; missing features come from out-of-tree modules
   built for it (MODVERSIONS) or from Android vendor daemons run through the bionic linker.
-  config/boot/*, tools/propshim and the CONNSYS section of walpad-wifi are frozen.
+  config/boot/*, tools/propshim and the CONNSYS section of cyore-wifi are frozen.
   Secrets (Wi-Fi/hotspot passphrases, SIM PIN, IMEI) never appear in logs, argv, fixtures or commits.
   Every hardware read is Option/Result; every blocking call has a timeout; apps launch by id only.
   Anything that can hang or brick the tablet is tested with a timeout and a rollback path.

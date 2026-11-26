@@ -1,8 +1,8 @@
 ## ADDED Requirements
 
 ### Requirement: Code editor app entry
-The system SHALL ship a `code` app id (`lite-xl`) in both `config/rootfs/etc/walpad/apps.json`
-and `config/rootfs-nopython/files/etc/walpad/apps.json`, launched by id only through the existing
+The system SHALL ship a `code` app id (`lite-xl`) in both `config/rootfs/etc/cyore/apps.json`
+and `config/rootfs-nopython/files/etc/cyore/apps.json`, launched by id only through the existing
 app allowlist, with its own forced `WM_CLASS` so window matching is deterministic.
 
 #### Scenario: launch from the Apps panel

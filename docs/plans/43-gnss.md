@@ -1,4 +1,4 @@
-# GPS on the WalPad 8G: the mnld protocol, walpad-gnss and the device experiments
+# GPS on the WalPad 8G: the mnld protocol, cyore-gnss and the device experiments
 
 Owner request 2026-11-11: "GPS was not working" and "I want the GPS control like the Wi-Fi and
 hotspot". Status: **built and tested on the PC only; never run against the real mnld.** Everything
@@ -7,7 +7,7 @@ the tablet, in a safe order.
 
 ## 1. The problem
 
-`walpad-gps start` already loads `gps_drv.ko`, creates `/dev/stpgps` `/dev/gps_emi` `/dev/fw_log_gps`,
+`cyore-gps start` already loads `gps_drv.ko`, creates `/dev/stpgps` `/dev/gps_emi` `/dev/fw_log_gps`,
 mounts the VNDK APEX and runs MediaTek's `mnld` (`/vendor/bin/mnld`, 32-bit Thumb-2). mnld runs, but it
 publishes positions only to Android's GNSS HAL over private datagram sockets. With no HAL listening
 its log says `safe_sendto path=[mtk_mnl2hal] Connection refused` (that errno, not ENOENT, is what an
@@ -16,7 +16,7 @@ abstract namespace).
 
 The Android side is: `android.hardware.gnss@2.1-service-mediatek` (64-bit) loads
 `android.hardware.gnss@2.1-impl-mediatek.so`, which loads `/vendor/lib64/hw/gps.default.so`, the
-library that owns the sockets. `walpad-gnss` replaces that chain.
+library that owns the sockets. `cyore-gnss` replaces that chain.
 
 ## 2. How it was recovered (static analysis only)
 
@@ -31,13 +31,13 @@ throwaway, non-privileged `debian:stable-slim` container. Nothing was executed.
 `gps.default.so` `socket_bind_udp` (0x9420) and `safe_sendto` (0x9688): `socket(AF_UNIX=1, SOCK_DGRAM=2, 0)`;
 a zeroed `sockaddr_un`; the name is `strncpy`-ed to `sun_path + 1` (so `sun_path[0] == 0`: **abstract
 namespace**), at most 106 bytes; `bind` / `sendto` with length **110** (2 + 108). Abstract names compare
-the whole length, so the address is the name padded with NULs to 108 bytes; `walpad-gnss` builds exactly
+the whole length, so the address is the name padded with NULs to 108 bytes; `cyore-gnss` builds exactly
 that (`io::abstract_addr`). `sendto` is retried on EINTR and, 10 times with 100 ms sleeps, on EAGAIN.
 mnld uses the same helper (sockaddr length 110 and `strncpy(.., 106)` at 0x1aefc-0x1af54).
 
 | Socket | Bound by | Name |
 |---|---|---|
-| `mtk_mnl2hal` | the HAL (now walpad-gnss) | strings at 0x2c6d of gps.default.so, 0x8527 of mnld |
+| `mtk_mnl2hal` | the HAL (now cyore-gnss) | strings at 0x2c6d of gps.default.so, 0x8527 of mnld |
 | `mtk_hal2mnl` | mnld | 0x3174 of gps.default.so, 0xaf6e of mnld |
 
 There is no registration: mnld just `sendto`s to `mtk_mnl2hal`; the HAL `sendto`s commands to `mtk_hal2mnl`.
@@ -53,7 +53,7 @@ Example: `hal2mnl_gps_start` (0x6180) sends `01 00 00 00 66 00 00 00`.
 
 ### 2.3 HAL -> mnld commands (the `hal2mnl_*` functions, 0x6020-0x76e8)
 
-| cmd | function | payload | used by walpad-gnss | confidence |
+| cmd | function | payload | used by cyore-gnss | confidence |
 |---|---|---|---|---|
 | 0x65 | gps_init | none | yes | high (HAL), medium (that mnld needs it) |
 | 0x66 | gps_start | none | yes | high |
@@ -102,12 +102,12 @@ extended struct for 0x6a (7752 bytes = 24 + 48 * 161: svid i16 @0, constellation
 elevation f32 @8, azimuth f32 @12, flags u8 @16) is never sent by this mnld. **Satellites in view and used
 therefore come from the NMEA the same mnld sends** (GSV for the list with elevation/azimuth/SNR, GSA for the
 ids used in the fix, GGA's satellite count as a fallback). The first raw 0x67 blob is saved to
-`/run/walpad/gnss-sv.bin` so the layout can be worked out later from a real capture.
+`/run/cyore/gnss-sv.bin` so the layout can be worked out later from a real capture.
 
 ### 2.5 What mnld needs (confidence: medium, from strings)
 
-- Devices: `/dev/stpgps`, `/dev/gps_emi` (rw), `/dev/ttygserial` (debug), created by `walpad-gps`.
-- Files it creates under `/data/vendor/gps/` (`walpad-gps` makes the directory): `mtkgps.dat`, `mtkgps_ofl.dat`,
+- Devices: `/dev/stpgps`, `/dev/gps_emi` (rw), `/dev/ttygserial` (debug), created by `cyore-gps`.
+- Files it creates under `/data/vendor/gps/` (`cyore-gps` makes the directory): `mtkgps.dat`, `mtkgps_ofl.dat`,
   `MTKNAV.DAT`, `EPO.DAT`, `QEPO*.DAT`, `gps.conf`, `mnl.prop`, `gpsdebug.log`; also reads
   `/mnt/vendor/nvcfg/almanac.dat` and the modem calibration files under `/mnt/vendor/nvdata/md/NVRAM/CALIBRAT/`.
 - Config: `/vendor/etc/MNL_Config.xml` (GnssMode 6 = GPS+GLONASS+Galileo+BeiDou; Bluesky off); an optional
@@ -124,46 +124,46 @@ ids used in the fix, GGA's satellite count as a fallback). The first raw 0x67 bl
 
 ## 3. Implementation
 
-- `crates/walpad-gnss`: `wire` (datagram codec, tests from hand-built messages), `nmea` (GGA/RMC/GSV/GSA,
+- `crates/cyore-gnss`: `wire` (datagram codec, tests from hand-built messages), `nmea` (GGA/RMC/GSV/GSA,
   checksum, total parsers), `state` (the receiver state machine with an injected clock), `io` (abstract
   sockets with the 110-byte address, the NMEA pty), `daemon` (loop, time injection, resend if mnld is silent for
   15 s up to 6 times, atomic `gnss.json`, SIGTERM sends stop + cleanup). Tests include a fake mnld on private
   socket names (`tests/daemon.rs`).
-- `config/rootfs/usr/local/sbin/walpad-gps`: `start` also starts `walpad-gnss`; `stop` stops it first; key=value
+- `config/rootfs/usr/local/sbin/cyore-gps`: `start` also starts `cyore-gnss`; `stop` stops it first; key=value
   output for the core; tests in `tests/shell/gps.sh` with a fake root.
-- `walpad-core` `gnss.rs`: the switch (`/var/lib/walpad/gps-enabled`), the script with timeouts, `status.gps`,
+- `cyore-core` `gnss.rs`: the switch (`/var/lib/cyore/gps-enabled`), the script with timeouts, `status.gps`,
   restart after boot. IPC in `docs/rust/CONTRACTS.md` ("GPS").
-- `walpad-shell` `gps_screen.rs`: the screen, the Quick Settings row, the header mark; `docs/rust/UI.md`.
+- `cyore-shell` `gps_screen.rs`: the screen, the Quick Settings row, the header mark; `docs/rust/UI.md`.
 - Position privacy: coordinates are only in `gnss.json` (0644, tmpfs), the control socket status for the owner's
-  shell and the NMEA pty; never in a log, in argv, or in `/run/walpad/status.json`.
+  shell and the NMEA pty; never in a log, in argv, or in `/run/cyore/status.json`.
 
 ## 4. Device experiments (over SSH; none writes a partition; run in this order)
 
 GPS needs **open sky** (a window is not enough; a roof or open ground is), the first fix after a long time can
 take 5-15 minutes (cold start, no almanac, no AGPS server: `mtk_agpsd` is not run), and the receiver wants a
-sane time: `ntpd` (running since the Wi-Fi work) sets the clock, and walpad-gnss injects it
-(`time injected into mnld` in `/var/log/walpad-gnss.log`).
+sane time: `ntpd` (running since the Wi-Fi work) sets the clock, and cyore-gnss injects it
+(`time injected into mnld` in `/var/log/cyore-gnss.log`).
 
 0. **Preconditions.** Wi-Fi on and `wlan0` up (the GPS shares CONNSYS: `grep wmt_drv /proc/modules`); `date`
    is current; battery charged. Never `rmmod` any CONNSYS module; do not start Bluetooth and GPS at the same
    moment on a fresh boot (known issue: opening `/dev/stpbt` before wmt_launcher serves wedges CONNSYS).
 1. **Deploy.** `scripts/build_rust.sh`, `scripts/deploy.sh` (core, shell, ctl, gnss), copy
-   `config/rootfs/usr/local/sbin/walpad-gps` to `/usr/local/sbin/` and
-   `ln -sfn ../lib/walpad/current/walpad-gnss /usr/local/bin/walpad-gnss` (a new image does both). Restart core.
-2. **Sockets and protocol round trip.** `walpad-gps start`; expect `state=on`. Then
-   `ss -x -a | grep mtk_` (abstract sockets `@mtk_hal2mnl` owned by mnld and `@mtk_mnl2hal` by walpad-gnss);
-   `tail /var/log/walpad-gnss.log` (`session commands sent to mnld`); `tail /var/log/walpad-mnld.log` (the
-   `Connection refused ... mtk_mnl2hal` lines must stop). `cat /run/walpad/gnss.json` twice, 10 s apart: the
+   `config/rootfs/usr/local/sbin/cyore-gps` to `/usr/local/sbin/` and
+   `ln -sfn ../lib/cyore/current/cyore-gnss /usr/local/bin/cyore-gnss` (a new image does both). Restart core.
+2. **Sockets and protocol round trip.** `cyore-gps start`; expect `state=on`. Then
+   `ss -x -a | grep mtk_` (abstract sockets `@mtk_hal2mnl` owned by mnld and `@mtk_mnl2hal` by cyore-gnss);
+   `tail /var/log/cyore-gnss.log` (`session commands sent to mnld`); `tail /var/log/cyore-mnld.log` (the
+   `Connection refused ... mtk_mnl2hal` lines must stop). `cat /run/cyore/gnss.json` twice, 10 s apart: the
    `counters` (`status`, `nmea`, `location`, `sv`) must grow. **If they stay 0** while mnld runs: the address
    convention is wrong. Then `strace -f -e trace=sendto,bind -p $(pidof mnld)` (strace is installed for the modem
-   work) shows the exact name and length mnld uses; adjust `ADDR_LEN` in `crates/walpad-gnss/src/wire.rs`.
-3. **NMEA pty.** `timeout 60 cat /run/walpad/nmea`: expect `$GPGSV`/`$GNGSA`/`$GPRMC` lines. With no fix the RMC
+   work) shows the exact name and length mnld uses; adjust `ADDR_LEN` in `crates/cyore-gnss/src/wire.rs`.
+3. **NMEA pty.** `timeout 60 cat /run/cyore/nmea`: expect `$GPGSV`/`$GNGSA`/`$GPRMC` lines. With no fix the RMC
    is `V` and GGA quality 0, but GSV should list satellites after a minute or two. If lines are empty while
    `counters.status` grows, NMEA output is off in mnld: try `debug.debug_nmea=1` in `/tmp/wpd-props32` (ONLY that
    file, never `/tmp/wpd-props`) and restart mnld, or an `mnl.prop` in `/data/vendor/gps/`.
 4. **Satellites.** Take the tablet outside, open sky, screen on: GPS screen "N in view" should rise above 0, SNR
    bars above 20 dB-Hz appear within a few minutes. 0 satellites after 10 minutes outdoors with NMEA flowing =
-   an RF/antenna or firmware problem (`dmesg | grep -i gps`, `/var/log/walpad-mnld.log` for
+   an RF/antenna or firmware problem (`dmesg | grep -i gps`, `/var/log/cyore-mnld.log` for
    `mtk_gps_sys_init err`, `open gps_emi failed`), not the protocol.
 5. **First fix.** Keep it still, wait up to 15 minutes. `gnss.json` `fix` must appear with plausible latitude and
    longitude (compare with a phone), `accuracy` tens of metres at first. A hot restart afterwards (`gps off`,
@@ -174,7 +174,7 @@ sane time: `ntpd` (running since the Wi-Fi work) sets the clock, and walpad-gnss
    (temporary `eprintln!` of the blob, or `strace -e trace=sendto -s 200 -p $(pidof mnld)`) and fix
    `Location::parse`. Position from NMEA fallback keeps the screen working meanwhile (state machine prefers the
    binary message for 3 s, else NMEA RMC/GGA).
-7. **Satellite blob.** `xxd`-less hexdump of `/run/walpad/gnss-sv.bin` (6248 bytes, `od -A d -t x1z`): compare
+7. **Satellite blob.** `xxd`-less hexdump of `/run/cyore/gnss-sv.bin` (6248 bytes, `od -A d -t x1z`): compare
    with the GSV list (svid, elevation, azimuth, SNR) to recover the layout; then the signals no longer depend on
    NMEA.
 8. **Switch behaviour.** From the UI: Quick Settings GPS switch on/off five times (the core keeps one start/stop
@@ -184,8 +184,8 @@ sane time: `ntpd` (running since the Wi-Fi work) sets the clock, and walpad-gnss
    `agpsd2`, `agpsd3`) would fetch EPO/QEPO files; it needs internet and the carrier profile in
    `/vendor/etc/gnss/`. Try it only after 1-8 work. `hal2mnl_gps_delete_aiding_data` (0x6b, flags 0xffff) forces a cold
    start for timing tests; it is built (`wire::delete_aiding`) but not exposed.
-10. **Soak.** Leave it on for an hour outdoors: memory of walpad-gnss (`/proc/$(pidof walpad-gnss)/status`,
+10. **Soak.** Leave it on for an hour outdoors: memory of cyore-gnss (`/proc/$(pidof cyore-gnss)/status`,
     expect < 3 MB), CPU, `gnss.json` still updating, the pty not blocking mnld.
 
-Safe fallbacks: `walpad-gps stop` (stops the daemon and mnld; the kernel module stays),
-`echo 0 > /var/lib/walpad/gps-enabled`, or `walpad-ctl gps off`.
+Safe fallbacks: `cyore-gps stop` (stops the daemon and mnld; the kernel module stays),
+`echo 0 > /var/lib/cyore/gps-enabled`, or `cyore-ctl gps off`.

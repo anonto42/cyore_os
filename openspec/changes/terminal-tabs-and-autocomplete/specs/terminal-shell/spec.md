@@ -13,7 +13,7 @@ and other apps SHALL be unaffected).
 #### Scenario: SSH and the Kali profile are unaffected
 - **WHEN** an SSH session is opened, or the `kali` app is launched
 - **THEN** neither uses `fish`: SSH still runs the system shell (`/etc/passwd`), and `kali` still
-  runs its own chroot shell via `/usr/local/sbin/walpad-kali shell`
+  runs its own chroot shell via `/usr/local/sbin/cyore-kali shell`
 
 ### Requirement: No second terminal-tabs mechanism is introduced
 A new change that touches the terminal app's windowing SHALL NOT introduce a second,

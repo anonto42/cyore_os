@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Wait for WalPad-Server, request bootloader mode, and verify USB mode.
+"""Wait for Cyore-Server, request bootloader mode, and verify USB mode.
 
 This is deliberately non-destructive: it only writes reboot commands to the
 root console and never invokes a fastboot write/flash operation.
@@ -38,12 +38,12 @@ def send_reboot():
             continue
     return False
 
-print("Waiting for WalPad-Server (0e8d:2008)...", flush=True)
+print("Waiting for Cyore-Server (0e8d:2008)...", flush=True)
 deadline = time.time() + 180
 while time.time() < deadline:
     ids = usb_ids()
     if "0e8d:2008" in ids:
-        print("WalPad-Server detected", flush=True)
+        print("Cyore-Server detected", flush=True)
         if not send_reboot():
             print("No usable serial console", file=sys.stderr)
             raise SystemExit(1)
@@ -64,5 +64,5 @@ while time.time() < deadline:
         print("Preloader detected; fastboot is not available")
         raise SystemExit(3)
     time.sleep(.2)
-print("Bootloader request was ignored; device returned to/kept WalPad-Server mode", file=sys.stderr)
+print("Bootloader request was ignored; device returned to/kept Cyore-Server mode", file=sys.stderr)
 raise SystemExit(4)

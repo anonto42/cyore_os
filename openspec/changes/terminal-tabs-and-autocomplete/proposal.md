@@ -9,7 +9,7 @@ Owner request 2026-11-12 (verbatim, typos kept), two asks:
 
 ## What changes
 
-- **Ask 1 (terminal tabs): nothing new is built.** Reading `crates/walpad-shell/src/wmbar.rs` and
+- **Ask 1 (terminal tabs): nothing new is built.** Reading `crates/cyore-shell/src/wmbar.rs` and
   `docs/rust/CONTRACTS.md` ("Multitasking and windows") shows this is already shipped under the
   `multitasking-windows` change (owner request 2026-11-11): `apps.json` gives `terminal`
   `max_instances: 6`, and the window bar at the top of the screen already draws one tab per open
@@ -47,14 +47,14 @@ None.
 
 ## Verification on the tablet (not done by the agent that wrote this; needs a rebuilt+flashed image)
 
-1. `ssh walpad`, `walpad-ctl launch terminal`: the window bar shows a single tab ("Terminal 1")
-   with a "+"; `walpad-ctl new-instance terminal` a few times: more tabs appear, each switchable by
+1. `ssh cyore`, `cyore-ctl launch terminal`: the window bar shows a single tab ("Terminal 1")
+   with a "+"; `cyore-ctl new-instance terminal` a few times: more tabs appear, each switchable by
    tap, each closable by its own "x" without touching the others.
 2. Open the terminal: the prompt is `fish`'s; typing a previously-run command shows a greyed-out
    suggestion; Right arrow/End accepts it; Tab on a partial command/path completes it. The on-screen
    keyboard and touch gestures (selection toolbar Copy/Paste) behave the same as before (shell-
    agnostic at the X11 level).
-3. `ssh walpad` itself still lands in `ash`/`sh` (unchanged), and `walpad-kali run echo ok` still
+3. `ssh cyore` itself still lands in `ash`/`sh` (unchanged), and `cyore-kali run echo ok` still
    works unchanged.
 
 ## Open questions

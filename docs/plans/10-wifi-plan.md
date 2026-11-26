@@ -1,7 +1,7 @@
 # WiFi bring-up plan — WalPad 8G (MT6765)
 
 Goal: get the tablet onto the internet over its **built-in WiFi**, from the
-custom WalPad-Server Linux, with no USB-host dongle involved.
+custom Cyore-Server Linux, with no USB-host dongle involved.
 
 ---
 
@@ -37,7 +37,7 @@ does exactly that; no `dmsetup`, no `lpdump`, no dumping 4 GB.
 
 Everything downstream hinges on a single question:
 
-> **Does the kernel currently running in WalPad-Server match the kernel the
+> **Does the kernel currently running in Cyore-Server match the kernel the
 > stock `wlan_drv_gen4m.ko` was built against?**
 
 Kernel modules only load into the exact kernel they were compiled for
@@ -95,7 +95,7 @@ confirmed, the stock kernel already carries the WiFi driver, so no module work.
 The transcript so far is mostly failed `sudo` prompts. Fix it once:
 
 ```
-make udev          # installs scripts/99-walpad.rules, reloads udev
+make udev          # installs scripts/99-cyore.rules, reloads udev
 # unplug + replug the tablet
 ```
 
@@ -262,7 +262,7 @@ MediaTek's `wlan_drv_gen4m` source ships in the vendor kernel trees. You need
 the matching defconfig, `CONFIG_MTK_COMBO_WIFI`-family options, and the same
 toolchain the original was built with (mismatched compilers produce modules
 that load but misbehave). Before committing to that, check whether the person
-who built WalPad-Server published their kernel tree — inheriting their config
+who built Cyore-Server published their kernel tree — inheriting their config
 saves most of it.
 
 ## What is deliberately not in this plan

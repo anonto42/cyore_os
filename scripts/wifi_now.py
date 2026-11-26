@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 wifi_now.py — sit on /dev/ttyACM0 and fire the whole WiFi bring-up the instant
-the WalPad-Server window opens.
+the Cyore-Server window opens.
 
 The tablet only presents its root shell during a 2008 window, so this polls for
 the port at ~50 Hz and starts pushing within milliseconds of it appearing.
@@ -116,7 +116,7 @@ def push_file(s, local, remote, mode="755"):
 
 
 def run_once():
-    print("waiting for a WalPad-Server window ...")
+    print("waiting for a Cyore-Server window ...")
     s = connect()
     if s is None:
         print("timed out")

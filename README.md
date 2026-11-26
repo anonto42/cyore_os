@@ -31,9 +31,9 @@ instruction in the bootloader by hand."
 > DHCP lease, and starts SSH without USB commands. The DHCP address may still
 > move until the router has a reservation for the tablet.
 >
-> The tablet boots a custom **"WalPad-Server" Linux** firmware that exposes a
+> The tablet boots a custom **"Cyore-Server" Linux** firmware that exposes a
 > root shell on `/dev/ttyACM0` plus USB ethernet (RNDIS + ECM). With the battery
-> low it power-cycles through BROM → preloader → WalPad-Server; BROM mode (hold
+> low it power-cycles through BROM → preloader → Cyore-Server; BROM mode (hold
 > Vol Up + Power + plug USB) is reachable for flashing. See
 > [docs/plans/99-status-log.md](docs/plans/99-status-log.md) for the full field log.
 
@@ -148,7 +148,7 @@ walton/
 │   ├── vendor_up.py                  loop-mount /vendor and /system off the SD card
 │   ├── harvest_wifi_fw.sh            (on-tablet) pull wifi fw/modules off /vendor
 │   ├── wifi_up.sh                    (on-tablet) superseded by wifi_assoc.sh
-│   ├── probe_server.py               catch the WalPad-Server window, probe net + serial
+│   ├── probe_server.py               catch the Cyore-Server window, probe net + serial
 │   ├── detect_mode.sh                live USB mode watcher (BROM / preloader / server)
 │   ├── instant_catch.py              race the boot window, run mtkclient the moment it opens
 │   ├── flash_b_slot.py               clone slot A images onto slot B
@@ -163,7 +163,7 @@ walton/
 │   └── wifi-userspace/               musl wpa_supplicant bundle for the tablet
 ├── tools/propshim/           ← freestanding aarch64 LD_PRELOAD property shim
 ├── tools/mtk/                ← mtkclient (cloned; venv at tools/mtk/.venv)
-│   └── mtkclient/config/usb_ids.py   patched: added PID 0x2008 (WalPad-Server)
+│   └── mtkclient/config/usb_ids.py   patched: added PID 0x2008 (Cyore-Server)
 ├── Makefile                 ← automation: make watch / probe / mtk-info / setup
 ├── flake.nix                ← optional Nix devshell (reproducible toolchain)
 ├── firmware/MT6765/         ← (planned) stock firmware images

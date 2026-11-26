@@ -1,4 +1,4 @@
-"""Fake modem AT channels for the walpad-modem data tests (host only).
+"""Fake modem AT channels for the cyore-modem data tests (host only).
 
 Creates pseudo-terminals and links their slaves next to argv[1] (like /dev/radio/pttycmd1):
   pttycmd1 (argv[1])  main AT channel

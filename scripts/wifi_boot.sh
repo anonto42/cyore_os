@@ -1,5 +1,5 @@
 #!/bin/sh
-# wifi_boot.sh -- early-boot launcher embedded in the WalPad server ramdisk.
+# wifi_boot.sh -- early-boot launcher embedded in the Cyore server ramdisk.
 #
 # Keep this file small and dependency-free.  The large userspace bundle,
 # credentials, vendor/system images, and load-order-sensitive WiFi scripts live
@@ -9,7 +9,7 @@ SD=/mnt/sd
 W=$SD/wifi
 LOG=$W/boot.log
 
-klog() { echo "WALPAD-WIFI: $*" > /dev/kmsg 2>/dev/null; }
+klog() { echo "CYORE-WIFI: $*" > /dev/kmsg 2>/dev/null; }
 
 # The SD controller appears several seconds after PID 1.  Never create files
 # under an unmounted /mnt/sd: they would land in the volatile ramdisk and then

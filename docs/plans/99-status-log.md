@@ -11,7 +11,7 @@ Alpine 3.24.1 installation was migrated from its 3 GiB SD loop image.
 
 Before formatting, the primary/backup GPT regions and the first/last 64 MiB of
 userdata were saved under `firmware/MT6765/backups/storage/` on the host and
-`/mnt/sd/walpad-backup/storage/` on the SD card, with matching SHA-256 hashes.
+`/mnt/sd/cyore-backup/storage/` on the SD card, with matching SHA-256 hashes.
 These are structural recovery artefacts, not a backup of the erased Android
 files.
 
@@ -48,8 +48,8 @@ The live and SD copies of the Ed25519 host key also hash identically.
 
 Recovery copies on the SD card:
 
-    /mnt/sd/walpad-backup/boot_a-original.img
-    /mnt/sd/walpad-backup/boot_a-persistent.img
+    /mnt/sd/cyore-backup/boot_a-original.img
+    /mnt/sd/cyore-backup/boot_a-persistent.img
 
 The DHCP address changed from `.105` to `.107` during testing. A router-side
 reservation remains the correct fix for a stable address.
@@ -61,7 +61,7 @@ Unlike the earlier low-power cycling, `0e8d:2008` now stays enumerated. Full
 host-side inventory captured in `data/host/` (`make host-recon`).
 
 ### What the USB descriptors reveal
-- `iManufacturer` **Walton**, `iProduct` **WalPad-Server**, `iSerial` `0001`
+- `iManufacturer` **Walton**, `iProduct` **Cyore-Server**, `iSerial` `0001`
 - **`bcdDevice 4.19`** — the gadget reports the kernel version, so the server
   firmware runs a **4.19** kernel. That is the same series as the stock MT6765
   Android kernel, which is a good sign for loading stock `.ko` modules (the
@@ -89,7 +89,7 @@ This is what stalled the previous session repeatedly.
 
 Fix, one time:
 
-    make udev        # installs scripts/99-walpad.rules
+    make udev        # installs scripts/99-cyore.rules
     # unplug + replug
 
 After that the console, recon, and mtkclient all run unprivileged.
@@ -184,10 +184,10 @@ Still unverified against hardware: everything above is written and
 self-tested host-side, but nothing has touched the tablet yet, because the
 console is still permission-blocked pending that one rule install.
 
-## 2026-08-16 — WalPad-Server USB gadget discovered; BROM mode reached
+## 2026-08-16 — Cyore-Server USB gadget discovered; BROM mode reached
 
 ### Device is NOT in a plain MTK preloader
-When connected, the tablet enumerates as **`0e8d:2008` "Walton / WalPad-Server"**
+When connected, the tablet enumerates as **`0e8d:2008` "Walton / Cyore-Server"**
 with an unusual USB gadget configuration:
 
 - 2× CDC-ACM serial pairs → `/dev/ttyACM0`, `/dev/ttyACM1`
@@ -202,7 +202,7 @@ link so the host can reach it like a little server.
 ### The tablet is power-limited and boot-cycles
 With the dead battery, the device cycles:
 
-    BROM (0e8d:0003) -> preloader (0e8d:2000) -> WalPad-Server (0e8d:2008) -> off -> repeat
+    BROM (0e8d:0003) -> preloader (0e8d:2000) -> Cyore-Server (0e8d:2008) -> off -> repeat
 
 Observed live with `scripts/detect_mode.sh`. Each window is short. This is the
 classic low-power boot loop; the documented dead-battery lockout is still the
@@ -526,7 +526,7 @@ everything after association.
   ecommerce services are set to `AUTOSTART=0` in `config/services/`. Not yet
   redeployed to the tablet.
 - New goal: use the tablet as a standalone device (touch, buttons, display).
-- Boot check: the tablet came up on WalPad-Server with `usb0`=192.168.42.1 and
+- Boot check: the tablet came up on Cyore-Server with `usb0`=192.168.42.1 and
   `rndis0`=192.168.43.1, but no `/dev/mmcblk1` (no SD card detected), so
   `wifi_boot.sh` could not start Wi-Fi. Host pings over USB got no ARP reply;
   the serial console on `/dev/ttyACM0` did work. Action: reseat the SD card.
@@ -555,7 +555,7 @@ Goal changed on 2026-11-06: stop hosting IchiBazar and use the tablet as a norma
   rewritten 2026-11-07 and verified byte-for-byte (`build/android-restore/super-raw.img`; the
   as-found sparse dump is `super-sparse-as-found.img`).
 - `firmware/MT6765/backups/boot_a-original.img` is **not stock Android**: its ramdisk is the
-  BusyBox + dropbear WalPad-Server ramdisk (and `boot_b` holds the same image).  No stock
+  BusyBox + dropbear Cyore-Server ramdisk (and `boot_b` holds the same image).  No stock
   `boot.img` exists anywhere; `vendor_boot_a` is all zeros; `vbmeta_a/system/vendor` were edited
   in place (flags 0x3, hashes no longer match).
 - `userdata` (p44) and `metadata` (p8) were erased on 2026-11-07 with the user's approval.  The
@@ -602,7 +602,7 @@ throwaway Alpine container with clang+lld; no cross toolchain needed on the host
 ## 2026-11-08 (later) — Alpine rootfs flashed, rotation flicker fix
 
 - `scripts/build_rootfs.sh` builds an Alpine aarch64 ext4 rootfs (Xvfb, openbox, Firefox ESR, `st`,
-  Wi-Fi UI, `walpad-devd`, `walpad-keys`, `walpad-touchd`, `fbmirror`).  `scripts/flash_os.sh` writes it
+  Wi-Fi UI, `cyore-devd`, `cyore-keys`, `cyore-touchd`, `fbmirror`).  `scripts/flash_os.sh` writes it
   to `userdata` and `config/boot/init-os` (as `boot_a-os.img`) to `boot_a`, reads both back and
   compares: `USERDATA_VERIFIED`, `BOOT_VERIFIED`, reset OK.  The tablet booted the new system; touch
   works (not accurate).

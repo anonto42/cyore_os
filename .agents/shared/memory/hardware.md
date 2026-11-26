@@ -7,7 +7,7 @@
 - eMMC `mmcblk0`: userdata = p44 (ext4, resized to ~53 GiB on first boot), super = p40
   (Android logical partitions mounted ro via dmlinear: system_a, vendor_a, product_a),
   NV: nvram p15, nvdata p6, nvcfg p5, protect1 p9, protect2 p10, proinfo p14, persist p12.
-  NV backups: `firmware/MT6765/backups/modem-20261110/` (+ tablet `/mnt/sd/walpad-backup`).
+  NV backups: `firmware/MT6765/backups/modem-20261110/` (+ tablet `/mnt/sd/cyore-backup`).
 - SD card `mmcblk1`; USB OTG host via musb (role switches on the ID pin).
 - Panel `/dev/fb0` 800x1280, 32 bpp BGRA, 3 pages; present with sysfs pan `0,1280` then `0,0`;
   wake once with blank 1 then 0 (repeated blanking resets touch). Backlight

@@ -6,7 +6,7 @@ Owner request 2026-11-10. Settings only has brightness and rotation; there is no
 
 ## What changes
 
-- Settings > Display: wallpaper chooser (built-ins and ~/Pictures), text size (small/normal/large) as a UI scale factor in walpad-ui tokens, light/dark token sets, night light (warm overlay with schedule), brightness schedule (no light sensor).
+- Settings > Display: wallpaper chooser (built-ins and ~/Pictures), text size (small/normal/large) as a UI scale factor in cyore-ui tokens, light/dark token sets, night light (warm overlay with schedule), brightness schedule (no light sensor).
 - Settings > Sound: Media, Alarm, Notification volumes using three softvol PCMs that all feed the existing single 44.1 kHz dmix; volume keys show a volume bubble; mute/Normal/DND mode.
 - Quick Settings: night light and mute tiles.
 

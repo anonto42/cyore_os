@@ -12,18 +12,18 @@ terminal-tabs-and-autocomplete/`).
 
 ## 1. Terminal tabs: already shipped, no new code
 
-Before building anything, `crates/walpad-shell/src/wmbar.rs` and `docs/rust/CONTRACTS.md`
+Before building anything, `crates/cyore-shell/src/wmbar.rs` and `docs/rust/CONTRACTS.md`
 ("Multitasking and windows") were read. They describe a feature shipped under OpenSpec change
 `multitasking-windows` (owner request **2026-11-11**, itself driven by the owner's own words then:
 "i don't have multitasking on the terminal ... like a pc"):
 
 - `apps.json` already gives the `terminal` app `max_instances: 6` (and `kali` 3).
-- A 48 px strip (`walpad-wmbar`, `BAR_CLASS`) is shown at the **top of the visible area** whenever
+- A 48 px strip (`cyore-wmbar`, `BAR_CLASS`) is shown at the **top of the visible area** whenever
   a window of a multi-instance app (the terminal) is in front, with **one tab per open session**
   (`BarModel.tabs`, labelled "Terminal 1", "Terminal 2", ...), a **"+" button** that sends
   `new_instance` to start one more `st` process, and an **"x" on each tab** that sends
   `close_window` for just that session. Tapping a tab sends `focus_window`
-  (`crates/walpad-core/src/daemon/windows.rs::focus_window`). In `single` layout mode (the
+  (`crates/cyore-core/src/daemon/windows.rs::focus_window`). In `single` layout mode (the
   default) every window of the app is maximised to the same rect, so switching tabs behaves
   exactly like switching tabs in a desktop terminal: one session visible at a time, the others
   kept alive underneath.
@@ -116,21 +116,21 @@ below), but there is no code path where the shell choice could matter to XIM.
 
 ### What changed
 - `scripts/build_rootfs.sh`: `fish` added to `GUI_PKGS` (next to `st`/`xterm`), deliberately **not**
-  added to the `NO_PY` trim list, so both the Python-default and `WALPAD_NO_PYTHON=1` images get it.
-- `config/rootfs/etc/walpad/apps.json` and `config/rootfs-nopython/files/etc/walpad/apps.json`:
+  added to the `NO_PY` trim list, so both the Python-default and `CYORE_NO_PYTHON=1` images get it.
+- `config/rootfs/etc/cyore/apps.json` and `config/rootfs-nopython/files/etc/cyore/apps.json`:
   the `terminal` entry's `exec` gains `"-e", "fish"` (`st -e fish` instead of the user's login
   shell). This is scoped to the `exec` array of one app id only — root's actual login shell
-  (`/etc/passwd`) is **not** changed, so SSH (`dropbear`), `walpad-kali run`, and every shell
+  (`/etc/passwd`) is **not** changed, so SSH (`dropbear`), `cyore-kali run`, and every shell
   script that execs over SSH keep using `ash`/`sh` exactly as before. Changing the system-wide
   login shell to `fish` was considered and rejected: it would also apply to every SSH session and
   to scripts that assume POSIX `sh`/`bash` syntax (`scripts/deploy.sh`, `tests/shell/run.sh`'s own
   assumptions when it execs over the device), for no benefit (those are not interactive sessions
   that need autosuggestions).
-- `kali` app's `exec` is **unchanged** (`st -e /usr/local/sbin/walpad-kali shell`). The Kali
-  profile is a separate NetHunter (Debian) chroot (`config/rootfs/usr/local/sbin/walpad-kali`),
+- `kali` app's `exec` is **unchanged** (`st -e /usr/local/sbin/cyore-kali shell`). The Kali
+  profile is a separate NetHunter (Debian) chroot (`config/rootfs/usr/local/sbin/cyore-kali`),
   not built by `scripts/build_rootfs.sh`'s Alpine package list at all; `fish` is not installed
   inside that chroot, and adding it there would need `apt`, a chroot-local config, and the chroot
-  tarball to already be unpacked (`walpad-kali install`), which is optional and may not have run.
+  tarball to already be unpacked (`cyore-kali install`), which is optional and may not have run.
   Out of scope: the owner's request was about "the terminal", and Kali's shell is a deliberate,
   separate security/learning environment the owner did not ask to change.
 

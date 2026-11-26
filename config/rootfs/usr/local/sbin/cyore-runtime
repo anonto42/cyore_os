@@ -1,0 +1,28 @@
+#!/bin/sh
+# cyore-runtime KEY   -> prints python|rust (or 0|1 for CYORE_SHADOW)
+# Reads /etc/cyore/runtime.conf.  `rust` is honoured only if the Rust binary is installed, reports
+# the needed capability (`<bin> --capabilities`) and has not fallen back this boot
+# (/run/cyore/fallback-core|shell).  Anything else yields python, so a bad config can never
+# leave the tablet without a working component.
+KEY=$1
+CONF=${CYORE_RUNTIME_CONF:-/etc/cyore/runtime.conf}
+RUN=${CYORE_RUN_DIR:-/run/cyore}
+val=$(sed -n "s/^$KEY=//p" "$CONF" 2>/dev/null | tail -n 1 | tr -d ' \r"')
+case $KEY in
+  CYORE_SHADOW) [ "$val" = 1 ] && echo 1 || echo 0; exit 0 ;;
+  CYORE_DEVICE) flag=fallback-core;  bin=cyore-core;  cap=device ;;
+  CYORE_INPUT)  flag=fallback-core;  bin=cyore-core;  cap=input ;;
+  CYORE_SHELL)  flag=fallback-shell; bin=cyore-shell; cap=shell ;;
+  *) echo python; exit 0 ;;
+esac
+[ "$val" = rust ] || { echo python; exit 0; }
+if [ -e "$RUN/$flag" ]; then echo "cyore-runtime: $KEY=rust ignored (fell back this boot)" >&2; echo python; exit 0; fi
+if ! command -v $bin >/dev/null 2>&1; then echo "cyore-runtime: $KEY=rust ignored ($bin not installed)" >&2; echo python; exit 0; fi
+# Gesture/wake handling needs the Rust device subsystem (wake-swallow), so INPUT=rust implies DEVICE=rust.
+if [ "$KEY" = CYORE_INPUT ] && [ "$(sh "$0" CYORE_DEVICE 2>/dev/null)" != rust ]; then
+  echo "cyore-runtime: CYORE_INPUT=rust ignored (needs CYORE_DEVICE=rust)" >&2; echo python; exit 0
+fi
+case " $($bin --capabilities 2>/dev/null) " in
+  *" $cap "*) echo rust ;;
+  *) echo "cyore-runtime: $KEY=rust ignored ($bin lacks capability '$cap')" >&2; echo python ;;
+esac

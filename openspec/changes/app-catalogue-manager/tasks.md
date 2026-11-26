@@ -1,6 +1,6 @@
 ## 1. Host
 - [x] 1.1 Catalogue schema validation and apps.json generation tests (fake apk)
-- [x] 1.2 walpad-pkg shell tests with a stub apk
+- [x] 1.2 cyore-pkg shell tests with a stub apk
 - [x] 1.3 `scripts/check.sh` passes
 
 ## 2. Device (needs the tablet; no flashing)

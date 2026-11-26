@@ -6,4 +6,4 @@
 ## 2. Device (needs the tablet; no flashing)
 - [ ] 2.1 Device test of the chain (hci0 up, scan, pair, obex)
 - [ ] 2.2 Wi-Fi regression check after 5 toggles
-- [ ] 2.3 Add walpad-bluetooth to walpad-init only after success
+- [ ] 2.3 Add cyore-bluetooth to cyore-init only after success

@@ -14,21 +14,21 @@ as a bell + badge + plain list. If the D-Bus change is built later, it can feed 
 
 ## What changes
 
-- walpad-core: a bounded ring buffer (100) of notifications `{id, ts_ms, category, title, body,
+- cyore-core: a bounded ring buffer (100) of notifications `{id, ts_ms, category, title, body,
   read}`, generated from status transitions the daemon already tracks (battery charging,
   Bluetooth connect/disconnect, mobile data up/down, hotspot client count) plus two new, minimal
-  sysfs readers in walpad-hw (`usb::attached_devices`, `usb::removable_mounts`) for USB/OTG device
+  sysfs readers in cyore-hw (`usb::attached_devices`, `usb::removable_mounts`) for USB/OTG device
   attach-detach and SD-card/USB-disk mount-remove, since nothing tracked those before. Persisted to
-  `/var/lib/walpad/notifications.json` (atomic rename), so it survives at least a shell/core
-  restart (in practice a reboot too: `/var/lib/walpad` is on the userdata partition, same as other
+  `/var/lib/cyore/notifications.json` (atomic rename), so it survives at least a shell/core
+  restart (in practice a reboot too: `/var/lib/cyore` is on the userdata partition, same as other
   saved state there).
 - New IPC: `notifications` (list, newest first), `notification_mark_read {id}`,
   `notifications_mark_all_read`, `notification_clear {id}`, `notifications_clear_all`;
   `status.notifications.unread_count` for the badge; a `notice` event per new notification.
-- walpad-shell: a bell icon in the header next to the Wi-Fi/battery marks with an unread badge
+- cyore-shell: a bell icon in the header next to the Wi-Fi/battery marks with an unread badge
   (`phone_ui::paint_badge`, the same one the Phone tile uses), opening a new `Tab::Notifications`
   screen: a plain list, newest first, tap a row to mark it read, a Clear all button.
-- walpad-ui: `Icon::Bell`.
+- cyore-ui: `Icon::Bell`.
 
 ## Out of scope
 
@@ -51,7 +51,7 @@ none of which this project treats as a secret).
 ## Verification
 
 Host: pure diff-logic unit tests (sequences of synthetic snapshots), store persistence/ring-buffer/
-corrupt-file tests, walpad-hw sysfs reader tests, IPC parse tests, shell snapshot test for the new
+corrupt-file tests, cyore-hw sysfs reader tests, IPC parse tests, shell snapshot test for the new
 screen and the badge; `scripts/check.sh`. On the tablet (not done in this change): plug/unplug the
 charger and a USB drive, pair a Bluetooth device, toggle mobile data, confirm each shows up and the
 badge/unread count tracks it.

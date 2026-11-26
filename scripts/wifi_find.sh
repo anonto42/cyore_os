@@ -1,5 +1,5 @@
 #!/bin/bash
-# Find this WalPad on the local /24 by its persistent SSH host key.
+# Find this Cyore on the local /24 by its persistent SSH host key.
 set -u
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -27,7 +27,7 @@ case "$PREFIX" in
     *) echo "usage: $0 [--ip-only] [192.168.0]" >&2; exit 2 ;;
 esac
 
-TMP=$(mktemp -d /tmp/walpad-find.XXXXXX) || exit 2
+TMP=$(mktemp -d /tmp/cyore-find.XXXXXX) || exit 2
 trap 'rm -rf "$TMP"' EXIT INT TERM
 
 # Run in small batches: a dead address otherwise costs one timeout each.
@@ -46,13 +46,13 @@ done
 
 FOUND=$(cat "$TMP"/* 2>/dev/null | head -1)
 if [ -z "$FOUND" ]; then
-    [ "$IP_ONLY" -eq 1 ] || echo "WalPad is not reachable on $PREFIX.0/24"
+    [ "$IP_ONLY" -eq 1 ] || echo "Cyore is not reachable on $PREFIX.0/24"
     exit 1
 fi
 
 if [ "$IP_ONLY" -eq 1 ]; then
     echo "$FOUND"
 else
-    echo "WalPad is online at $FOUND"
+    echo "Cyore is online at $FOUND"
     echo "ssh root@$FOUND"
 fi

@@ -2,27 +2,27 @@
 
 ## Context
 
-See `proposal.md` for background and motivation. WalPad OS currently accesses hardware through `crates/walpad-hw` with a `Root` prefix (`/sys/...`). While `Root` allows test isolation against temporary directory trees, path strings (backlight sysfs, battery power_supply, input device names) are compiled-in constants. Target devices across different manufacturers (Walton, Samsung, Lenovo) differ in SoC, display resolution, touchscreen drivers, and power topologies.
+See `proposal.md` for background and motivation. Cyore OS currently accesses hardware through `crates/cyore-hw` with a `Root` prefix (`/sys/...`). While `Root` allows test isolation against temporary directory trees, path strings (backlight sysfs, battery power_supply, input device names) are compiled-in constants. Target devices across different manufacturers (Walton, Samsung, Lenovo) differ in SoC, display resolution, touchscreen drivers, and power topologies.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Provide a clear 4-layer architecture: WalPad Shell -> WalPad Core -> HAL -> Device Platform.
+- Provide a clear 4-layer architecture: Cyore Shell -> Cyore Core -> HAL -> Device Platform.
 - Define a device profile schema (`device.toml`, `hardware.toml`, etc.) in `platforms/` capturing hardware-specific configurations.
-- Introduce HAL traits in `crates/walpad-hw` (`DisplayBackend`, `BatteryBackend`, `InputBackend`, etc.) and a `Capability` enum.
-- Create `crates/walpad-device-detect` to probe hardware, match known profiles, and report compatibility tiers.
+- Introduce HAL traits in `crates/cyore-hw` (`DisplayBackend`, `BatteryBackend`, `InputBackend`, etc.) and a `Capability` enum.
+- Create `crates/cyore-device-detect` to probe hardware, match known profiles, and report compatibility tiers.
 - Separate generic OS rootfs base specifications from device bundles.
 - Keep Walton WalPad 8G fully functional as the Tier 1 reference platform with zero regression.
 
 **Non-Goals:**
 - Actual physical flashing of secondary hardware (Samsung and Lenovo configurations serve as profile templates).
-- Modifying locked bootloader components or frozen MTK scripts (`config/boot/*`, `tools/propshim/`, `walpad-wifi`).
+- Modifying locked bootloader components or frozen MTK scripts (`config/boot/*`, `tools/propshim/`, `cyore-wifi`).
 
 ## Decisions
 
 ### Decision 1: Pure Rust Lightweight Profile Parser with serde
-- *Rationale*: We support standard TOML profiles in `platforms/` using a zero-dependency, safe parser integrated into `walpad-hw`, backed by `serde`/`serde_json` structures already present in the workspace.
-- *Alternatives considered*: Adding external `toml` crate (which pulls in multiple transitive dependencies into musl cross-compile). A lightweight parser in `walpad-hw` guarantees reproducible, offline builds with zero C dependencies.
+- *Rationale*: We support standard TOML profiles in `platforms/` using a zero-dependency, safe parser integrated into `cyore-hw`, backed by `serde`/`serde_json` structures already present in the workspace.
+- *Alternatives considered*: Adding external `toml` crate (which pulls in multiple transitive dependencies into musl cross-compile). A lightweight parser in `cyore-hw` guarantees reproducible, offline builds with zero C dependencies.
 
 ### Decision 2: Fallback Profiles and Safe Defaults
 - *Rationale*: If no device profile matches devicetree or CPU info, the system automatically falls back to `arm64-generic` (or `walton-walpad-8g` if running on MT6765). Missing sensors or hardware interfaces return `Option::None` or `Capability::Unsupported`.
@@ -36,15 +36,15 @@ See `proposal.md` for background and motivation. WalPad OS currently accesses ha
 ## Risks / Trade-offs
 
 - [Risk] Divergent sysfs naming conventions across kernel versions.
-  -> *Mitigation*: Probe routines in `walpad-device-detect` scan glob patterns (`/sys/class/leds/*backlight*`, `/sys/class/power_supply/*`) rather than hardcoding exact node paths.
+  -> *Mitigation*: Probe routines in `cyore-device-detect` scan glob patterns (`/sys/class/leds/*backlight*`, `/sys/class/power_supply/*`) rather than hardcoding exact node paths.
 - [Risk] Performance impact of profile loading at startup.
   -> *Mitigation*: Device profile is loaded once at daemon startup, cached in memory, and passed via reference.
 
 ## Migration Plan
 
-1. Implement HAL traits and capability enums in `crates/walpad-hw`.
-2. Implement `DeviceProfile` domain model with built-in reference profiles in `crates/walpad-hw`.
+1. Implement HAL traits and capability enums in `crates/cyore-hw`.
+2. Implement `DeviceProfile` domain model with built-in reference profiles in `crates/cyore-hw`.
 3. Create `platforms/` directory tree with Walton WalPad 8G (Tier 1), arm64-generic (Tier 3), and templates.
-4. Implement `crates/walpad-device-detect` binary crate.
+4. Implement `crates/cyore-device-detect` binary crate.
 5. Create specifications in `images/` and `tools/image-builder/`.
 6. Add unit tests and verify `scripts/check.sh` passes.

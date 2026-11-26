@@ -6,7 +6,7 @@ Owner request 2026-11-10. A tablet needs alarms and timers that fire reliably, a
 
 ## What changes
 
-- Core scheduler (timerfd based, persisted in /var/lib/walpad/alarms.json) for alarms, timers and stopwatch; fires a notification and a sound through the safe audio path.
+- Core scheduler (timerfd based, persisted in /var/lib/cyore/alarms.json) for alarms, timers and stopwatch; fires a notification and a sound through the safe audio path.
 - Shell screens: Clock (alarms list with repeat days, timer, stopwatch), Calculator (standard + scientific), Notes (Markdown files under ~/Notes, list and editor with the system keyboard).
 - Apps registered in apps.json as shell-native apps (ids clock, calculator, notes).
 

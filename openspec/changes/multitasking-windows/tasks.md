@@ -1,6 +1,6 @@
 ## 1. Host
-- [x] 1.1 Pure geometry in `walpad-proto::wm` (work area, tiles, snap, move/resize clamp, slots) with unit tests
-- [x] 1.2 IPC parsing tests for the new commands (`walpad-proto`), CONTRACTS.md section
+- [x] 1.1 Pure geometry in `cyore-proto::wm` (work area, tiles, snap, move/resize clamp, slots) with unit tests
+- [x] 1.2 IPC parsing tests for the new commands (`cyore-proto`), CONTRACTS.md section
 - [x] 1.3 Multi-instance apps in the core (`max_instances`, instance numbers, pid to window), tests
 - [x] 1.4 X side: window list with geometry and title, work area, move/resize, state, Xvfb test
 - [x] 1.5 Layout engine tick (split/free), rotation re-tile, core integration tests

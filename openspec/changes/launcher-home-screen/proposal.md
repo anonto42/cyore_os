@@ -7,7 +7,7 @@ Owner request 2026-11-10. Home is a static grid with no folders, search, widgets
 ## What changes
 
 - Home page with native widgets (clock/date, battery, next alarm, media controls, shortcuts) and an app drawer (A-Z) with a search field covering apps, settings entries and notes.
-- Folders: long-press lift and drop one icon on another; folder popover; layout in /var/lib/walpad/launcher.json; icon reordering.
+- Folders: long-press lift and drop one icon on another; folder popover; layout in /var/lib/cyore/launcher.json; icon reordering.
 - Edit mode (long-press on empty space): widgets, wallpaper, home settings.
 - Badge counts from the notification centre.
 

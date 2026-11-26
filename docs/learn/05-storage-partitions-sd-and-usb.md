@@ -20,8 +20,8 @@ Your tablet's internal flash chip is `/dev/mmcblk0`. Like most Android-era Media
 
 - **SD Card:** Appears as `/dev/mmcblk1` (and partitions like `/dev/mmcblk1p1`).
 - **USB OTG Host:** The tablet's USB port uses `musb` and switches to host mode when you plug in a USB OTG adapter/hub with a flash drive, keyboard, or USB Wi-Fi dongle.
-- **`walpad-storage`:** Automatically mounts SD cards and USB drives (including `exFAT` and `NTFS` via FUSE) under `/mnt`.
-- Because `walpad-kali` bind-mounts `/mnt` into `/opt/kali/rootfs/mnt`, any SD card or USB drive you plug in is visible in **both** Terminal and Kali.
+- **`cyore-storage`:** Automatically mounts SD cards and USB drives (including `exFAT` and `NTFS` via FUSE) under `/mnt`.
+- Because `cyore-kali` bind-mounts `/mnt` into `/opt/kali/rootfs/mnt`, any SD card or USB drive you plug in is visible in **both** Terminal and Kali.
 
 ---
 

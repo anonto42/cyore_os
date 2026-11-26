@@ -1,6 +1,6 @@
-# Scope: walpad-shell + walpad-ui (crates/walpad-shell, crates/walpad-ui)
+# Scope: cyore-shell + cyore-ui (crates/cyore-shell, crates/cyore-ui)
 
-Feature-Sliced Design (FSD) under `crates/walpad-shell/src/`: `app/` (`state/`, `nav`, `shell/`),
+Feature-Sliced Design (FSD) under `crates/cyore-shell/src/`: `app/` (`state/`, `nav`, `shell/`),
 `features/` (`bluetooth/`, `call/`, `clipboard/`, `device/`, `dock/`, `gps/`, `home/`,
 `keyboard/`, `lock/`, `media/`, `mobile/`, `mousepad/`, `network/`, `notifications/`, `panels/`,
 `phone/`, `recents/`, `seltools/`, `settings/`, `store/`, `volume/`, `vpn/`, `windows/`, `wmbar/`),

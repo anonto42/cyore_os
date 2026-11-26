@@ -1,23 +1,23 @@
 #!/bin/sh
-# Host tests for walpad-callaudio (owner request 2026-11-11, change phone-dialer): a fake amixer on
+# Host tests for cyore-callaudio (owner request 2026-11-11, change phone-dialer): a fake amixer on
 # PATH records every call and lists only some controls.  The script must flip only switches that
 # exist, never run a PCM tool, and never invent a control.  Run by tests/shell/run.sh.
 cd "$(dirname "$0")/../.." || exit 1
 S=$PWD/config/rootfs/usr/local/sbin
-CA=$S/walpad-callaudio
+CA=$S/cyore-callaudio
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 FAIL=0
 ok()  { echo "PASS $1"; }
 bad() { echo "FAIL $1: got '$2' want '$3'"; FAIL=$((FAIL+1)); }
 eq()  { [ "$2" = "$3" ] && ok "$1" || bad "$1" "$2" "$3"; }
 
-sh -n "$CA" && ok "syntax walpad-callaudio" || bad "syntax walpad-callaudio" error ok
-[ -x "$CA" ] && ok "walpad-callaudio is executable" || bad "walpad-callaudio is executable" no yes
+sh -n "$CA" && ok "syntax cyore-callaudio" || bad "syntax cyore-callaudio" error ok
+[ -x "$CA" ] && ok "cyore-callaudio is executable" || bad "cyore-callaudio is executable" no yes
 
 B=$T/bin; R=$T/root
-mkdir -p "$B" "$R/dev/snd" "$R/run/walpad"
+mkdir -p "$B" "$R/dev/snd" "$R/run/cyore"
 : > "$R/dev/snd/controlC0"
-export WALPAD_CALLAUDIO_ROOT=$R
+export CYORE_CALLAUDIO_ROOT=$R
 # the fake card has the speaker switches and Voice_Amp_Switch, but no Handset_Amp_Switch
 cat > "$B/amixer" <<'EOF'
 #!/bin/sh
@@ -46,20 +46,20 @@ echo "$OUT" | grep -q 'Voice_Amp_Switch = On' && ok "earpiece: Voice_Amp_Switch 
 echo "$OUT" | grep -q 'Speaker_Amp_Switch = Off' && ok "earpiece: speaker amp off" || bad "earpiece: speaker amp off" "$OUT" "= Off"
 echo "$OUT" | grep -q 'no control Handset_Amp_Switch (skipped)' && ok "earpiece: unknown control skipped" || bad "earpiece: unknown control skipped" "$OUT" skipped
 ! grep -q 'name=Handset_Amp_Switch' "$T_CALLS" && ok "earpiece: never csets a control that does not exist" || bad "earpiece: never csets a missing control" set skipped
-eq "route is remembered" "$(cat "$R/run/walpad/callaudio")" earpiece
+eq "route is remembered" "$(cat "$R/run/cyore/callaudio")" earpiece
 
-# --- speaker route: speaker on, earpiece off, line-out gain 0 dB (8) like walpad-audio
+# --- speaker route: speaker on, earpiece off, line-out gain 0 dB (8) like cyore-audio
 OUT=$(run start speaker)
 echo "$OUT" | grep -q 'Speaker_Amp_Switch = On' && ok "speaker: amp on" || bad "speaker: amp on" "$OUT" "= On"
 echo "$OUT" | grep -q 'Voice_Amp_Switch = Off' && ok "speaker: earpiece off" || bad "speaker: earpiece off" "$OUT" "= Off"
 grep -q 'name=Lineout_PGAL_GAIN 8' "$T_CALLS" && ok "speaker: line-out gain 8" || bad "speaker: line-out gain 8" none 8
-eq "route follows the switch" "$(cat "$R/run/walpad/callaudio")" speaker
+eq "route follows the switch" "$(cat "$R/run/cyore/callaudio")" speaker
 
 # --- stop: normal playback state (speaker on, earpiece off), marker gone
 OUT=$(run stop)
 echo "$OUT" | grep -q 'back to normal playback' && ok "stop: says so" || bad "stop: says so" "$OUT" normal
 grep -q 'name=Voice_Amp_Switch Off' "$T_CALLS" && grep -q 'name=Speaker_Amp_Switch On' "$T_CALLS" && ok "stop: speaker on, earpiece off" || bad "stop: restores playback" "$(cat "$T_CALLS")" ""
-[ ! -e "$R/run/walpad/callaudio" ] && ok "stop: marker removed" || bad "stop: marker removed" present absent
+[ ! -e "$R/run/cyore/callaudio" ] && ok "stop: marker removed" || bad "stop: marker removed" present absent
 
 # --- bad route, usage, status and controls
 run start loudspeaker > "$T/o"; rc=$?

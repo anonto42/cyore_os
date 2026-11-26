@@ -1,10 +1,10 @@
 #!/bin/sh
-# Minimal persistent service supervisor for the WalPad Alpine chroot.
+# Minimal persistent service supervisor for the Cyore Alpine chroot.
 set -u
 
-CONF_DIR=/etc/walpad/services.d
-RUN_DIR=/run/walpad-services
-LOG_DIR=/var/log/walpad-services
+CONF_DIR=/etc/cyore/services.d
+RUN_DIR=/run/cyore-services
+LOG_DIR=/var/log/cyore-services
 mkdir -p "$CONF_DIR" "$RUN_DIR" "$LOG_DIR"
 
 names() {

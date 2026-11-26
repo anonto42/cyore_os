@@ -9,11 +9,11 @@ Unlike Windows (`C:\`, `D:\`), Linux puts everything into **one single tree** st
 | Folder | What Lives Here |
 | :--- | :--- |
 | `/` | Top of the entire filesystem |
-| `/bin`, `/usr/bin`, `/sbin` | Programs and system commands (`ls`, `ip`, `walpad-kali`) |
-| `/etc` | Configuration files (e.g., `/etc/walpad/apps.json`, `/etc/resolv.conf`) |
+| `/bin`, `/usr/bin`, `/sbin` | Programs and system commands (`ls`, `ip`, `cyore-kali`) |
+| `/etc` | Configuration files (e.g., `/etc/cyore/apps.json`, `/etc/resolv.conf`) |
 | `/dev` | Hardware device files (screen `/dev/fb0`, storage `/dev/mmcblk0`, etc.) |
 | `/proc` & `/sys` | Virtual folders showing live kernel, CPU, memory, and driver info |
-| `/run` | Temporary runtime files (e.g., `/run/walpad/control.sock`) |
+| `/run` | Temporary runtime files (e.g., `/run/cyore/control.sock`) |
 | `/mnt` | Mounted external storage (SD card, USB drives) |
 | `/opt` | Optional large software — your Kali chroot lives at `/opt/kali/rootfs` |
 | `/tmp` | Temporary files (also holds X11 display socket `/tmp/.X11-unix`) |
@@ -28,7 +28,7 @@ Practice these in your normal **Terminal**:
 ```sh
 pwd                 # Print current working directory
 ls -la              # List all files (including hidden ones) with details
-cd /etc/walpad      # Change directory
+cd /etc/cyore      # Change directory
 cat apps.json       # Print a file's contents
 head -n 20 file     # Show first 20 lines
 tail -n 20 file     # Show last 20 lines
@@ -46,7 +46,7 @@ top                 # Live CPU/memory monitor (press q to quit)
 ### Finding Things
 ```sh
 which python3       # Show full path of a command (if installed)
-grep -i "kali" /etc/walpad/apps.json   # Search text inside a file
+grep -i "kali" /etc/cyore/apps.json   # Search text inside a file
 ```
 
 ---

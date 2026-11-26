@@ -14,7 +14,7 @@ Pieces:
 | Piece | Where |
 |---|---|
 | `camacdk` (bionic aarch64, freestanding C) | `tools/camacdk/camacdk.c`, built by `tools/camacdk/build.sh` into `data/camera/camacdk` |
-| environment + launcher | `config/rootfs/usr/local/sbin/walpad-camera` |
+| environment + launcher | `config/rootfs/usr/local/sbin/cyore-camera` |
 | image install | `scripts/build_rootfs.sh` puts `camacdk` into `/usr/local/bin` (skipped if not built) |
 | host tests | `tests/shell/run.sh` (fake root, fake mount/unshare/unzip) |
 
@@ -242,22 +242,22 @@ handler logs "TIMEOUT in phase '<name>'" and exits 124.  Exit codes: 0 ok, 1 usa
 `MDK_IOControl` swallows `sendcommand` errors the only reliable failure signals are `MDK_Open/Init`
 returning 0 and the absence of a JPEG.
 
-## 7. Environment (exactly what walpad-camera sets up)
+## 7. Environment (exactly what cyore-camera sets up)
 
-Verified earlier on the tablet for `/vendor/bin/factory`; `walpad-camera start` reproduces it:
+Verified earlier on the tablet for `/vendor/bin/factory`; `cyore-camera start` reproduces it:
 
 | Item | How |
 |---|---|
-| bionic linker | `/system/system/bin/bootstrap/linker64`, started via a symlink `/run/walpad/android-bin/<name>` |
+| bionic linker | `/system/system/bin/bootstrap/linker64`, started via a symlink `/run/cyore/android-bin/<name>` |
 | properties | `LD_PRELOAD=/usr/local/lib/libwpdprops.so`; `/tmp/wpd-props` rebuilt from `/system/system/build.prop`, `/vendor/build.prop`, `/vendor/default.prop`, plus `init.svc.vndservicemanager=running`, `vendor.camera.acdkdump.enable=0`, `...acdkdump.raw=0`, `vendor.camera.acdk.debug=0` |
-| libraries | `LD_LIBRARY_PATH=/system/system/lib64/bootstrap:/vendor/lib64:/run/walpad/apex/vndk/lib64:/system/system/lib64`; the VNDK apex payload is unzipped and loop-mounted at `/run/walpad/apex/vndk` exactly like `walpad-gps` |
+| libraries | `LD_LIBRARY_PATH=/system/system/lib64/bootstrap:/vendor/lib64:/run/cyore/apex/vndk/lib64:/system/system/lib64`; the VNDK apex payload is unzipped and loop-mounted at `/run/cyore/apex/vndk` exactly like `cyore-gps` |
 | binder | `mount -t binder binder /dev/binderfs` (kernel has `CONFIG_ANDROID_BINDERFS=y`, devices `binder,hwbinder,vndbinder`), symlinks `/dev/{binder,hwbinder,vndbinder}`; `vndservicemanager /dev/vndbinder` through the symlink `android-bin/vndservicemanager` (from `/vendor/etc/init/vndservicemanager.rc`) |
 | SELinux | `mount -t selinuxfs selinuxfs /sys/fs/selinux`; no policy is ever loaded |
-| boot mode | `unshare -m` + `mount --bind /run/walpad/fake-atag-boot /sys/firmware/devicetree/base/chosen/atag,boot` (12 bytes: `0c 00 00 00 | 01 08 00 41 | 04 00 00 00` = size, tag, **mode 4**) around the helper only.  Needed by the factory; libacdk does not read it, so a failure here is not expected to matter (`WALPAD_CAM_FAKE_ATAG=0` skips it) |
-| log | `socat -u UNIX-RECV:/dev/socket/logdw OPEN:/var/log/walpad-android.log,creat,append` when socat exists: read with `strings`; `ACDK_IF` / `AcdkMain` lines show every command |
+| boot mode | `unshare -m` + `mount --bind /run/cyore/fake-atag-boot /sys/firmware/devicetree/base/chosen/atag,boot` (12 bytes: `0c 00 00 00 | 01 08 00 41 | 04 00 00 00` = size, tag, **mode 4**) around the helper only.  Needed by the factory; libacdk does not read it, so a failure here is not expected to matter (`CYORE_CAM_FAKE_ATAG=0` skips it) |
+| log | `socat -u UNIX-RECV:/dev/socket/logdw OPEN:/var/log/cyore-android.log,creat,append` when socat exists: read with `strings`; `ACDK_IF` / `AcdkMain` lines show every command |
 | directories | `/data/vendor` (libacdk's output dir), `/dev/socket` |
-| timeouts | `timeout -k 5 ${WALPAD_CAM_TIMEOUT:-120}` around the helper; the helper has its own alarms |
-| one at a time | `/run/walpad/camera.lock` (pid; a dead pid is taken over) |
+| timeouts | `timeout -k 5 ${CYORE_CAM_TIMEOUT:-120}` around the helper; the helper has its own alarms |
+| one at a time | `/run/cyore/camera.lock` (pid; a dead pid is taken over) |
 
 ## 8. What is uncertain
 
@@ -278,7 +278,7 @@ Verified earlier on the tablet for `/vendor/bin/factory`; `walpad-camera start` 
   exact encoded length (we trim at EOI).
 - Preview frames: see section 5, may produce an empty or wrong-sized dump.  `camacdk` stops after the
   timeout with exit 6 and logs why.
-- `/dev/ion`, `/dev/camera-isp`, `/dev/kd_camera_hw` must exist (`walpad-camera status` lists them);
+- `/dev/ion`, `/dev/camera-isp`, `/dev/kd_camera_hw` must exist (`cyore-camera status` lists them);
   without udev they may need `mknod` from `/sys/class/...` (not automated here).
 - Sensor names (`gc5035, gc8034, gc08a3, gc2385, sc200cs` from the kernel config) are not resolved
   here: `camacdk list` prints `/proc/driver/camera_info` and probes main and sub.
@@ -286,15 +286,15 @@ Verified earlier on the tablet for `/vendor/bin/factory`; `walpad-camera start` 
 ## 9. Device test plan
 
 Order: read-only first, then the environment, then the helper.  Nothing flashes or writes a
-partition.  Use the `walpad` SSH alias (Wi-Fi or USB ethernet); never run two sessions at once.
-The image must contain `walpad-camera` and `camacdk`: either rebuild the rootfs, or push the two files
+partition.  Use the `cyore` SSH alias (Wi-Fi or USB ethernet); never run two sessions at once.
+The image must contain `cyore-camera` and `camacdk`: either rebuild the rootfs, or push the two files
 without a flash:
 
 ```
 # on the host, in the repo
 bash tools/camacdk/build.sh
-scp config/rootfs/usr/local/sbin/walpad-camera walpad:/usr/local/sbin/ && scp data/camera/camacdk walpad:/usr/local/bin/
-ssh walpad 'chmod 755 /usr/local/sbin/walpad-camera /usr/local/bin/camacdk; ls -l /usr/local/lib/libwpdprops.so /system/system/bin/bootstrap/linker64 /vendor/lib64/libacdk.so'
+scp config/rootfs/usr/local/sbin/cyore-camera cyore:/usr/local/sbin/ && scp data/camera/camacdk cyore:/usr/local/bin/
+ssh cyore 'chmod 755 /usr/local/sbin/cyore-camera /usr/local/bin/camacdk; ls -l /usr/local/lib/libwpdprops.so /system/system/bin/bootstrap/linker64 /vendor/lib64/libacdk.so'
 ```
 
 (`/usr/local/lib/libwpdprops.so` already exists on the tablet from the factory test; copy it from
@@ -303,8 +303,8 @@ ssh walpad 'chmod 755 /usr/local/sbin/walpad-camera /usr/local/bin/camacdk; ls -
 1. **Read-only probe**
 
    ```
-   ssh walpad 'cat /proc/driver/camera_info; ls -l /dev/camera-isp /dev/kd_camera_hw /dev/ion /dev/mtk_jpeg /proc/mtk_jpeg /proc/m4u 2>&1; cat /sys/class/BOOT/BOOT/boot/boot_mode; dmesg | grep -i -E "imgsensor|camera|seninf|ccu" | tail -20'
-   ssh walpad 'walpad-camera status'
+   ssh cyore 'cat /proc/driver/camera_info; ls -l /dev/camera-isp /dev/kd_camera_hw /dev/ion /dev/mtk_jpeg /proc/mtk_jpeg /proc/m4u 2>&1; cat /sys/class/BOOT/BOOT/boot/boot_mode; dmesg | grep -i -E "imgsensor|camera|seninf|ccu" | tail -20'
+   ssh cyore 'cyore-camera status'
    ```
    Look for: sensor names in `camera_info`; `/dev/camera-isp` and `/dev/kd_camera_hw` present.  Missing
    nodes: `cat /sys/class/misc/*/dev` and `mknod` by hand before going on, and note it.
@@ -314,16 +314,16 @@ ssh walpad 'chmod 755 /usr/local/sbin/walpad-camera /usr/local/bin/camacdk; ls -
 3. **Environment**
 
    ```
-   ssh walpad 'walpad-camera start; echo rc=$?; walpad-camera status; tail -5 /var/log/walpad-camera.log'
+   ssh cyore 'cyore-camera start; echo rc=$?; cyore-camera status; tail -5 /var/log/cyore-camera.log'
    ```
    Look for `[camera] environment ready`, `vndservicemanager: running`, `vndbinder: present`.
-   Failure `binderfs not available`: `ssh walpad 'grep binder /proc/filesystems; dmesg | grep -i binder'`.
+   Failure `binderfs not available`: `ssh cyore 'grep binder /proc/filesystems; dmesg | grep -i binder'`.
 
 4. **Library load and sensors, still no capture**
 
    ```
-   ssh walpad 'WALPAD_CAM_TIMEOUT=90 walpad-camera list; echo rc=$?'
-   ssh walpad 'strings /var/log/walpad-android.log | grep -E "ACDK_IF|AcdkMain|sensorInit" | tail -40'
+   ssh cyore 'CYORE_CAM_TIMEOUT=90 cyore-camera list; echo rc=$?'
+   ssh cyore 'strings /var/log/cyore-android.log | grep -E "ACDK_IF|AcdkMain|sensorInit" | tail -40'
    ```
    Look for `main: ok` and/or `sub: ok`, lines `sensorInit ... name:... type:...`, no `Sensor Not found`.
    `FAILED (exit 2)` = `dlopen` of libacdk failed: read the line above it (missing library,
@@ -333,24 +333,24 @@ ssh walpad 'chmod 755 /usr/local/sbin/walpad-camera /usr/local/bin/camacdk; ls -
 5. **One still** (main camera, in light)
 
    ```
-   ssh walpad 'WALPAD_CAM_TIMEOUT=120 walpad-camera capture main /root/x.jpg; echo rc=$?; ls -l /root/x.jpg /data/vendor/acdkCap.jpg'
-   ssh walpad 'cat /root/x.jpg' > x.jpg && file x.jpg
+   ssh cyore 'CYORE_CAM_TIMEOUT=120 cyore-camera capture main /root/x.jpg; echo rc=$?; ls -l /root/x.jpg /data/vendor/acdkCap.jpg'
+   ssh cyore 'cat /root/x.jpg' > x.jpg && file x.jpg
    ```
    Look for `camacdk: capture callback: type=0x40 ... buffer=N` then `OK /root/x.jpg N bytes`.
    If the callback never fires but `/data/vendor/acdkCap.jpg` exists, the helper uses it (log line
    "using /data/vendor/acdkCap.jpg").  Open `x.jpg` on the host: a real photo (sensor black or green
    means the sensor streams but 3A/ISP calibration is missing: raise `CAMACDK_SETTLE_MS=6000`).
 
-6. **Sub camera**: `ssh walpad 'walpad-camera capture sub /root/y.jpg'`, copy back the same way.
+6. **Sub camera**: `ssh cyore 'cyore-camera capture sub /root/y.jpg'`, copy back the same way.
 
-7. **Preview frames** (least certain): `ssh walpad 'walpad-camera preview main /root/prv 5; ls -l /root/prv'`,
-   then `ssh walpad 'cat /root/prv/prv000.ppm' > prv000.ppm`.  Exit 6 "no preview frame appeared": see
-   section 5 and send `/var/log/walpad-android.log` strings around `handlePreviewCB`.
+7. **Preview frames** (least certain): `ssh cyore 'cyore-camera preview main /root/prv 5; ls -l /root/prv'`,
+   then `ssh cyore 'cat /root/prv/prv000.ppm' > prv000.ppm`.  Exit 6 "no preview frame appeared": see
+   section 5 and send `/var/log/cyore-android.log` strings around `handlePreviewCB`.
 
-8. **If real-overlay behaviour is needed** (only for debugging the bypass): `CAMACDK_BYPASS=0 walpad-camera
+8. **If real-overlay behaviour is needed** (only for debugging the bypass): `CAMACDK_BYPASS=0 cyore-camera
    capture main /root/z.jpg` uses `MDK_Open`, writes fb0 (stop `fbmirror` first, restart the session after).
 
-9. **Clean up**: `ssh walpad 'walpad-camera stop'`.  The mounts stay until reboot.
+9. **Clean up**: `ssh cyore 'cyore-camera stop'`.  The mounts stay until reboot.
 
-What to send back if a step fails: the command, its output, `tail -50 /var/log/walpad-camera.log`,
-`strings /var/log/walpad-android.log | tail -80`, and `dmesg | tail -40`.
+What to send back if a step fails: the command, its output, `tail -50 /var/log/cyore-camera.log`,
+`strings /var/log/cyore-android.log | tail -80`, and `dmesg | tail -40`.

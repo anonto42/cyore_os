@@ -1,7 +1,7 @@
 # Headphone jack and microphone (owner request 2026-11-12, change `headphone-mic-jack`)
 
 Owner words (typos kept): "i want the hadephone jack have to work and also the microphons ahve to
-work". Research done read-only over SSH (`ssh -F build/ssh/config walpad`, every command
+work". Research done read-only over SSH (`ssh -F build/ssh/config cyore`, every command
 `timeout`-wrapped) and by reading the real driver source
 (`tools/kernel-mt6765-4.19/sound/soc/mediatek/codec/mt6357/mtk-soc-codec-6357.c`,
 `tools/kernel-mt6765-4.19/sound/soc/codecs/mt6357-accdet.c`, and the kernel config
@@ -68,8 +68,8 @@ creates a switch/extcon node or calls back into `hp_plugged_in_set`/the codec be
 **Not done. Needs an on-device test.**
 
 Because of that, this change ships **manual override only** (scope reduction the task explicitly
-allowed): `jack_force {route: null|"headphones"|"headset_with_mic"}` (IPC), `walpad-ctl jack
-off|headphones|headset`. `walpad_hw::jack::read_jack` is wired up and polled (`crate::jack`,
+allowed): `jack_force {route: null|"headphones"|"headset_with_mic"}` (IPC), `cyore-ctl jack
+off|headphones|headset`. `cyore_hw::jack::read_jack` is wired up and polled (`crate::jack`,
 2 s) so that if/when accdet is loaded and creates `/sys/class/switch/h2w/state` or
 `/sys/class/extcon/extcon0/state`, live detection starts working with no further code change — but
 until then it reads `None` honestly, every time, and `JackStatus.detected` stays `None`.
@@ -78,7 +78,7 @@ the IPC status (see `docs/rust/CONTRACTS.md`), so the shell/owner can tell "the 
 "the hardware reported this" — it can never report a detection that is not real.
 
 A plain switch (the kind accdet would create) can only report presence, never whether the inserted
-accessory has a mic; `walpad_hw::jack::read_jack` therefore can only ever promote `Some(true)` to
+accessory has a mic; `cyore_hw::jack::read_jack` therefore can only ever promote `Some(true)` to
 `JackKind::Headphones`. Telling a mic-equipped headset apart needs accdet's own 4-pole
 classification (impedance / key thresholds), which is a `None` until that module runs — so even
 once hot-plug detection exists, "headset with mic" will likely still need the owner's confirmation
@@ -97,34 +97,34 @@ there is one and happily enables that path" rather than "confirmed working."
 
 ## What this change does
 
-1. `config/rootfs/usr/local/sbin/walpad-audio` gets a `jack <headphone|speaker> <builtin|headset>`
+1. `config/rootfs/usr/local/sbin/cyore-audio` gets a `jack <headphone|speaker> <builtin|headset>`
    subcommand (the no-arg boot behaviour is unchanged). Every `amixer cset` is checked against
    `amixer controls` first (never fired blind) and `timeout 3`-wrapped, same discipline as
-   `walpad-callaudio`.
-2. `/etc/asound.conf` gets `pcm.walpad_in` (hw:0,1, same safe 44.1 kHz S16 stereo plug as
-   `walpad_out`); `/etc/pulse/system.pa` gets a `module-alsa-source` on hw:0,1
-   (`source_name=walpad_mic`, `set-default-source`). **This has not been opened on the device.**
+   `cyore-callaudio`.
+2. `/etc/asound.conf` gets `pcm.cyore_in` (hw:0,1, same safe 44.1 kHz S16 stereo plug as
+   `cyore_out`); `/etc/pulse/system.pa` gets a `module-alsa-source` on hw:0,1
+   (`source_name=cyore_mic`, `set-default-source`). **This has not been opened on the device.**
    Opening the capture PCM at the wrong parameters is exactly the class of bug that hung the
    tablet for playback (`memory/known-issues.md`); the fragment/rate settings mirror the
    already-safe sink, but actually starting PulseAudio with this source present, and recording
    through it, is an on-device test this agent did not run.
-3. `walpad-core`: `walpad_hw::jack` (hardware read, honestly `None`), `logic::jack` (pure state
+3. `cyore-core`: `cyore_hw::jack` (hardware read, honestly `None`), `logic::jack` (pure state
    machine: `effective`/`route_for`/`mic_source_for`, unit tested), `jack::Jack` (the module that
-   persists the override in `/var/lib/walpad/jack-force` and drives `walpad-audio jack ...` as a
+   persists the override in `/var/lib/cyore/jack-force` and drives `cyore-audio jack ...` as a
    timed child, polled from the daemon loop — same pattern as `volume.rs`/`hotspot.rs`). Wired into
    `Status.jack` and command `jack_force`.
-4. `walpad-shell`: the Quick Settings volume caption reads "Headphones" / "Headset mic" instead of
+4. `cyore-shell`: the Quick Settings volume caption reads "Headphones" / "Headset mic" instead of
    "Volume" while the override is in effect (no new icon, no new Quick Settings row/geometry — a
    separate agent owns UI polish right now).
-5. `walpad-ctl jack off|headphones|headset` for the owner to flip the override from a shell.
+5. `cyore-ctl jack off|headphones|headset` for the owner to flip the override from a shell.
 
 ## What the owner should test first (in this order, each with a timeout / a way to recover)
 
-1. `walpad-ctl jack headphones`, confirm with `amixer -c 0 cget name='Headset_Speaker_Amp_Switch'`
+1. `cyore-ctl jack headphones`, confirm with `amixer -c 0 cget name='Headset_Speaker_Amp_Switch'`
    that it reads On and `Speaker_Amp_Switch` reads Off, then play something and listen on wired
-   headphones. `walpad-ctl jack off` to go back to the speaker.
-2. Only after (1) sounds right: `walpad-ctl jack headset`, then try recording (short, `timeout`-
-   bounded) through `walpad_in` / the `walpad_mic` PulseAudio source, to see whether the headset
+   headphones. `cyore-ctl jack off` to go back to the speaker.
+2. Only after (1) sounds right: `cyore-ctl jack headset`, then try recording (short, `timeout`-
+   bounded) through `cyore_in` / the `cyore_mic` PulseAudio source, to see whether the headset
    mic or the built-in path actually picks up sound.
 3. Loading `mt6357-accdet.ko` for real jack-insert detection is a separate, future, explicitly
    approved change (see "Scope decision" above) — not part of this one.

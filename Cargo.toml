@@ -1,16 +1,16 @@
 [workspace]
 resolver = "2"
 members = [
-  "crates/walpad-x",
-  "crates/walpad-proto",
-  "crates/walpad-hw",
-  "crates/walpad-core",
-  "crates/walpad-ui",
-  "crates/walpad-shell",
-  "crates/walpad-ctl",
-  "crates/walpad-btbridge",
-  "crates/walpad-gnss",
-  "crates/walpad-device-detect",
+  "crates/cyore-x",
+  "crates/cyore-proto",
+  "crates/cyore-hw",
+  "crates/cyore-core",
+  "crates/cyore-ui",
+  "crates/cyore-shell",
+  "crates/cyore-ctl",
+  "crates/cyore-btbridge",
+  "crates/cyore-gnss",
+  "crates/cyore-device-detect",
 ]
 
 

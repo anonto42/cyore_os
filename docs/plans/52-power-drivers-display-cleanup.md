@@ -17,16 +17,16 @@ suspend-to-RAM (Part 2, F2). It is gated: run by hand while the owner watches, w
  boot_a ramdisk  (config/boot/init-os, FROZEN; stays PID 1 forever)
     |  mounts /dev /proc /sys, mdev hotplug helper, feeds the watchdog every 10 s,
     |  USB gadget (serial + network), mounts userdata (p44) on /newroot
-    |  chroot /newroot /sbin/walpad-init
+    |  chroot /newroot /sbin/cyore-init
     v
- walpad-init  (config/rootfs-nopython/files/sbin/walpad-init  <- the image in use)
+ cyore-init  (config/rootfs-nopython/files/sbin/cyore-init  <- the image in use)
     |  1. clock, logs, devpts, safe-mode check (hold Vol-Down -> padui rescue UI)
     |  2. mount system/vendor/product from super (dmlinear), firmware binds
     |  3. dropbear (SSH)
-    |  4. background: walpad-wifi (CONNSYS + wpa_supplicant), walpad-bluetooth, walpad-storage
-    |  5. walpad-audio (codec mixer), background: walpad-sound (pulseaudio + parec|aplay bridge)
-    |  6. walpad-supervise -> walpad-core      (Rust device daemon)
-    |  7. loop: walpad-session -> Xvfb + fbmirror + openbox + walpad-shell
+    |  4. background: cyore-wifi (CONNSYS + wpa_supplicant), cyore-bluetooth, cyore-storage
+    |  5. cyore-audio (codec mixer), background: cyore-sound (pulseaudio + parec|aplay bridge)
+    |  6. cyore-supervise -> cyore-core      (Rust device daemon)
+    |  7. loop: cyore-session -> Xvfb + fbmirror + openbox + cyore-shell
     v
  running system
 ```
@@ -35,9 +35,9 @@ suspend-to-RAM (Part 2, F2). It is gated: run by hand while the owner watches, w
 
 | Layer | What it is | Where | Rule |
 |---|---|---|---|
-| Drivers | Kernel 4.19 drivers, built-in or `insmod` of vendor `.ko` files. Shell scripts bring each one up. | `config/rootfs/usr/local/sbin/walpad-*` (wifi, bluetooth, gps, modem, audio, sound, storage, hotspot), `scripts/walpad-usbmode` | Scripts do the hardware work. Each one is idempotent, has timeouts, and has start, stop and status. |
-| Core | `walpad-core`, one Rust daemon. It owns every piece of device state and serves IPC on `/run/walpad/control.sock`. | `crates/walpad-core` | The `domain/brain.rs` logic is pure: events go in, `Effect`s come out. `app/daemon/actions.rs` runs the effects (sysfs writes, running scripts). |
-| Shell | `walpad-shell`, the touch UI. It is an X client and draws with tiny-skia. | `crates/walpad-shell`, `crates/walpad-ui` | It never touches hardware. It sends IPC commands to the core. |
+| Drivers | Kernel 4.19 drivers, built-in or `insmod` of vendor `.ko` files. Shell scripts bring each one up. | `config/rootfs/usr/local/sbin/cyore-*` (wifi, bluetooth, gps, modem, audio, sound, storage, hotspot), `scripts/cyore-usbmode` | Scripts do the hardware work. Each one is idempotent, has timeouts, and has start, stop and status. |
+| Core | `cyore-core`, one Rust daemon. It owns every piece of device state and serves IPC on `/run/cyore/control.sock`. | `crates/cyore-core` | The `domain/brain.rs` logic is pure: events go in, `Effect`s come out. `app/daemon/actions.rs` runs the effects (sysfs writes, running scripts). |
+| Shell | `cyore-shell`, the touch UI. It is an X client and draws with tiny-skia. | `crates/cyore-shell`, `crates/cyore-ui` | It never touches hardware. It sends IPC commands to the core. |
 
 **How work is scheduled ("tasks"):**
 - There is no task scheduler of our own. The core runs one `poll()` loop with a deadline: 10 ms to
@@ -48,15 +48,15 @@ suspend-to-RAM (Part 2, F2). It is gated: run by hand while the owner watches, w
   Nothing switches cores off or pins tasks to cores.
 
 **How hardware is detected:** everything is polled. Nothing listens for kernel uevents.
-- `walpad-storage` checks the SD card and USB disks every 3 s.
+- `cyore-storage` checks the SD card and USB disks every 3 s.
 - The core checks the headphone jack every 2 s and the charger every 10 s.
 - The core lists USB devices every 2 s, but only to show notifications.
-- The ZT9101 USB Wi-Fi dongle is manual (`walpad-usbmode up`).
+- The ZT9101 USB Wi-Fi dongle is manual (`cyore-usbmode up`).
 - USB mice and keyboards are ignored.
 
 **Display path, and why it is slow:**
 ```
- walpad-shell --PutImage (full frame, no shared memory)--> Xvfb 1280x1280 (file in /run)
+ cyore-shell --PutImage (full frame, no shared memory)--> Xvfb 1280x1280 (file in /run)
    --> fbmirror polls (20 ms, then up to 32 ms of "settle"), compares the whole frame,
        rotates and copies 4 MB --> /dev/fb0 back page --> sysfs "pan" (no vsync)
 ```
@@ -75,7 +75,7 @@ Every frame is copied about four times in software. That is why the UI runs at r
 - Plugging in a USB mouse or keyboard does nothing.
 
 **Plan (OpenSpec change `hotplug-drivers`):**
-1. **Uevent listener in walpad-core.**
+1. **Uevent listener in cyore-core.**
    - Open a `NETLINK_KOBJECT_UEVENT` socket and add its fd to the existing `poll()` loop.
    - It works no matter which hotplug helper the ramdisk uses, so the frozen `init-os` is not touched.
    - New pure-logic module `domain/logic/hotplug.rs` turns `add`/`remove` events (subsystem,
@@ -87,8 +87,8 @@ Every frame is copied about four times in software. That is why the UI runs at r
 
    | Hardware | On attach | On detach |
    |---|---|---|
-   | SD card, USB disk | `walpad-storage mount <dev>` (turn the loop into a one-shot command; keep a slow 30 s poll as a safety net) | `walpad-storage unmount <dev>` |
-   | ZT9101 dongle `2310:1a2b` | `walpad-usbmode up` | `walpad-usbmode down`, which runs `rmmod` after 5 s |
+   | SD card, USB disk | `cyore-storage mount <dev>` (turn the loop into a one-shot command; keep a slow 30 s poll as a safety net) | `cyore-storage unmount <dev>` |
+   | ZT9101 dongle `2310:1a2b` | `cyore-usbmode up` | `cyore-usbmode down`, which runs `rmmod` after 5 s |
    | USB mouse or keyboard | core opens the evdev and injects input through XTEST, the same path touch uses | close the fd |
    | Headphone jack | load accdet at boot (bug fix); switch from the 2 s poll to evdev `SW_HEADPHONE_INSERT` events | route back to the speaker |
    | Charger | instant battery and charging refresh from the `power_supply` uevent | same |
@@ -97,7 +97,7 @@ Every frame is copied about four times in software. That is why the UI runs at r
 4. **Verify on the tablet:**
    - Plug and unplug an SD card, a USB stick, the ZT9101, and a USB mouse. Each should be
      handled within 1 s.
-   - `/var/log/walpad-core.log` shows the matching `DriverUp` and `DriverDown` lines.
+   - `/var/log/cyore-core.log` shows the matching `DriverUp` and `DriverDown` lines.
    - `lsmod` shows zt9101 gone after unplug.
 
 ### B. CPU: use cores only when there is work (battery)
@@ -128,7 +128,7 @@ Every frame is copied about four times in software. That is why the UI runs at r
    | Off | screen off or sleep | 1-2 | powersave |
 
    - Moving between profiles is pure logic in `domain/logic/cpu.rs`, with unit tests.
-   - Writes go through `walpad-hw` (`cpu/online`, `scaling_max_freq`, governor) and every write
+   - Writes go through `cyore-hw` (`cpu/online`, `scaling_max_freq`, governor) and every write
      is read back to check it took.
    - Cores come back the moment a touch arrives (this happens in the input path, before rendering).
 3. **Background work on the little cores.**
@@ -150,42 +150,42 @@ Every frame is copied about four times in software. That is why the UI runs at r
 - `/run` is wiped on every boot.
 
 So whatever turns it on lives on the tablet, not in the source. The two leading suspects:
-- the legacy `recovery-ap` service (hostapd, SSID "WalPad-Recovery"), which autostarts if old
-  `/etc/walpad/services.d` or `/opt/walpad` files are still on userdata;
+- the legacy `recovery-ap` service (hostapd, SSID "Cyore-Recovery"), which autostarts if old
+  `/etc/cyore/services.d` or `/opt/cyore` files are still on userdata;
 - the shell showing "on" only because an `ap0` interface exists.
 
 **Plan (small fix, no OpenSpec needed unless the cause is new):**
 1. **Diagnose on the tablet.** Use read-only commands with a timeout:
    - `ps | grep -E 'hostapd|dnsmasq|udhcpd'`
-   - `ls /etc/walpad/services.d /opt/walpad`
+   - `ls /etc/cyore/services.d /opt/cyore`
    - `iw dev`
-   - `walpad-hotspot status`
+   - `cyore-hotspot status`
    - `grep -rl hostapd /etc /usr/local`
 2. **Fix to match what we find:**
    - Delete the legacy service files from the device.
-   - Make `walpad-hotspot status` report "on" only when hostapd is running, not merely when `ap0` exists.
-   - Add a `/var/lib/walpad/hotspot-enabled` flag, written only by the UI switch.
-   - At boot the core enforces it: if the flag is not 1 and an AP is up, it runs `walpad-hotspot stop`.
+   - Make `cyore-hotspot status` report "on" only when hostapd is running, not merely when `ap0` exists.
+   - Add a `/var/lib/cyore/hotspot-enabled` flag, written only by the UI switch.
+   - At boot the core enforces it: if the flag is not 1 and an AP is up, it runs `cyore-hotspot stop`.
 3. **Test:** a host shell test that boot with no flag means no AP; a device reboot shows no `ap0`
    and no hostapd.
 
 ### D. Sound is available after every boot
 
 **Facts:**
-- `walpad-audio` and `walpad-sound` start once at boot and nothing supervises them.
+- `cyore-audio` and `cyore-sound` start once at boot and nothing supervises them.
 - If PulseAudio or the bridge dies, sound is gone until the next reboot.
-- When the core starts it runs `walpad-audio jack speaker builtin`. That path skips the
+- When the core starts it runs `cyore-audio jack speaker builtin`. That path skips the
   amp off/on "bounce" that commit 93730ab found is needed for the DAC to power on.
-- `walpad-sound stop` uses `pkill -x aplay` across the whole system.
+- `cyore-sound stop` uses `pkill -x aplay` across the whole system.
 
 **Plan (OpenSpec change `audio-always-on`):**
-1. Commit the pending `walpad-volume restart` work. It is already in the worktree and has tests.
-2. Run `walpad-sound` under `walpad-supervise` so it restarts if it exits. Use pidfiles so `stop`
+1. Commit the pending `cyore-volume restart` work. It is already in the worktree and has tests.
+2. Run `cyore-sound` under `cyore-supervise` so it restarts if it exits. Use pidfiles so `stop`
    kills only its own processes.
-3. Give `walpad-audio jack ...` the same bounce as the boot path.
+3. Give `cyore-audio jack ...` the same bounce as the boot path.
 4. **Core audio watchdog**, part of the existing 10 s volume probe:
    - It runs when `pactl info` fails, or when the bridge pid has gone while the server answers.
-   - It runs `walpad-volume restart`, at most 3 times a minute, and logs each run.
+   - It runs `cyore-volume restart`, at most 3 times a minute, and logs each run.
 5. Re-assert the mixer when the screen wakes. It is cheap and covers any PMIC reset.
 6. Add an IPC command `audio-restart` and a "Restart sound" button in Settings > Sound.
 7. **Verify on the tablet:**
@@ -202,12 +202,12 @@ the shell and "as fast as possible" for X apps.
 **Plan (OpenSpec change `display-60fps`), in steps; measure after each one:**
 1. **Measure.**
    - Add a frames-presented-per-second counter to fbmirror, plus a frame-time log in the shell
-     behind `WALPAD_FPS=1`.
+     behind `CYORE_FPS=1`.
    - Read the panel's real rate from vsync timing.
    - Fix `build_rootfs.sh` so fbmirror is always rebuilt. Today it is built only if missing,
      so the image may ship an old binary.
 2. **Quick wins in fbmirror:**
-   - The shell already pokes `/run/walpad/fbwake` after each finished present. Skip the 8-32 ms
+   - The shell already pokes `/run/cyore/fbwake` after each finished present. Skip the 8-32 ms
      settle in that case.
    - Have the shell write the damaged rectangle into the FIFO, so fbmirror compares and copies
      only those rows.
@@ -245,8 +245,8 @@ All of this runs in `app/daemon/system.rs::halt`, with a 10 s total timeout so i
 **F2. Sleep. Built in two tiers; tier 1 is enough to ship.**
 - **Tier 1, process freeze (safe, works on this kernel):**
   - Kernel support: `CGROUP_FREEZER=y`.
-  - At boot, mount the freezer cgroup. Put the session (Xvfb, fbmirror, openbox, walpad-shell)
-    and every launched app into `freezer/walpad-ui`.
+  - At boot, mount the freezer cgroup. Put the session (Xvfb, fbmirror, openbox, cyore-shell)
+    and every launched app into `freezer/cyore-ui`.
   - Sleep means:
     1. Turn the backlight off.
     2. Write `FROZEN`.
@@ -281,7 +281,7 @@ All of this runs in `app/daemon/system.rs::halt`, with a 10 s total timeout so i
 - the screen-off timeout gives Screen off, and Sleep follows after 5 more minutes idle.
 
 **F4. Verify on the tablet:**
-- In Sleep, `cat /sys/fs/cgroup/freezer/walpad-ui/freezer.state` shows `FROZEN`.
+- In Sleep, `cat /sys/fs/cgroup/freezer/cyore-ui/freezer.state` shows `FROZEN`.
 - `current_now` falls below the Screen-off figure.
 - One press brings the UI back within 500 ms, with no audio loss.
 - 50 sleep/wake cycles in a row pass.
@@ -292,7 +292,7 @@ All of this runs in `app/daemon/system.rs::halt`, with a 10 s total timeout so i
 
 **What makes it hard today**, from the 2026-11-26 audit:
 - **Two root-fs trees.** `config/rootfs` holds the Python image. `config/rootfs-nopython` holds
-  the image actually in use and copies over the first. The two `walpad-init` files have drifted
+  the image actually in use and copies over the first. The two `cyore-init` files have drifted
   apart: accdet and CPU tuning exist only in the unused one.
 - **`scripts/` has 82 files in one flat folder.** About half are legacy (VPS, IchiBazar,
   serial-era Python, the old SD Wi-Fi flow). Six reference nothing. Dangerous flash scripts sit
@@ -344,10 +344,10 @@ and the last commit that had it.
    - Fix the stale `docs/99-status-log.md` links.
    - Stop tracking the dated graphify snapshots.
 1. **One image:**
-   - Merge `rootfs-nopython` into `rootfs`, with one `walpad-init` that includes accdet.
+   - Merge `rootfs-nopython` into `rootfs`, with one `cyore-init` that includes accdet.
    - Delete the Python files and the Python tests.
-   - `build_rootfs.sh` builds the Rust image by default; drop `WALPAD_NO_PYTHON`.
-   - Move `scripts/walpad-usbmode` into `config/rootfs/usr/local/sbin`.
+   - `build_rootfs.sh` builds the Rust image by default; drop `CYORE_NO_PYTHON`.
+   - Move `scripts/cyore-usbmode` into `config/rootfs/usr/local/sbin`.
 2. **Remove legacy:**
    - the VPS, docker and services scripts;
    - the serial-era Python;

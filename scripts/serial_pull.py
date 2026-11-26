@@ -2,7 +2,7 @@
 """
 serial_pull.py — copy files off the tablet over the serial console.
 
-Waits for a WalPad-Server window, then base64s each file across.  Small binaries
+Waits for a Cyore-Server window, then base64s each file across.  Small binaries
 only: at 115200 baud this moves roughly 10 KB/s.
 
     serial_pull.py /vendor/bin/wmt_launcher /vendor/bin/wmt_loader
@@ -108,7 +108,7 @@ def main():
         print(__doc__)
         return 2
     os.makedirs(OUTDIR, exist_ok=True)
-    print("waiting for a WalPad-Server window ...")
+    print("waiting for a Cyore-Server window ...")
     s = connect()
     if s is None:
         print("timed out")

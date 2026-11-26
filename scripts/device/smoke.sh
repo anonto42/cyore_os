@@ -7,10 +7,10 @@ bad()  { echo "FAIL $1${2:+ ($2)}"; FAIL=$((FAIL+1)); }
 chk()  { n=$1; shift; if "$@" >/dev/null 2>&1; then ok "$n"; else bad "$n"; fi; }
 
 for p in Xvfb fbmirror openbox; do chk "process $p" pidof $p; done
-if pidof python3 >/dev/null 2>&1 || pidof walpad-core >/dev/null 2>&1; then ok "device daemon running"; else bad "device daemon running"; fi
+if pidof python3 >/dev/null 2>&1 || pidof cyore-core >/dev/null 2>&1; then ok "device daemon running"; else bad "device daemon running"; fi
 chk "/run/walpad-ok exists" test -f /run/walpad-ok
 
-ws=$(cat /run/walpad/wifi-state 2>/dev/null)
+ws=$(cat /run/cyore/wifi-state 2>/dev/null)
 case $ws in "COMPLETED "[0-9]*) ok "wifi-state ($ws)";; *) bad "wifi-state" "${ws:-missing}";; esac
 chk "ping 1.1.1.1" ping -c2 -W3 1.1.1.1
 
@@ -23,8 +23,8 @@ else
   [ -z "$badaddr" ] && ok "telnetd only on 192.168.42.1/43.1" || bad "telnetd scope" "$badaddr"
 fi
 
-if [ -f /run/walpad/status.json ]; then
-  age=$(( $(date +%s) - $(stat -c %Y /run/walpad/status.json) ))
+if [ -f /run/cyore/status.json ]; then
+  age=$(( $(date +%s) - $(stat -c %Y /run/cyore/status.json) ))
   [ "$age" -lt 5 ] && ok "status.json age ${age}s" || bad "status.json age" "${age}s"
 else bad "status.json" missing; fi
 

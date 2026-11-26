@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Use the WalPad PMIC power key for LCD toggle and clean shutdown."""
+"""Use the Cyore PMIC power key for LCD toggle and clean shutdown."""
 
 import argparse
 import os
@@ -10,7 +10,7 @@ import time
 EVENT = struct.Struct("llHHI")
 EV_KEY = 1
 KEY_POWER = 116
-SCREEN_OFF = "/run/walpad-screen-off"
+SCREEN_OFF = "/run/cyore-screen-off"
 BLANK = "/sys/class/graphics/fb0/blank"
 BRIGHTNESS = "/sys/class/leds/lcd-backlight/brightness"
 

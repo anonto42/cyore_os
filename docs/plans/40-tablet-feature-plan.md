@@ -1,14 +1,14 @@
-# WalPad OS: tablet feature plan (2026-11-10)
+# Cyore OS: tablet feature plan (2026-11-10)
 
 Status: research and planning only. No source, device or flash was touched. Requested by the owner
-(2026-11-10): make WalPad a complete tablet and a general-purpose Linux machine, including a
+(2026-11-10): make Cyore a complete tablet and a general-purpose Linux machine, including a
 security-testing mode for the owner's OWN equipment (labs, CTFs, authorised tests only).
 
 ## Table of contents
 
 1. Scope, constraints and how to read this plan
 2. What the reference platforms provide (survey)
-3. What WalPad has today
+3. What Cyore has today
 4. Feature groups (what, why, today, effort, limits, implementation, acceptance test)
    - 4.1 Input and editing
    - 4.2 On-screen keyboard
@@ -56,9 +56,9 @@ Every feature uses apps launched by id, no secrets in logs/argv (see `openspec/c
 
 ## 2. What the reference platforms provide (survey)
 
-| Platform | Notable features a user expects | Takeaway for WalPad |
+| Platform | Notable features a user expects | Takeaway for Cyore |
 |---|---|---|
-| Android tablet | Clipboard + long-press selection handles, gboard (languages, emoji, voice, prediction), back/home/recents, split screen, notification shade with heads-up/DND/per-app channels, lock screen (PIN/pattern/password, auto-lock, screen pinning), multi-user, huge Settings (display/sound/network/VPN/storage/battery/apps/permissions/accessibility), Files, Play store, camera/gallery, backups, OTA with rollback (A/B), screen recording, casting | The expectation baseline. WalPad should copy behaviours, not architecture. |
+| Android tablet | Clipboard + long-press selection handles, gboard (languages, emoji, voice, prediction), back/home/recents, split screen, notification shade with heads-up/DND/per-app channels, lock screen (PIN/pattern/password, auto-lock, screen pinning), multi-user, huge Settings (display/sound/network/VPN/storage/battery/apps/permissions/accessibility), Files, Play store, camera/gallery, backups, OTA with rollback (A/B), screen recording, casting | The expectation baseline. Cyore should copy behaviours, not architecture. |
 | iPadOS | Slide Over/Split View/Stage Manager, Control Centre, Focus modes (DND), Files, drag and drop, Handwriting/Scribble, Notes, Screen Time, Find My | Quick Settings, Focus modes, drag and drop, and a simple Files app are the visible wins. |
 | Ubuntu Touch | Lomiri shell, edge-swipe app switcher, indicators, Click packages, convergence, ofono/RIL telephony | Telephony stack idea (ofono), indicator model, confinement for apps. |
 | postmarketOS with Phosh / Plasma Mobile | Mainline-ish Linux phones, Phosh: lockscreen, gestures, quick settings, notification list, on-screen keyboard (squeekboard), Wayland, ModemManager/Callaudio/Chatty/Calls | Reuse ideas and small apps: squeekboard layouts, Chatty (SMS), Calls, GNOME Contacts/Calendar/Clocks/Weather/Maps ("Linux mobile" app set). Phosh needs Wayland + GPU-less path (Cage/phoc work with pixman) but would replace the whole shell: rejected, we keep the Rust shell. |
@@ -66,20 +66,20 @@ Every feature uses apps launched by id, no secrets in logs/argv (see `openspec/c
 | ChromeOS | Launcher with search, Files with Drive/SMB, Linux container (Crostini), desktop-style windows, Phone Hub, Quick Settings | Launcher search, Files with network shares, and a Linux environment are exactly our dual use. |
 | Kali NetHunter | Android + Kali chroot (`kali-linux-nethunter` tool set), chroot manager, KeX (VNC desktop), HID keyboard attacks via kernel gadget, OTG wireless with patched kernels, Bluetooth/SDR tools | Our Kali mode = chroot manager + KeX-like X11 integration (we already have X), kernel limits decide HID and wireless. |
 
-## 3. What WalPad has today (code read 2026-11-10)
+## 3. What Cyore has today (code read 2026-11-10)
 
-- Shell (`crates/walpad-shell`, ~11k lines, tiny-skia): sidebar (Home, four pinned apps, Settings, Apps chevron),
+- Shell (`crates/cyore-shell`, ~11k lines, tiny-skia): sidebar (Home, four pinned apps, Settings, Apps chevron),
   header pill (signal, Wi-Fi, battery), Quick Settings (Wi-Fi, hotspot, mobile data, Bluetooth row disabled,
   battery, brightness, rotation, screen off), Apps panel (active apps with close badges, TOOLS grid with
   only "Mouse pad"), Home grid (5 columns portrait), Settings (Display, Input, Power, Network, Mobile network,
   Security, System, Clock, Maintenance, About, Logs), Device screen, Wi-Fi/hotspot screen, Mobile screen,
   system keyboard (single QWERTY layout, XIM-driven, one-shot Shift/Ctrl), mouse pad, collapsible dock
   (Home/Keyboard/Close app), power menu, toasts and banners.
-- Core (`crates/walpad-core`): IPC control socket, status.json, Wi-Fi/hotspot, modem (AT), storage, audio,
+- Core (`crates/cyore-core`): IPC control socket, status.json, Wi-Fi/hotspot, modem (AT), storage, audio,
   input and key mapping (keys.json), app launcher (apps.json: browser, terminal st, files PCManFM, wifi).
-- Scripts: `walpad-storage` (SD/USB, exFAT/NTFS via FUSE), `walpad-audio`, `walpad-gps` (mnld),
-  `walpad-bluetooth` + `walpad-btbridge` (hci_vhci, not yet verified on the device), `walpad-modem`,
-  `walpad-kali` (a first Kali chroot prototype using the NetHunter minimal rootfs; see section 5).
+- Scripts: `cyore-storage` (SD/USB, exFAT/NTFS via FUSE), `cyore-audio`, `cyore-gps` (mnld),
+  `cyore-bluetooth` + `cyore-btbridge` (hci_vhci, not yet verified on the device), `cyore-modem`,
+  `cyore-kali` (a first Kali chroot prototype using the NetHunter minimal rootfs; see section 5).
 - Missing entirely: clipboard manager, notifications, lock screen, app switcher/recents, multi-window, Bangla/other
   layouts, emoji, wallpaper chooser, volume UI, VPN, package manager UI, media/PDF/gallery/camera apps,
   alarms, calendar, SMS UI, firewall UI, updates, backups.
@@ -93,7 +93,7 @@ that implements it (section 9); "(none)" means under a day or a package install.
 
 | Feature | What / why | Today | Eff. | Limits | Implementation | Acceptance test |
 |---|---|---|---|---|---|---|
-| Copy/paste + clipboard history (P1, `clipboard-selection`) | System clipboard across apps; history of the last N items, pin, clear. Every tablet has it; X11 selections vanish when the source app closes. | Nothing (xclip present). | M | X11 only; PRIMARY vs CLIPBOARD; no Wayland. | Shell becomes the clipboard manager: XFIXES selection-owner watch, takes ownership and serves UTF8_STRING/TARGETS (text only first), ring of 25 in `/run/walpad/clipboard` (RAM, never disk, never logged). Small history sheet on the keyboard (clip key) and Quick Settings tile. | Copy text in Firefox, close Firefox, paste in `st`: text appears. History shows 3 entries; clear empties it; password-field copies are not recorded when the app sets `x-kde-passwordManagerHint`-style hints (best effort). |
+| Copy/paste + clipboard history (P1, `clipboard-selection`) | System clipboard across apps; history of the last N items, pin, clear. Every tablet has it; X11 selections vanish when the source app closes. | Nothing (xclip present). | M | X11 only; PRIMARY vs CLIPBOARD; no Wayland. | Shell becomes the clipboard manager: XFIXES selection-owner watch, takes ownership and serves UTF8_STRING/TARGETS (text only first), ring of 25 in `/run/cyore/clipboard` (RAM, never disk, never logged). Small history sheet on the keyboard (clip key) and Quick Settings tile. | Copy text in Firefox, close Firefox, paste in `st`: text appears. History shows 3 entries; clear empties it; password-field copies are not recorded when the app sets `x-kde-passwordManagerHint`-style hints (best effort). |
 | Text selection and long-press menu (P1, same change) | Touch selection handles and Cut/Copy/Paste/Select all popup. Without it a touch-only tablet cannot edit. | Long-press only on app icons. | M | GTK/Firefox draw their own handles badly without touch events: our touch arrives as pointer events (touchd, protocol A). | Shell long-press detector on the touch stream (already `gesture.rs`) injects a right-click equivalent; popup overlay (Cut/Copy/Paste/Select all) sends Ctrl+X/C/V/A with XTEST. Firefox touch handling (`MOZ_USE_XINPUT2=1`) is a research item. | Long press in a text field opens the popup within 700 ms; Select all + Copy then Paste elsewhere works in Firefox, st, PCManFM. |
 | Drag and drop (P4, none) | Move files/text between windows. | Works inside PCManFM with pointer drag only. | M | Needs XDND-compatible apps, finger drag = pointer drag so basically works; long-press-to-drag threshold missing. | After long-press on a file/icon allow drag with a visual lift; implement in shell gesture layer for launcher icons first (reorder); XDND between apps is app-side. | Drag a file from PCManFM into a folder with finger; drag an app icon in the Home grid to reorder. |
 
@@ -103,12 +103,12 @@ Today: one QWERTY layout, symbols layer, XIM-driven show/hide, no Bangla, no emo
 
 | Feature | What / why | Eff. | Limits | Implementation | Acceptance test |
 |---|---|---|---|---|---|
-| Layouts, language switch, Bangla (P1, `keyboard-languages-bangla`) | Bangla is the owner's language (Walton, Bangladesh). Needs layouts (QWERTY, Bangla fixed/phonetic), globe key, per-field remembered language. | L | Keys are sent through XTEST keycodes; Bangla characters need Unicode commit, not keysyms. The shell already is the XIM server, so commit text through XIM `XIM_COMMIT` (XIMPreeditNothing only today; add commit of strings). Fonts: `font-noto-bengali` (13 MB). | Layout table in a data file (`/etc/walpad/keyboards/*.json`: name, rows, keys with label, commit string, shift variant). Ship `en-us`, `bn-phonetic` (Avro style) and `bn-inscript`. Phonetic engine: reuse the Rust crate `riti` (OpenBangla Keyboard, MPL-2.0) or port the Avro rule set (table driven, about 1000 lines). Globe key cycles, long-press globe shows a language list. | With Bangla active, typing `ami` in Firefox's search box commits আমি; switching back gives Latin; fonts render in Firefox and st. |
+| Layouts, language switch, Bangla (P1, `keyboard-languages-bangla`) | Bangla is the owner's language (Walton, Bangladesh). Needs layouts (QWERTY, Bangla fixed/phonetic), globe key, per-field remembered language. | L | Keys are sent through XTEST keycodes; Bangla characters need Unicode commit, not keysyms. The shell already is the XIM server, so commit text through XIM `XIM_COMMIT` (XIMPreeditNothing only today; add commit of strings). Fonts: `font-noto-bengali` (13 MB). | Layout table in a data file (`/etc/cyore/keyboards/*.json`: name, rows, keys with label, commit string, shift variant). Ship `en-us`, `bn-phonetic` (Avro style) and `bn-inscript`. Phonetic engine: reuse the Rust crate `riti` (OpenBangla Keyboard, MPL-2.0) or port the Avro rule set (table driven, about 1000 lines). Globe key cycles, long-press globe shows a language list. | With Bangla active, typing `ami` in Firefox's search box commits আমি; switching back gives Latin; fonts render in Firefox and st. |
 | Emoji and symbols panel (P1, same change) | Emoji picker, recent row. | S-M | `font-noto-emoji` is in the image (colour emoji needs `font-noto-emoji` COLR/bitmap: Firefox ok, st mono only). | Emoji layer from a bundled Unicode list (CLDR short names for search), commit text via XIM. | Emoji key shows a grid; tapping inserts the character in Firefox. |
 | Key popups, long-press accents, key repeat, haptics, sound (P4) | Polish. | S | No vibrator driver known (check `/sys/class/timed_output`); click sound via the speaker only. | Long-press variants in the layout JSON; optional click through `aplay` of a short wav (risk with the audio quirk: only through the 44.1 kHz dmix). | Hold `e` shows é; key repeat on Backspace. |
 | Predictive text / autocorrect (P4, later change) | Word suggestions strip. | M-L | RAM small, fine. | Pure Rust: bundled frequency list (wordfreq, English + Bangla) + prefix trie + simple bigram; suggestions strip above keys; `hunspell` (0.5 MB + dicts) only for spell-check. No cloud. | Typing "teh" offers "the"; accepting inserts it. |
 | Voice typing (optional, P4) | Dictation. | L | No microphone path known on the legacy audio driver; offline STT (Vosk/whisper.cpp small) heavy on 4 GB CPU. | Defer; investigate mic capture (`arecord`) after speaker work, then `vosk-api`. | Out of plan until mic capture is proven. |
-| Hardware keyboards (Bluetooth/USB) (P2, none) | Keyboard dock. | S | USB HID works (`HID_GENERIC`); Bluetooth HID needs the HIDP module. | `walpad-bluetooth` + `hidp.ko`. | Plug a USB keyboard; keys reach st. |
+| Hardware keyboards (Bluetooth/USB) (P2, none) | Keyboard dock. | S | USB HID works (`HID_GENERIC`); Bluetooth HID needs the HIDP module. | `cyore-bluetooth` + `hidp.ko`. | Plug a USB keyboard; keys reach st. |
 
 ### 4.3 Gestures, navigation, windows
 
@@ -123,14 +123,14 @@ Today: one QWERTY layout, symbols layer, XIM-driven show/hide, no Bangla, no emo
 
 | Feature | What / why | Today | Eff. | Limits | Implementation | Acceptance test |
 |---|---|---|---|---|---|---|
-| Notification centre, heads-up, DND, per-app (P1, `notification-centre`) | Apps (Firefox, Thunderbird, our alarms, downloads, battery) need to notify. | Toasts only inside the shell. | L | Needs a D-Bus session bus (`dbus` is in the image; start `dbus-daemon --session` in walpad-session). | Shell implements `org.freedesktop.Notifications` (pure Rust, crate `zbus`, no libdbus) with `Notify`, `CloseNotification`, `GetCapabilities` (body, actions, icon-static), `NotificationClosed`/`ActionInvoked`. Heads-up banner 5 s; shade = pull-down from the header (existing pill extended); grouping per app; DND flag in `/var/lib/walpad/dnd`; per-app mute list; urgency=critical bypasses DND. Core and scripts use `walpad-ctl notify` which calls the same interface (no extra daemon: `dunst` is only a fallback). | `notify-send "Hi" "body"` shows a heads-up, lands in the shade, tapping it clears it; DND silences banners but keeps entries. |
+| Notification centre, heads-up, DND, per-app (P1, `notification-centre`) | Apps (Firefox, Thunderbird, our alarms, downloads, battery) need to notify. | Toasts only inside the shell. | L | Needs a D-Bus session bus (`dbus` is in the image; start `dbus-daemon --session` in cyore-session). | Shell implements `org.freedesktop.Notifications` (pure Rust, crate `zbus`, no libdbus) with `Notify`, `CloseNotification`, `GetCapabilities` (body, actions, icon-static), `NotificationClosed`/`ActionInvoked`. Heads-up banner 5 s; shade = pull-down from the header (existing pill extended); grouping per app; DND flag in `/var/lib/cyore/dnd`; per-app mute list; urgency=critical bypasses DND. Core and scripts use `cyore-ctl notify` which calls the same interface (no extra daemon: `dunst` is only a fallback). | `notify-send "Hi" "body"` shows a heads-up, lands in the shade, tapping it clears it; DND silences banners but keeps entries. |
 
 ### 4.5 Lock screen, security, multi-user
 
 | Feature | What / why | Today | Eff. | Limits | Implementation | Acceptance test |
 |---|---|---|---|---|---|---|
-| Lock screen: PIN/password, pattern, auto-lock (P1, `lock-screen`) | A tablet that leaves the house needs one. | None; `Security` settings page shows exposure (telnet). | M-L | X11 has no secure lock without a compositor: a fullscreen override-redirect window with `XGrabKeyboard/XGrabPointer`, `WM_S0` not needed. A determined local attacker with USB ethernet/telnet (recovery on USB 192.168.42.1, unauthenticated telnetd, frozen boot) defeats it: say so in the UI. | Core stores PBKDF2-HMAC-SHA256 (or argon2 crate) hash + salt in `/var/lib/walpad/lock.json` (0600), rate-limits attempts (5 tries then 30 s back-off, doubling); shell draws the lock: clock, notifications summary, PIN pad (56 px keys) and password via the system keyboard; pattern 3x3 optional; auto-lock after screen-off N seconds (hooks `devd.json` `off_after_s`); power short press locks. Emergency/Wi-Fi quick toggles stay. | Set PIN 1234, screen off, wake: lock shown; wrong PIN delays; right PIN returns to the previous app; reboot comes up locked. |
-| Encryption (P4, feasibility only) | Protect data at rest. | None. | L | Frozen ramdisk mounts userdata plainly; EXT4/F2FS fscrypt not in kernel; dm-crypt + XTS + AES-ARM64-CE are built in. | Realistic: an encrypted loop container (cryptsetup LUKS2 on `/var/lib/walpad/vault.img`) holding `/root` user data and the Kali chroot, opened at unlock with the PIN-derived key (cryptsetup/`lvm2` 0.4 + 2.2 MB). True full-disk encryption needs a boot image change (owner). | Lock then unlock: vault mounts only after PIN; `cat` of the raw image shows no plaintext. |
+| Lock screen: PIN/password, pattern, auto-lock (P1, `lock-screen`) | A tablet that leaves the house needs one. | None; `Security` settings page shows exposure (telnet). | M-L | X11 has no secure lock without a compositor: a fullscreen override-redirect window with `XGrabKeyboard/XGrabPointer`, `WM_S0` not needed. A determined local attacker with USB ethernet/telnet (recovery on USB 192.168.42.1, unauthenticated telnetd, frozen boot) defeats it: say so in the UI. | Core stores PBKDF2-HMAC-SHA256 (or argon2 crate) hash + salt in `/var/lib/cyore/lock.json` (0600), rate-limits attempts (5 tries then 30 s back-off, doubling); shell draws the lock: clock, notifications summary, PIN pad (56 px keys) and password via the system keyboard; pattern 3x3 optional; auto-lock after screen-off N seconds (hooks `devd.json` `off_after_s`); power short press locks. Emergency/Wi-Fi quick toggles stay. | Set PIN 1234, screen off, wake: lock shown; wrong PIN delays; right PIN returns to the previous app; reboot comes up locked. |
+| Encryption (P4, feasibility only) | Protect data at rest. | None. | L | Frozen ramdisk mounts userdata plainly; EXT4/F2FS fscrypt not in kernel; dm-crypt + XTS + AES-ARM64-CE are built in. | Realistic: an encrypted loop container (cryptsetup LUKS2 on `/var/lib/cyore/vault.img`) holding `/root` user data and the Kali chroot, opened at unlock with the PIN-derived key (cryptsetup/`lvm2` 0.4 + 2.2 MB). True full-disk encryption needs a boot image change (owner). | Lock then unlock: vault mounts only after PIN; `cat` of the raw image shows no plaintext. |
 | Multi-user (P4, not planned) | Several profiles. | None | L | No user namespaces, one X session, one app tree; real separation means uid per profile and separate `$HOME`. | Later: uid per profile, `su`-style session switch restarting the shell; low value for a single owner. Document as not planned. | n/a |
 
 ### 4.6 Settings breadth
@@ -141,18 +141,18 @@ Notifications, Apps, Storage, Battery, Security and privacy, Accessibility, Lang
 
 | Feature | What / today | Eff. | Limits | Implementation | Acceptance test |
 |---|---|---|---|---|---|
-| Display: brightness (done), auto-brightness, night light, font size, UI scale, wallpaper chooser, themes/dark (P1, `display-sound-settings`) | Brightness slider and rotation exist; one fixed charcoal theme and a single owner wallpaper. | M | No ambient light sensor known (only accel `kxd`): auto-brightness = time-of-day schedule; night light = software gamma via `xrandr --gamma`/`xcalib`-style (Xvfb has no gamma: instead tint overlay or fbmirror gamma LUT: needs C change in tools/fbmirror, so use a shell overlay tint with a multiply-like alpha, low cost). UI scale: tokens in walpad-ui scale factor (text size S/M/L = 0.9/1/1.2). Themes: dark (current) and light token set; wallpaper chooser from `/usr/share/walpad/wallpapers` + `~/Pictures`. | Choose "Large" text: Settings rows grow, no clipping; pick a wallpaper: Home/Quick Settings refresh; night light on at 22:00 shows warm tint. |
-| Sound: volume, ringtones, per-app, mute (P1, same change) | Volume keys move focus in menus; `walpad-audio` + amixer. | M | The audio quirk (section 1). Per-app volume needs PulseAudio/PipeWire: avoid, offer master/media/alarm/notification via `softvol` plug controls in asound.conf. | Sliders for Media, Alarm, Notification (three softvol PCMs, all feeding one 44.1 kHz dmix); notification sounds are short wavs played through `aplay -D notify`. Silent/vibrate not possible (no vibrator): Silent / Normal / DND. | Volume rocker changes media volume and shows a volume bubble; notification tone plays at its own level; playing two sounds at once does not hang the tablet (tested with a 60 s soak). |
-| Network: airplane (done), VPN, proxy, DNS (P1, `vpn-and-dns`) | Wi-Fi, hotspot, mobile exist. No VPN, proxy, private DNS. | M | No WireGuard module: `wireguard-go` (3.3 MB) works over `TUN=y`; OpenVPN 0.8 MB; IPsec via `strongswan` (XFRM present). Per-app VPN not possible (no netns per app; uid-based `ip rule` is). | `walpad-vpn` script (up/down/status/import) + shell screen: import `.conf`/`.ovpn` from Files, toggle, kill switch (iptables rule), DNS server override (`/etc/resolv.conf` writer with `dnscrypt-proxy`/`unbound` optional), system proxy (writes `http_proxy` env for launched apps and Firefox policies). | Import a WireGuard config, toggle on: `wg show` has a handshake and `curl ifconfig.me` shows the VPN IP; toggle off restores the route; kill switch blocks traffic when the tunnel drops. |
-| Network: tethering (P2) | Wi-Fi hotspot exists. USB tethering needs the gadget (RNDIS/NCM in kernel) | S-M | One UDC shared with the recovery gadget; recovery link must stay. | Add `usb-tether` mode to the runtime gadget manager (`walpad-usbmode`, see 4.8). | Plug into a PC: PC gets an IP and internet from the tablet. |
+| Display: brightness (done), auto-brightness, night light, font size, UI scale, wallpaper chooser, themes/dark (P1, `display-sound-settings`) | Brightness slider and rotation exist; one fixed charcoal theme and a single owner wallpaper. | M | No ambient light sensor known (only accel `kxd`): auto-brightness = time-of-day schedule; night light = software gamma via `xrandr --gamma`/`xcalib`-style (Xvfb has no gamma: instead tint overlay or fbmirror gamma LUT: needs C change in tools/fbmirror, so use a shell overlay tint with a multiply-like alpha, low cost). UI scale: tokens in cyore-ui scale factor (text size S/M/L = 0.9/1/1.2). Themes: dark (current) and light token set; wallpaper chooser from `/usr/share/cyore/wallpapers` + `~/Pictures`. | Choose "Large" text: Settings rows grow, no clipping; pick a wallpaper: Home/Quick Settings refresh; night light on at 22:00 shows warm tint. |
+| Sound: volume, ringtones, per-app, mute (P1, same change) | Volume keys move focus in menus; `cyore-audio` + amixer. | M | The audio quirk (section 1). Per-app volume needs PulseAudio/PipeWire: avoid, offer master/media/alarm/notification via `softvol` plug controls in asound.conf. | Sliders for Media, Alarm, Notification (three softvol PCMs, all feeding one 44.1 kHz dmix); notification sounds are short wavs played through `aplay -D notify`. Silent/vibrate not possible (no vibrator): Silent / Normal / DND. | Volume rocker changes media volume and shows a volume bubble; notification tone plays at its own level; playing two sounds at once does not hang the tablet (tested with a 60 s soak). |
+| Network: airplane (done), VPN, proxy, DNS (P1, `vpn-and-dns`) | Wi-Fi, hotspot, mobile exist. No VPN, proxy, private DNS. | M | No WireGuard module: `wireguard-go` (3.3 MB) works over `TUN=y`; OpenVPN 0.8 MB; IPsec via `strongswan` (XFRM present). Per-app VPN not possible (no netns per app; uid-based `ip rule` is). | `cyore-vpn` script (up/down/status/import) + shell screen: import `.conf`/`.ovpn` from Files, toggle, kill switch (iptables rule), DNS server override (`/etc/resolv.conf` writer with `dnscrypt-proxy`/`unbound` optional), system proxy (writes `http_proxy` env for launched apps and Firefox policies). | Import a WireGuard config, toggle on: `wg show` has a handshake and `curl ifconfig.me` shows the VPN IP; toggle off restores the route; kill switch blocks traffic when the tunnel drops. |
+| Network: tethering (P2) | Wi-Fi hotspot exists. USB tethering needs the gadget (RNDIS/NCM in kernel) | S-M | One UDC shared with the recovery gadget; recovery link must stay. | Add `usb-tether` mode to the runtime gadget manager (`cyore-usbmode`, see 4.8). | Plug into a PC: PC gets an IP and internet from the tablet. |
 | Bluetooth (P1-2, `bluetooth-ui`) | Quick Settings row disabled. BlueZ + `hci_vhci.ko` + btbridge exist, unverified. | M | Device test pending; needs `hidp`/`rfcomm`/`bnep` modules for keyboards, serial, PAN; audio A2DP needs BlueALSA (`bluez-alsa`) and respecting the audio quirk. | Settings page and Quick Settings tile over `bluetoothctl`/D-Bus `org.bluez` (zbus): scan, pair (passkey sheet), connect, forget, rename, file receive via `bluez-obexd` into `~/Downloads`. | Pair a phone, send a file to the tablet, see it in Files; pair a BT keyboard (after HIDP). |
-| Storage manager (P2, `network-file-sharing`) | `walpad-storage` handles mounts. No UI beyond Files. | S | exFAT/NTFS via FUSE. | Settings > Storage: bars (internal, SD, USB), Eject/Format (confirm), "free up space" (cache, thumbnails, logs, Kali chroot size). | Eject a USB stick safely; internal bar matches `df`. |
+| Storage manager (P2, `network-file-sharing`) | `cyore-storage` handles mounts. No UI beyond Files. | S | exFAT/NTFS via FUSE. | Settings > Storage: bars (internal, SD, USB), Eject/Format (confirm), "free up space" (cache, thumbnails, logs, Kali chroot size). | Eject a USB stick safely; internal bar matches `df`. |
 | Battery stats and saver (P1/P2, within `display-sound-settings` follow-up or the Power page) | Battery % is a voltage estimate (gauge reads -1). | S-M | No fuel gauge: stats are estimates; `CPU_FREQ` governors available. | Saver mode: dim 30 s, off 60 s, cpufreq `powersave` governor, Wi-Fi power save, stop sync tasks; history chart from `status.json` samples (24 h ring). | Saver on: governor changes, brightness capped, header shows saver icon. |
-| Apps: install/uninstall, defaults, permissions (P1, `app-catalogue-manager`) | Apps are `apps.json` entries. | M-L | No store, no sandbox: "permissions" are honest labels (network, files, camera) that map to groups and iptables owner rules only for Kali/sandboxed apps. Flatpak/Snap impossible (no user NS). | `walpad-pkg` wrapper over `apk` (install/remove/upgrade with progress), catalogue file `/etc/walpad/catalogue.json` (id, name, apk packages, desktop exec, icon, size), generated `apps.json` entries, "Default apps" (browser, files, PDF, video, music, image, terminal) as `/etc/walpad/defaults.json` that launchers and `xdg-open`/mimeapps use. APK sideload = `apk add --allow-untrusted` is refused; only the signed Alpine repo and our own repo (section 4.6 updates). | Install "VLC" from the catalogue: icon appears on Home; uninstall removes it and frees the space; set default PDF viewer then open a PDF from Files. |
+| Apps: install/uninstall, defaults, permissions (P1, `app-catalogue-manager`) | Apps are `apps.json` entries. | M-L | No store, no sandbox: "permissions" are honest labels (network, files, camera) that map to groups and iptables owner rules only for Kali/sandboxed apps. Flatpak/Snap impossible (no user NS). | `cyore-pkg` wrapper over `apk` (install/remove/upgrade with progress), catalogue file `/etc/cyore/catalogue.json` (id, name, apk packages, desktop exec, icon, size), generated `apps.json` entries, "Default apps" (browser, files, PDF, video, music, image, terminal) as `/etc/cyore/defaults.json` that launchers and `xdg-open`/mimeapps use. APK sideload = `apk add --allow-untrusted` is refused; only the signed Alpine repo and our own repo (section 4.6 updates). | Install "VLC" from the catalogue: icon appears on Home; uninstall removes it and frees the space; set default PDF viewer then open a PDF from Files. |
 | Accessibility (P4) | None. | M | No TalkBack equivalent without AT-SPI (GTK_A11Y=none for speed). | Magnifier (shell overlay using XGetImage of the screen region, 2x), high-contrast tokens, bold/large text (from the scale factor), touch-and-hold delay, mono audio; screen reader: `espeak-ng` (0.5 MB) + `orca` over AT-SPI as an experiment (heavy; needs `GTK_A11Y` re-enable). | Triple-tap with three fingers zooms 2x and pans; High contrast shows white-on-black. |
 | Date/time/locale/timezone (P1 small, none) | NTP+RTC, Asia/Dhaka fixed, Clock page. | S | `tzdata` present. | Timezone list picker, auto timezone from GPS/mobile network only when those work; 12/24 h (done), first-day-of-week; locale = `bn_BD`/`en_US` for Firefox and UI via `LANG` for launched apps. | Switch timezone: header clock follows without reboot. |
-| About/updates/OTA from our repo + rollback (P4) | Maintenance page, `scripts/deploy.sh` over SSH. | L | A/B slots exist in the partition table but the boot chain is frozen; rollback = two rootfs trees on userdata (`/system-a`, `/system-b`) chosen by `walpad-init` (needs an init change inside the rootfs, not the ramdisk, which only runs `/sbin/walpad-init`: the chroot target can be a symlink flipped by the updater). | Signed tarball (minisign/ed25519 `signify` is in Alpine) of the image delta, fetched from our own HTTPS repo; `apk` repo for packages with our own key; new tree prepared offline, health check (`/run/walpad-ok` within 150 s) flips the symlink back on failure (matches the existing health logic). | Update to a test build over Wi-Fi; reboot into it; a deliberately broken build rolls back automatically. |
-| Backup/restore (P4) | Manual NV backup only. | M | Space on SD/USB. | `walpad-backup` (tar + zstd or `borg`/`restic` to SD/USB/SMB), selection: settings, `~/`, apk world file, NV partitions optionally. | Backup, wipe `~/Documents`, restore: files return with the same hashes. |
+| About/updates/OTA from our repo + rollback (P4) | Maintenance page, `scripts/deploy.sh` over SSH. | L | A/B slots exist in the partition table but the boot chain is frozen; rollback = two rootfs trees on userdata (`/system-a`, `/system-b`) chosen by `cyore-init` (needs an init change inside the rootfs, not the ramdisk, which only runs `/sbin/cyore-init`: the chroot target can be a symlink flipped by the updater). | Signed tarball (minisign/ed25519 `signify` is in Alpine) of the image delta, fetched from our own HTTPS repo; `apk` repo for packages with our own key; new tree prepared offline, health check (`/run/walpad-ok` within 150 s) flips the symlink back on failure (matches the existing health logic). | Update to a test build over Wi-Fi; reboot into it; a deliberately broken build rolls back automatically. |
+| Backup/restore (P4) | Manual NV backup only. | M | Space on SD/USB. | `cyore-backup` (tar + zstd or `borg`/`restic` to SD/USB/SMB), selection: settings, `~/`, apk world file, NV partitions optionally. | Backup, wipe `~/Documents`, restore: files return with the same hashes. |
 
 ### 4.7 Media
 
@@ -170,13 +170,13 @@ Notifications, Apps, Storage, Battery, Security and privacy, Accessibility, Lang
 
 | Feature | Eff. | Limits | Implementation | Acceptance test |
 |---|---|---|---|---|
-| Samba/NFS client in Files (P2, `network-file-sharing`) | M | `CIFS`/`NFS` kernel clients: check config (CIFS built? verify `CONFIG_CIFS`; fallback FUSE `smbnetfs`/`gvfs-smb`). | PCManFM supports `smb://` via gvfs (`gvfs`, `gvfs-smb`, `samba-client`, `cifs-utils`, `nfs-utils`); a shell "Network places" screen to add servers; credentials in `/var/lib/walpad/secrets` 0600, never argv (use credentials files). | Mount a Samba share, copy a file both ways, unmount on network loss without hanging Files (timeouts). |
-| Sharing from the tablet (P2, same change) | S | | `samba` server optional (profile "Share Downloads", off by default, LAN only, password required); `dropbear` SSH/SFTP already there (`openssh-sftp-server` 0.1 MB gives the missing sftp: known issue notes no scp). | A PC browses `\\walpad\Share` with a password. |
-| USB mass storage/MTP gadget (P2/P4, research) | M | One UDC shared with the recovery gadget (frozen). Mass storage function exists in the kernel; MTP via FunctionFS needs `umtp-responder` (userspace). | `walpad-usbmode` (script) unbinds `UDC`, rebuilds the configfs gadget (keeping the recovery RNDIS/ECM function in a composite config so 192.168.42.1 still works), modes: `recovery` (default), `storage` (exports a chosen image), `mtp`, `tether`, `hid` (section 5). Always revert on a 60 s timer unless confirmed (rollback). | Mode Storage: PC mounts the SD image; mode back: recovery IP answers. Open question: does the UDC allow composite reconfiguration while the PC is attached. |
+| Samba/NFS client in Files (P2, `network-file-sharing`) | M | `CIFS`/`NFS` kernel clients: check config (CIFS built? verify `CONFIG_CIFS`; fallback FUSE `smbnetfs`/`gvfs-smb`). | PCManFM supports `smb://` via gvfs (`gvfs`, `gvfs-smb`, `samba-client`, `cifs-utils`, `nfs-utils`); a shell "Network places" screen to add servers; credentials in `/var/lib/cyore/secrets` 0600, never argv (use credentials files). | Mount a Samba share, copy a file both ways, unmount on network loss without hanging Files (timeouts). |
+| Sharing from the tablet (P2, same change) | S | | `samba` server optional (profile "Share Downloads", off by default, LAN only, password required); `dropbear` SSH/SFTP already there (`openssh-sftp-server` 0.1 MB gives the missing sftp: known issue notes no scp). | A PC browses `\\cyore\Share` with a password. |
+| USB mass storage/MTP gadget (P2/P4, research) | M | One UDC shared with the recovery gadget (frozen). Mass storage function exists in the kernel; MTP via FunctionFS needs `umtp-responder` (userspace). | `cyore-usbmode` (script) unbinds `UDC`, rebuilds the configfs gadget (keeping the recovery RNDIS/ECM function in a composite config so 192.168.42.1 still works), modes: `recovery` (default), `storage` (exports a chosen image), `mtp`, `tether`, `hid` (section 5). Always revert on a 60 s timer unless confirmed (rollback). | Mode Storage: PC mounts the SD image; mode back: recovery IP answers. Open question: does the UDC allow composite reconfiguration while the PC is attached. |
 | Wi-Fi Direct (P4) | M | p2p0 exists; interface combination limits; supplicant supports P2P. | Low priority; use hotspot. | n/a |
 | KDE-Connect-like (P4) | M | `kdeconnect` in Alpine is 71 MB (Qt/KF5 heavy). | Alternative: `kdeconnect-cli`-free: run `kdeconnectd` headless only for notification mirroring and file receive, or use Syncthing (24 MB) for folders. | Pair with a phone, receive a file. |
 | Bluetooth file transfer (P2) | S | needs BlueZ working | `bluez-obexd` + notification accept dialog. | Receive a photo from a phone. |
-| Casting (P4) | L | No GPU encode. | Screen mirroring via `x11vnc` (1.6 MB) + `novnc` to a browser on the LAN (also useful for KeX-style use); Miracast/AirPlay not planned. | A PC browser at `http://walpad:6080` shows and controls the tablet (password, LAN only, off by default). |
+| Casting (P4) | L | No GPU encode. | Screen mirroring via `x11vnc` (1.6 MB) + `novnc` to a browser on the LAN (also useful for KeX-style use); Miracast/AirPlay not planned. | A PC browser at `http://cyore:6080` shows and controls the tablet (password, LAN only, off by default). |
 
 ### 4.9 Productivity
 
@@ -195,7 +195,7 @@ State: SIM ready, registered on Grameenphone, AT works, PDP gets an IP, `ccmni` 
 
 | Feature | Verdict | Plan |
 |---|---|---|
-| SMS (P2, a later change `sms-messaging` once data bring-up is done) | Feasible now over AT (`AT+CMGF=1`, `AT+CMGL`, `AT+CMGS`, `+CMTI` URC) | Core module `sms` (SQLite in `/var/lib/walpad/sms.db`, 0600), notifications for incoming messages, a Messages app (list + thread + compose with the system keyboard), UCS-2 for Bangla, long messages (concat). `gammu`/`gammu-smsd` (0.6 MB) is an alternative engine over the same AT port but fights for the single opener of `pttycmd1`: keep it in core. |
+| SMS (P2, a later change `sms-messaging` once data bring-up is done) | Feasible now over AT (`AT+CMGF=1`, `AT+CMGL`, `AT+CMGS`, `+CMTI` URC) | Core module `sms` (SQLite in `/var/lib/cyore/sms.db`, 0600), notifications for incoming messages, a Messages app (list + thread + compose with the system keyboard), UCS-2 for Bangla, long messages (concat). `gammu`/`gammu-smsd` (0.6 MB) is an alternative engine over the same AT port but fights for the single opener of `pttycmd1`: keep it in core. |
 | Mobile data (P2) | Open bring-up item (NetAgent `AT+EIF ... ifst`). | Out of this plan; the shell UI exists. Alternative: USB LTE modem via `qmi_wwan`/`cdc_ncm` (both built) as a stop-gap. |
 | Voice calls (P4, research) | Blocked by audio routing. | Only dialer UI + `ATD`/`ATA` plumbing is possible; audio would need the MTK `ccci` speech path and the codec route: open question, do not promise. |
 | USSD, balance (P2) | AT `+CUSD`: small | A "USSD" dialog: `*121#` shows the response; Bangla operator codes work. |
@@ -209,7 +209,7 @@ State: SIM ready, registered on Grameenphone, AT works, PDP gets an IP, `ccmni` 
 | Charging UI (P2) | S | Charge state exists; add "Charging, 1h 20m left" estimate, and the `charge_keeper` script integration; battery warning notifications. |
 | Thermal (P2) | S | `/sys/class/thermal` read-only in Device screen; throttle banner at 75 C, notification at 80 C, shutdown prompt. |
 | Logs viewer (done), task manager (P2) | S-M | Logs page exists. Task manager: process list (CPU/RAM per app, kill) as a Tools entry; `xfce4-taskmanager` 0.2 MB as stop-gap; zram stats. |
-| Crash reporter (P4) | S | Core detects non-zero exit of app ids and shell restarts, writes `/var/log/walpad/crash-<ts>.txt` (last logs, no secrets) and posts a notification "App crashed - View report". |
+| Crash reporter (P4) | S | Core detects non-zero exit of app ids and shell restarts, writes `/var/log/cyore/crash-<ts>.txt` (last logs, no secrets) and posts a notification "App crashed - View report". |
 | Low-memory killer (P2) | S | `earlyoom` (Alpine package) or core policy: kill background apps at 10 % free, with a notification. |
 
 ### 4.12 Developer features
@@ -224,13 +224,13 @@ State: SIM ready, registered on Grameenphone, AT works, PDP gets an IP, `ccmni` 
 
 ### 4.13 Automation (P4)
 
-A small rules engine in core: triggers (time, Wi-Fi SSID connect, charging state, app open, key chord, NFC none), actions (launch app, set toggle, run a fixed script from `/etc/walpad/actions.d`, notify). Rules in JSON, no arbitrary shell from the UI (apps launch by id only). Effort M. Acceptance: "When connected to SSID Home, turn hotspot off".
+A small rules engine in core: triggers (time, Wi-Fi SSID connect, charging state, app open, key chord, NFC none), actions (launch app, set toggle, run a fixed script from `/etc/cyore/actions.d`, notify). Rules in JSON, no arbitrary shell from the UI (apps launch by id only). Effort M. Acceptance: "When connected to SSID Home, turn hotspot off".
 
 ### 4.14 Security features of the OS itself
 
 | Feature | Eff. | Plan / limits |
 |---|---|---|
-| Firewall UI (P2/P3) | M | iptables legacy (`IP_NF_FILTER`, `NETFILTER_XT_MATCH_OWNER`, `NF_NAT`); no nftables. `walpad-firewall` with default policy (drop inbound except established, SSH on LAN if enabled), per-uid outbound rules (owner match) for sandboxed users, UI toggles (Allow SSH, Allow VNC, Allow Samba) with a safe-revert timer. |
+| Firewall UI (P2/P3) | M | iptables legacy (`IP_NF_FILTER`, `NETFILTER_XT_MATCH_OWNER`, `NF_NAT`); no nftables. `cyore-firewall` with default policy (drop inbound except established, SSH on LAN if enabled), per-uid outbound rules (owner match) for sandboxed users, UI toggles (Allow SSH, Allow VNC, Allow Samba) with a safe-revert timer. |
 | App sandboxing without user namespaces (P3) | M | Run risky apps (Firefox with extra content, Kali tools) as separate uids inside chroots with `unshare -n`/`ip netns` for network isolation (NAMESPACES=y, NET_NS available to root), seccomp filters via a small launcher (`SECCOMP_FILTER=y`), `setpriv`/`su-exec`, drop capabilities. Honest limit: root in the chroot can break out; document, do not oversell. |
 | Secure boot, verified boot (not possible) | - | Bootloader is the owner's unlocked MTK flow; do not plan. |
 | Verified updates (P4) | M | Ed25519-signed update bundles + apk signing keys for our repo (`/etc/apk/keys`). |
@@ -239,7 +239,7 @@ A small rules engine in core: triggers (time, Wi-Fi SSID connect, charging state
 ## 5. Security-testing mode (Kali chroot)
 
 Framing: this is for the owner's own devices, a lab, CTFs and authorised tests. The plan lists tool availability and environment
-setup only, no attack procedures. A first prototype already exists in the repo as `walpad-kali`
+setup only, no attack procedures. A first prototype already exists in the repo as `cyore-kali`
 (install of the NetHunter minimal rootfs with checksum check, bind mounts, shell/run/setup). The OpenSpec change
 `kali-chroot-mode` turns it into a supported feature.
 
@@ -256,14 +256,14 @@ setup only, no attack procedures. A first prototype already exists in the repo a
 
 ### 5.2 Mounts and launching
 
-`walpad-kali` already binds `/dev`, `/dev/pts`, `/proc`, `/sys`, `/tmp` (the X11 socket lives in `/tmp/.X11-unix`) and `/mnt`
+`cyore-kali` already binds `/dev`, `/dev/pts`, `/proc`, `/sys`, `/tmp` (the X11 socket lives in `/tmp/.X11-unix`) and `/mnt`
 (SD/USB). Needed refinements:
-1. Bind `/run/walpad` (read-only) and a private `/root/kali-share` shared with Alpine; mount SD/USB storage under `/mnt/<label>`
-   (propagation: use `mount --rbind` so hot-plugged drives appear; or re-bind on `walpad-storage` events).
+1. Bind `/run/cyore` (read-only) and a private `/root/kali-share` shared with Alpine; mount SD/USB storage under `/mnt/<label>`
+   (propagation: use `mount --rbind` so hot-plugged drives appear; or re-bind on `cyore-storage` events).
 2. `chroot` with a clean env; `APT::Sandbox::User "root"` (done: no `_apt` network groups on this kernel).
-3. DNS: copy `/etc/resolv.conf` at every start (done) and again after Wi-Fi/VPN changes (hook from walpad-wifi).
+3. DNS: copy `/etc/resolv.conf` at every start (done) and again after Wi-Fi/VPN changes (hook from cyore-wifi).
 4. Unmount safety: refuse unmount while processes use the tree (`fuser`), `umount -l` fallback only on shutdown.
-5. Terminal profile: apps.json entry `kali-terminal` with `exec: ["st","-e","walpad-kali","shell"]`, plus `kali-run` for X11 tools.
+5. Terminal profile: apps.json entry `kali-terminal` with `exec: ["st","-e","cyore-kali","shell"]`, plus `kali-run` for X11 tools.
 
 ### 5.3 Package sets (inside the chroot; `apt install` after `apt update`)
 
@@ -288,18 +288,18 @@ before promising `msfdb`.
 
 The chroot bind-mounts `/tmp/.X11-unix`; `DISPLAY=:0` already works with Xvfb `-ac` (no auth) and `-nolisten tcp`. GUI tools
 (Wireshark, Burp, Zenmap) simply appear as windows managed by openbox, with the system keyboard through XIM (set
-`XMODIFIERS=@im=walpad GTK_IM_MODULE=xim QT_IM_MODULE=xim` in the chroot launcher; the chroot needs `xim` immodule libs).
+`XMODIFIERS=@im=cyore GTK_IM_MODULE=xim QT_IM_MODULE=xim` in the chroot launcher; the chroot needs `xim` immodule libs).
 For KeX-like remote use, `x11vnc` + `novnc` on the Alpine side exposes the same display on the LAN (off by default).
 Fonts: bind `/usr/share/fonts` read-only or install `fonts-noto-core` in Kali. Rotation/scale follow the session automatically.
 
 ### 5.5 Hardware limits and options
 
-| Capability | Status on WalPad | What would be needed |
+| Capability | Status on Cyore | What would be needed |
 |---|---|---|
 | Wi-Fi monitor/injection on the built-in chip | Not possible (CONNSYS gen4m, no monitor mode, stock firmware) | Use an OTG USB adapter. |
 | USB Wi-Fi adapter | The kernel has `CFG80211=y`, `MAC80211=y`, `WLAN=y` with vendors mostly off, no RTL8xxxu/ath9k_htc/mt76; USB host works | Pick a chipset with a driver that builds out-of-tree against 4.19.127 (mac80211 present): e.g. Atheros AR9271 (`ath9k_htc`, in-tree driver compiled as module against the kernel headers) or MT7612U/MT7610U (`mt76x2u`) or RTL8812AU/RTL8821AU community drivers (aircrack-ng `rtl8812au`). Needs: module build from `tools/kernel-mt6765-4.19` (same path as `hci_vhci.ko`: `scripts/build_bt_module.sh`), firmware files copied into `/lib/firmware`, `iw`/`aircrack-ng` (2.5 MB Alpine) or inside Kali. Risk: MODVERSIONS vermagic must match; USB power draw on a tablet OTG port. |
-| HID gadget (keyboard/mouse emulation to a PC, authorised testing of own machines/labs) | Kernel has `USB_CONFIGFS_F_HID`, `USB_F_HID`, `USB_CONFIGFS=y`, a UDC exists (the boot ramdisk binds it) | Runtime configfs gadget composed by `walpad-usbmode hid`: unbind UDC, add `functions/hid.usb0`, link, rebind; revert with a timer. Open questions: whether the musb UDC rebinds cleanly while the recovery gadget runs, and whether role switching (ID pin) leaves the port in peripheral mode with a cable attached. Test on the bench PC before promising. |
-| USB Ethernet / tethering gadget | `RNDIS`, `ECM`, `NCM` in kernel | Same `walpad-usbmode` tool. Note: host-to-tablet USB ethernet never transmitted (hardware.md). |
+| HID gadget (keyboard/mouse emulation to a PC, authorised testing of own machines/labs) | Kernel has `USB_CONFIGFS_F_HID`, `USB_F_HID`, `USB_CONFIGFS=y`, a UDC exists (the boot ramdisk binds it) | Runtime configfs gadget composed by `cyore-usbmode hid`: unbind UDC, add `functions/hid.usb0`, link, rebind; revert with a timer. Open questions: whether the musb UDC rebinds cleanly while the recovery gadget runs, and whether role switching (ID pin) leaves the port in peripheral mode with a cable attached. Test on the bench PC before promising. |
+| USB Ethernet / tethering gadget | `RNDIS`, `ECM`, `NCM` in kernel | Same `cyore-usbmode` tool. Note: host-to-tablet USB ethernet never transmitted (hardware.md). |
 | USB Ethernet adapter (host) | `AX88179`, `RTL8152`, `CDC_NCM/ECM`, `SMSC95xx` built in | Works: plug in, DHCP; useful for lab sniffing on a wired segment. |
 | Bluetooth | BlueZ + vhci bridge, unverified | Needs the device test; no `hci_usb` for BT dongles (module), no HIDP/RFCOMM. |
 | Packet capture on own networks | `AF_PACKET=y`; `tcpdump`, `wireshark`, `tshark` work in managed mode on wlan0/eth | In Kali: `tcpdump`, `tshark`, `ettercap`... use only on networks you own. Monitor mode only via USB adapter. |
@@ -314,8 +314,8 @@ the user's choice (local only), the mode never starts at boot, network egress fi
 Current Home: static 5-column grid of every app, no folders, no search, no widgets, one wallpaper.
 
 Proposed (change `launcher-home-screen`, P2):
-- Pages: Home page (widgets + favourites) and App drawer (all apps A-Z), with a search field at the top that also searches settings entries, files (name only, `find`-based index in `~/.cache/walpad/index`), contacts and notes.
-- Folders: drag one icon onto another (long-press lift); folder opens as a popover grid; stored in `/var/lib/walpad/launcher.json`.
+- Pages: Home page (widgets + favourites) and App drawer (all apps A-Z), with a search field at the top that also searches settings entries, files (name only, `find`-based index in `~/.cache/cyore/index`), contacts and notes.
+- Folders: drag one icon onto another (long-press lift); folder opens as a popover grid; stored in `/var/lib/cyore/launcher.json`.
 - Widgets (native Rust, drawn by the shell, no X apps): clock/date, weather (open-meteo), battery, next alarm/event, quick notes, media controls (MPRIS), shortcuts row.
 - Wallpaper: chooser (built-ins + `~/Pictures`), per-orientation crop, optional dim; ambience-like theme accent colour (white line art stays default).
 - Dock/sidebar: keep pinned apps; badge counts from notifications.
@@ -376,7 +376,7 @@ Phase 2: media and connectivity
 Plus (no change yet): SMS app once AT-SMS is proven, USB serial/webcam modules batch, suspend experiments, camera per `camera-bringup`.
 
 Phase 3: security-testing mode
-14. `kali-chroot-mode`; then USB Wi-Fi adapter module build, `walpad-usbmode` (HID/tether/storage), firewall UI.
+14. `kali-chroot-mode`; then USB Wi-Fi adapter module build, `cyore-usbmode` (HID/tether/storage), firewall UI.
 
 Phase 4: polish and OTA: predictive text, accessibility, split view, automation rules, crash reporter, OTA with signed updates + rollback, backup/restore, multi-user (probably never), voice typing, calls (only if audio routing appears).
 

@@ -37,7 +37,7 @@ mkdir -p /dev/pts; mount -t devpts devpts /dev/pts 2>/dev/null
 # populate the rest (watchdog, ttyGS, mmcblk...) from sysfs
 echo /bin/mdev > /proc/sys/kernel/hotplug 2>/dev/null
 /bin/busybox mdev -s 2>/dev/null
-klog() { echo "WALPAD-SERVER: $*" > /dev/kmsg 2>/dev/null; }
+klog() { echo "CYORE-SERVER: $*" > /dev/kmsg 2>/dev/null; }
 klog "=== init started ==="
 # --- pet the hardware watchdog so we don't get rebooted ---
 WD=""
@@ -60,7 +60,7 @@ if [ -d /sys/kernel/config/usb_gadget ]; then
   mkdir -p $G/strings/0x409       2>/dev/null
   echo "0001"      > $G/strings/0x409/serialnumber  2>/dev/null
   echo "Walton"    > $G/strings/0x409/manufacturer  2>/dev/null
-  echo "WalPad-Server" > $G/strings/0x409/product   2>/dev/null
+  echo "Cyore-Server" > $G/strings/0x409/product   2>/dev/null
   mkdir -p $G/configs/c.1/strings/0x409 2>/dev/null
   echo "server" > $G/configs/c.1/strings/0x409/configuration 2>/dev/null
   # functions (best effort; whichever the kernel supports). ECM is nicer on

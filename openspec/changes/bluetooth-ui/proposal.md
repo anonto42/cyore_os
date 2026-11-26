@@ -2,11 +2,11 @@
 
 ## Why
 
-Owner request 2026-11-10. BlueZ, hci_vhci.ko and walpad-btbridge exist (docs/plans/30-bluetooth.md) but the Quick Settings Bluetooth row says Not supported and there is no pairing UI.
+Owner request 2026-11-10. BlueZ, hci_vhci.ko and cyore-btbridge exist (docs/plans/30-bluetooth.md) but the Quick Settings Bluetooth row says Not supported and there is no pairing UI.
 
 ## What changes
 
-- Device test of the existing chain is the first task; start `walpad-bluetooth` from walpad-init only after it passes.
+- Device test of the existing chain is the first task; start `cyore-bluetooth` from cyore-init only after it passes.
 - Core talks to bluetoothd over D-Bus (zbus): power, scan, pair, connect, forget, rename; status.bluetooth in status.json.
 - Shell: Quick Settings tile and Settings > Bluetooth screen (paired, available, passkey confirmation sheet).
 - File receive with bluez-obexd into ~/Downloads with a notification.
@@ -21,7 +21,7 @@ Loads hci_vhci.ko and runs the btbridge: a wrong stpbt sequence could hang the c
 
 ## Verification
 
-On the tablet: `walpad-bluetooth start`, `bluetoothctl show` lists hci0, scan finds the owner's phone, pair, send a file to the tablet; Wi-Fi stays connected throughout.
+On the tablet: `cyore-bluetooth start`, `bluetoothctl show` lists hci0, scan finds the owner's phone, pair, send a file to the tablet; Wi-Fi stays connected throughout.
 
 ## Open questions
 

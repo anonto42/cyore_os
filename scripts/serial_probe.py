@@ -2,7 +2,7 @@
 """
 serial_probe.py — shared engine for running command batches on the tablet.
 
-The WalPad-Server boot window is short and unreliable, so every tool that
+The Cyore-Server boot window is short and unreliable, so every tool that
 talks to the console needs the same three things:
 
   * wait for the 0e8d:2008 window to appear
@@ -37,7 +37,7 @@ MARK_CMD = "printf '%%s%%s\\n' '__WPD' '_EOC_%s__'"
 
 
 def device_present():
-    """True while the WalPad-Server (0e8d:2008) gadget is enumerated."""
+    """True while the Cyore-Server (0e8d:2008) gadget is enumerated."""
     try:
         out = subprocess.run(["lsusb"], capture_output=True, text=True, timeout=2).stdout
         return "0e8d:2008" in out
@@ -47,7 +47,7 @@ def device_present():
 
 def wait_for_window(timeout=180, quiet=False):
     if not quiet:
-        print("waiting for WalPad-Server window (up to %ds)..." % timeout)
+        print("waiting for Cyore-Server window (up to %ds)..." % timeout)
     t0 = time.time()
     while time.time() - t0 < timeout:
         if device_present():

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Host tests for walpad-runtime and walpad-supervise (M3.1).  POSIX sh, no device needed.
+# Host tests for cyore-runtime and cyore-supervise (M3.1).  POSIX sh, no device needed.
 cd "$(dirname "$0")/../.." || exit 1
 S=$PWD/config/rootfs/usr/local/sbin
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -8,46 +8,46 @@ ok()  { echo "PASS $1"; }
 bad() { echo "FAIL $1: got '$2' want '$3'"; FAIL=$((FAIL+1)); }
 eq()  { [ "$2" = "$3" ] && ok "$1" || bad "$1" "$2" "$3"; }
 
-export WALPAD_RUN_DIR=$T/run WALPAD_RUNTIME_CONF=$T/runtime.conf
+export CYORE_RUN_DIR=$T/run CYORE_RUNTIME_CONF=$T/runtime.conf
 mkdir -p "$T/run" "$T/bin"
 fakebin() { printf '#!/bin/sh\n[ "$1" = --capabilities ] && echo "%s"\nexit 0\n' "$2" > "$T/bin/$1"; chmod +x "$T/bin/$1"; }
-rt() { PATH=$T/bin:$PATH sh "$S/walpad-runtime" "$1" 2>/dev/null; }
+rt() { PATH=$T/bin:$PATH sh "$S/cyore-runtime" "$1" 2>/dev/null; }
 
 # --- runtime selection
-printf 'WALPAD_DEVICE=python\nWALPAD_INPUT=python\nWALPAD_SHELL=python\nWALPAD_SHADOW=0\n' > "$T/runtime.conf"
-eq "default conf is python" "$(rt WALPAD_DEVICE)$(rt WALPAD_INPUT)$(rt WALPAD_SHELL)" pythonpythonpython
-eq "shadow off" "$(rt WALPAD_SHADOW)" 0
-printf 'WALPAD_DEVICE=rust\nWALPAD_SHADOW=1\n' > "$T/runtime.conf"
-eq "rust requested but binary missing -> python" "$(rt WALPAD_DEVICE)" python
-eq "shadow on" "$(rt WALPAD_SHADOW)" 1
-fakebin walpad-core "ipc shadow"
-eq "rust requested, capability missing -> python" "$(rt WALPAD_DEVICE)" python
-fakebin walpad-core "ipc shadow device input"
-eq "rust requested, capability present -> rust" "$(rt WALPAD_DEVICE)" rust
-eq "input not requested stays python" "$(rt WALPAD_INPUT)" python
+printf 'CYORE_DEVICE=python\nCYORE_INPUT=python\nCYORE_SHELL=python\nCYORE_SHADOW=0\n' > "$T/runtime.conf"
+eq "default conf is python" "$(rt CYORE_DEVICE)$(rt CYORE_INPUT)$(rt CYORE_SHELL)" pythonpythonpython
+eq "shadow off" "$(rt CYORE_SHADOW)" 0
+printf 'CYORE_DEVICE=rust\nCYORE_SHADOW=1\n' > "$T/runtime.conf"
+eq "rust requested but binary missing -> python" "$(rt CYORE_DEVICE)" python
+eq "shadow on" "$(rt CYORE_SHADOW)" 1
+fakebin cyore-core "ipc shadow"
+eq "rust requested, capability missing -> python" "$(rt CYORE_DEVICE)" python
+fakebin cyore-core "ipc shadow device input"
+eq "rust requested, capability present -> rust" "$(rt CYORE_DEVICE)" rust
+eq "input not requested stays python" "$(rt CYORE_INPUT)" python
 : > "$T/run/fallback-core"
-eq "fallback flag forces python" "$(rt WALPAD_DEVICE)" python
+eq "fallback flag forces python" "$(rt CYORE_DEVICE)" python
 rm "$T/run/fallback-core"
-printf 'WALPAD_INPUT=rust\n' > "$T/runtime.conf"
-eq "input=rust needs device=rust" "$(rt WALPAD_INPUT)" python
-printf 'WALPAD_DEVICE=rust\nWALPAD_INPUT=rust\n' > "$T/runtime.conf"
-fakebin walpad-core "ipc shadow device input"
-eq "input=rust with device=rust" "$(rt WALPAD_INPUT)" rust
-printf 'WALPAD_SHELL=rust\n' > "$T/runtime.conf"
-fakebin walpad-shell "shell"
-eq "shell rust when capable" "$(rt WALPAD_SHELL)" rust
+printf 'CYORE_INPUT=rust\n' > "$T/runtime.conf"
+eq "input=rust needs device=rust" "$(rt CYORE_INPUT)" python
+printf 'CYORE_DEVICE=rust\nCYORE_INPUT=rust\n' > "$T/runtime.conf"
+fakebin cyore-core "ipc shadow device input"
+eq "input=rust with device=rust" "$(rt CYORE_INPUT)" rust
+printf 'CYORE_SHELL=rust\n' > "$T/runtime.conf"
+fakebin cyore-shell "shell"
+eq "shell rust when capable" "$(rt CYORE_SHELL)" rust
 : > "$T/run/fallback-shell"
-eq "shell fallback flag" "$(rt WALPAD_SHELL)" python
+eq "shell fallback flag" "$(rt CYORE_SHELL)" python
 rm "$T/run/fallback-shell"
-printf 'WALPAD_DEVICE=banana\n' > "$T/runtime.conf"
-eq "garbage value -> python" "$(rt WALPAD_DEVICE)" python
+printf 'CYORE_DEVICE=banana\n' > "$T/runtime.conf"
+eq "garbage value -> python" "$(rt CYORE_DEVICE)" python
 rm -f "$T/runtime.conf"
-eq "missing conf -> python" "$(rt WALPAD_DEVICE)" python
+eq "missing conf -> python" "$(rt CYORE_DEVICE)" python
 
 # --- supervision
-export WALPAD_MIN_UP=3 WALPAD_RESTART_DELAY=0
+export CYORE_MIN_UP=3 CYORE_RESTART_DELAY=0
 printf '#!/bin/sh\necho x >> %s/runs\nexit 1\n' "$T" > "$T/bin/crasher"; chmod +x "$T/bin/crasher"
-sh "$S/walpad-supervise" core --on-fallback "echo hook > $T/hook" -- "$T/bin/crasher" 2>/dev/null
+sh "$S/cyore-supervise" core --on-fallback "echo hook > $T/hook" -- "$T/bin/crasher" 2>/dev/null
 eq "instant crasher: 3 runs" "$(wc -l < "$T/runs" | tr -d ' ')" 3
 [ -e "$T/run/fallback-core" ] && ok "fallback flag written" || bad "fallback flag written" missing present
 eq "fallback hook ran" "$(cat "$T/hook" 2>/dev/null)" hook
@@ -62,38 +62,38 @@ n=\$(cat $T/n 2>/dev/null || echo 0); n=\$((n+1)); echo \$n > $T/n
 exit 1
 MIX
 chmod +x "$T/bin/mixed"
-sh "$S/walpad-supervise" x -- "$T/bin/mixed" 2>/dev/null
+sh "$S/cyore-supervise" x -- "$T/bin/mixed" 2>/dev/null
 eq "slow run resets the counter (run 3 slow, then 3 quick: total 6)" "$(cat "$T/n")" 6
 
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/true2"; chmod +x "$T/bin/true2"
-sh "$S/walpad-supervise" y --require definitely-not-running-proc -- "$T/bin/true2" 2>/dev/null; eq "--require stops with 3" "$?" 3
-sh "$S/walpad-supervise" z 2>/dev/null; eq "no command -> 2" "$?" 2
+sh "$S/cyore-supervise" y --require definitely-not-running-proc -- "$T/bin/true2" 2>/dev/null; eq "--require stops with 3" "$?" 3
+sh "$S/cyore-supervise" z 2>/dev/null; eq "no command -> 2" "$?" 2
 [ -e "$T/run/fallback-y" ] && bad "no flag when required proc is gone" present absent || ok "no flag when required proc is gone"
 
 # --- Rust-only image (M7.1; the only image since 2026-11-26): rust-check, rescue, no Python left
 NS=$S
 rm -rf "$T/run"; mkdir -p "$T/run"
-eq "runtime.conf is rust" "$(grep -c '=rust$' config/rootfs/etc/walpad/runtime.conf)" 3
-chk() { PATH=$T/bin:$PATH WALPAD_RUNTIME="sh $S/walpad-runtime" sh "$NS/walpad-rust-check" 2>&1; }
-rm -f "$T/bin/walpad-core" "$T/bin/walpad-shell"
-cp config/rootfs/etc/walpad/runtime.conf "$T/runtime.conf"
+eq "runtime.conf is rust" "$(grep -c '=rust$' config/rootfs/etc/cyore/runtime.conf)" 3
+chk() { PATH=$T/bin:$PATH CYORE_RUNTIME="sh $S/cyore-runtime" sh "$NS/cyore-rust-check" 2>&1; }
+rm -f "$T/bin/cyore-core" "$T/bin/cyore-shell"
+cp config/rootfs/etc/cyore/runtime.conf "$T/runtime.conf"
 out=$(chk); rc=$?
 eq "check: nothing installed -> fail" "$rc" 1
 case $out in *"not installed"*) ok "check: reason names the missing binary";; *) bad "check: reason names the missing binary" "$out" "...not installed...";; esac
-fakebin walpad-core "ipc shadow device input"; fakebin walpad-shell ""
+fakebin cyore-core "ipc shadow device input"; fakebin cyore-shell ""
 out=$(chk); rc=$?
 eq "check: shell lacks capability -> fail (guard not weakened)" "$rc" 1
-case $out in *WALPAD_SHELL*"lacks capability"*) ok "check: reason names the capability";; *) bad "check: reason names the capability" "$out" "WALPAD_SHELL ... lacks capability";; esac
-fakebin walpad-core "ipc shadow"
+case $out in *CYORE_SHELL*"lacks capability"*) ok "check: reason names the capability";; *) bad "check: reason names the capability" "$out" "CYORE_SHELL ... lacks capability";; esac
+fakebin cyore-core "ipc shadow"
 out=$(chk); rc=$?
 eq "check: core lacks capability -> fail" "$rc" 1
-fakebin walpad-core "ipc shadow device input"; fakebin walpad-shell "shell"
+fakebin cyore-core "ipc shadow device input"; fakebin cyore-shell "shell"
 out=$(chk); eq "check: all capable -> ok, silent" "$?:$out" "0:"
 : > "$T/run/fallback-shell"
 out=$(chk); rc=$?
 eq "check: shell fell back this boot -> fail" "$rc" 1
 rm "$T/run/fallback-shell"
-printf 'WALPAD_DEVICE=rust\nWALPAD_INPUT=rust\nWALPAD_SHELL=python\n' > "$T/runtime.conf"
+printf 'CYORE_DEVICE=rust\nCYORE_INPUT=rust\nCYORE_SHELL=python\n' > "$T/runtime.conf"
 out=$(chk); rc=$?
 eq "check: conf says python -> fail, nothing selects Python" "$rc" 1
 case $out in *"not rust in runtime.conf"*) ok "check: reason names the conf";; *) bad "check: reason names the conf" "$out" "...not rust in runtime.conf";; esac
@@ -104,12 +104,12 @@ printf '#!/bin/sh\n[ -e %s/padui-running ]\n' "$T" > "$T/bin/pidof"
 printf '#!/bin/sh\necho started >> %s/padui.marker\n' "$T" > "$T/bin/padui"
 chmod +x "$T/bin/pkill" "$T/bin/pidof" "$T/bin/padui"
 mkdir -p "$T/log"
-export WALPAD_OK_FILE=$T/ok WALPAD_LOG_DIR=$T/log WALPAD_PADUI_ONCE=1
-resc() { PATH=$T/bin:$PATH sh "$NS/walpad-rescue" "$@" 2>/dev/null; }
+export CYORE_OK_FILE=$T/ok CYORE_LOG_DIR=$T/log CYORE_PADUI_ONCE=1
+resc() { PATH=$T/bin:$PATH sh "$NS/cyore-rescue" "$@" 2>/dev/null; }
 rm -f "$T/ok"
 resc first reason
 eq "rescue: reason recorded" "$(cat "$T/run/rescue.d/reason")" "first reason"
-grep -q 'walpad-supervise' "$T/pkill.log" && grep -q 'Xvfb' "$T/pkill.log" && ok "rescue: supervisors and X stopped" || bad "rescue: supervisors and X stopped" "$(cat "$T/pkill.log")" "walpad-supervise + Xvfb"
+grep -q 'cyore-supervise' "$T/pkill.log" && grep -q 'Xvfb' "$T/pkill.log" && ok "rescue: supervisors and X stopped" || bad "rescue: supervisors and X stopped" "$(cat "$T/pkill.log")" "cyore-supervise + Xvfb"
 [ -e "$T/padui.marker" ] && bad "rescue before health: no second padui" started "ramdisk starts it" || ok "rescue before health: leaves padui to the ramdisk"
 n=$(wc -l < "$T/pkill.log")
 resc second reason
@@ -121,103 +121,109 @@ eq "rescue after healthy start: padui started once" "$(wc -l < "$T/padui.marker"
 rm -rf "$T/run/rescue.d" "$T/padui.marker"; : > "$T/padui-running"
 resc again
 [ -e "$T/padui.marker" ] && bad "rescue: no second padui if one runs" started none || ok "rescue: no second padui if one runs"
-unset WALPAD_OK_FILE WALPAD_LOG_DIR WALPAD_PADUI_ONCE
+unset CYORE_OK_FILE CYORE_LOG_DIR CYORE_PADUI_ONCE
 
 # the overlay itself: rescue, init and session; no Python anywhere in what we ship
-for f in "$NS/walpad-rescue" "$NS/walpad-rust-check"; do sh -n "$f" 2>/dev/null && ok "syntax $(basename "$f")" || bad "syntax $(basename "$f")" error ok; done
+for f in "$NS/cyore-rescue" "$NS/cyore-rust-check"; do sh -n "$f" 2>/dev/null && ok "syntax $(basename "$f")" || bad "syntax $(basename "$f")" error ok; done
 [ -d config/rootfs-nopython ] && bad "single overlay" "config/rootfs-nopython exists" absent || ok "single overlay (no config/rootfs-nopython)"
 eq "no .py in the overlay" "$(find config/rootfs -name '*.py' | wc -l | tr -d ' ')" 0
-eq "no python word in sbin, usr/local, etc/walpad (except walpad-runtime)" "$(cd config/rootfs && grep -rIlE 'python|\.py([^a-z]|$)' sbin usr/local etc/walpad | grep -v '^usr/local/lib/' | grep -vc 'walpad-runtime$')" 0
-eq "wifi Tk app not in apps.json" "$(grep -c 'wifi' config/rootfs/etc/walpad/apps.json)" 0
-[ -x "$NS/walpad-rescue" ] && ok "rescue executable" || bad "rescue executable" no yes
-grep -q 'walpad-rescue' config/rootfs/sbin/walpad-init && grep -q 'walpad-rescue' "$NS/walpad-session" && ok "init and session hand over to walpad-rescue" || bad "init and session hand over to walpad-rescue" no yes
-grep -q 'insmod /vendor/lib/modules/mt6357-accdet.ko' config/rootfs/sbin/walpad-init && ok "init loads the accdet jack driver" || bad "init loads the accdet jack driver" missing present
-grep -q 'policy\*/schedutil' config/rootfs/sbin/walpad-init && ok "init tunes schedutil per policy" || bad "init tunes schedutil per policy" missing present
+eq "no python word in sbin, usr/local, etc/cyore (except cyore-runtime)" "$(cd config/rootfs && grep -rIlE 'python|\.py([^a-z]|$)' sbin usr/local etc/cyore | grep -v '^usr/local/lib/' | grep -vc 'cyore-runtime$')" 0
+eq "wifi Tk app not in apps.json" "$(grep -c 'wifi' config/rootfs/etc/cyore/apps.json)" 0
+[ -x "$NS/cyore-rescue" ] && ok "rescue executable" || bad "rescue executable" no yes
+grep -q 'cyore-rescue' config/rootfs/sbin/cyore-init && grep -q 'cyore-rescue' "$NS/cyore-session" && ok "init and session hand over to cyore-rescue" || bad "init and session hand over to cyore-rescue" no yes
+# rename walpad -> cyore (2026-11-26): the frozen boot ramdisk still starts /sbin/walpad-init and
+# waits for /run/walpad-ok; the frozen CONNSYS block of cyore-wifi writes /run/walpad/wifi-state
+eq "ramdisk entry /sbin/walpad-init links to cyore-init" "$(readlink config/rootfs/sbin/walpad-init)" cyore-init
+grep -q '^ln -sfn cyore /run/walpad$' config/rootfs/sbin/cyore-init && ok "init links /run/walpad to /run/cyore" || bad "init links /run/walpad" missing present
+grep -q ': > /run/walpad-ok' config/rootfs/sbin/cyore-init && grep -rq 'run/walpad-ok' crates/cyore-shell/src && ok "health marker keeps the ramdisk's name /run/walpad-ok" || bad "health marker /run/walpad-ok" missing present
+grep -q 'mv $d/walpad $d/cyore' config/rootfs/sbin/cyore-init && ok "init moves old /etc/walpad and /var/lib/walpad state once" || bad "init state migration" missing present
+grep -q 'insmod /vendor/lib/modules/mt6357-accdet.ko' config/rootfs/sbin/cyore-init && ok "init loads the accdet jack driver" || bad "init loads the accdet jack driver" missing present
+grep -q 'policy\*/schedutil' config/rootfs/sbin/cyore-init && ok "init tunes schedutil per policy" || bad "init tunes schedutil per policy" missing present
 # build script package selection (dry run, needs bash)
 if command -v bash >/dev/null 2>&1; then
-  n=$(WALPAD_PRINT_PKGS=1 bash scripts/build_rootfs.sh | tr -s " " "\n" | tr "\n" " ")
+  n=$(CYORE_PRINT_PKGS=1 bash scripts/build_rootfs.sh | tr -s " " "\n" | tr "\n" " ")
   gone=0; for p in python3 python3-tkinter tk py3-xlib xdotool; do case " $n " in *" $p "*) gone=1;; esac; done
   eq "packages have no python3 tk py3-xlib xdotool" "$gone" 0
   for p in matchbox-keyboard alsa-utils st firefox-esr xvfb openbox; do case " $n " in *" $p "*) ;; *) bad "packages keep $p" missing present;; esac; done
 fi
 
-# ===== M9.1 log caps: walpad-logcap soak (a long-lived `>>` writer across several cap cycles) =====
-LC=$PWD/config/rootfs/usr/local/sbin/walpad-logcap
-sh -n "$LC" && ok "syntax walpad-logcap" || bad "syntax walpad-logcap" error ok
+# ===== M9.1 log caps: cyore-logcap soak (a long-lived `>>` writer across several cap cycles) =====
+LC=$PWD/config/rootfs/usr/local/sbin/cyore-logcap
+sh -n "$LC" && ok "syntax cyore-logcap" || bad "syntax cyore-logcap" error ok
 LD=$T/logcap; mkdir -p "$LD"
 # unit behaviour on a small file
-printf 'a\n' > "$LD/walpad-small.log"; printf 'keep me\n' > "$LD/other.log"
+printf 'a\n' > "$LD/cyore-small.log"; printf 'keep me\n' > "$LD/other.log"
 head -c 5000 /dev/zero | tr '\0' x > "$LD/other-big.log"
-n=0; : > "$LD/walpad-big.log"; while [ $n -lt 300 ]; do echo "line $n ................................................" >> "$LD/walpad-big.log"; n=$((n+1)); done
-WALPAD_LOG_DIR=$LD WALPAD_LOG_MAX=10000 WALPAD_LOG_KEEP=2000 sh "$LC"; eq "logcap exit status" "$?" 0
-eq "small log untouched" "$(cat "$LD/walpad-small.log")" a
+n=0; : > "$LD/cyore-big.log"; while [ $n -lt 300 ]; do echo "line $n ................................................" >> "$LD/cyore-big.log"; n=$((n+1)); done
+CYORE_LOG_DIR=$LD CYORE_LOG_MAX=10000 CYORE_LOG_KEEP=2000 sh "$LC"; eq "logcap exit status" "$?" 0
+eq "small log untouched" "$(cat "$LD/cyore-small.log")" a
 eq "log outside the list untouched" "$(wc -c < "$LD/other-big.log" | tr -d ' ')" 5000
-[ "$(wc -c < "$LD/walpad-big.log")" -le 2000 ] && ok "big log trimmed to KEEP" || bad "big log trimmed to KEEP" "$(wc -c < "$LD/walpad-big.log")" "<=2000"
-eq "newest line survives the trim" "$(tail -n 1 "$LD/walpad-big.log" | cut -d' ' -f1-2)" "line 299"
-case $(head -n 1 "$LD/walpad-big.log") in "line "*) ok "no cut first line";; *) bad "no cut first line" "$(head -n 1 "$LD/walpad-big.log")" "line N";; esac
-[ -s "$LD/walpad-big.log.1" ] && ok "previous generation kept as .1" || bad "previous generation kept as .1" missing present
-WALPAD_LOG_MAX=abc WALPAD_LOG_DIR=$LD sh "$LC" 2>/dev/null; eq "bad WALPAD_LOG_MAX rejected" "$?" 2
-# soak: one writer keeps ONE descriptor opened with >> (the way walpad-init/session start the services)
+[ "$(wc -c < "$LD/cyore-big.log")" -le 2000 ] && ok "big log trimmed to KEEP" || bad "big log trimmed to KEEP" "$(wc -c < "$LD/cyore-big.log")" "<=2000"
+eq "newest line survives the trim" "$(tail -n 1 "$LD/cyore-big.log" | cut -d' ' -f1-2)" "line 299"
+case $(head -n 1 "$LD/cyore-big.log") in "line "*) ok "no cut first line";; *) bad "no cut first line" "$(head -n 1 "$LD/cyore-big.log")" "line N";; esac
+[ -s "$LD/cyore-big.log.1" ] && ok "previous generation kept as .1" || bad "previous generation kept as .1" missing present
+CYORE_LOG_MAX=abc CYORE_LOG_DIR=$LD sh "$LC" 2>/dev/null; eq "bad CYORE_LOG_MAX rejected" "$?" 2
+# soak: one writer keeps ONE descriptor opened with >> (the way cyore-init/session start the services)
 # and writes > 1 MiB while logcap runs every 0.1 s with MAX=100000 KEEP=20000.
 if sleep 0.01 2>/dev/null; then
-  SD=$T/soak; mkdir -p "$SD"; : > "$SD/walpad-core.log"
+  SD=$T/soak; mkdir -p "$SD"; : > "$SD/cyore-core.log"
   PAD=...........................................................................
-  ( i=0; while [ $i -lt 12000 ]; do echo "soak line $i $PAD"; i=$((i+1)); [ $((i % 100)) -eq 0 ] && sleep 0.02; done; echo "soak done" ) >> "$SD/walpad-core.log" &
+  ( i=0; while [ $i -lt 12000 ]; do echo "soak line $i $PAD"; i=$((i+1)); [ $((i % 100)) -eq 0 ] && sleep 0.02; done; echo "soak done" ) >> "$SD/cyore-core.log" &
   WP=$!; PEAK=0; CYCLES=0
   while kill -0 $WP 2>/dev/null; do
-    sz=$(wc -c < "$SD/walpad-core.log"); [ "$sz" -gt "$PEAK" ] && PEAK=$sz
-    WALPAD_LOG_DIR=$SD WALPAD_LOG_MAX=100000 WALPAD_LOG_KEEP=20000 sh "$LC"
+    sz=$(wc -c < "$SD/cyore-core.log"); [ "$sz" -gt "$PEAK" ] && PEAK=$sz
+    CYORE_LOG_DIR=$SD CYORE_LOG_MAX=100000 CYORE_LOG_KEEP=20000 sh "$LC"
     CYCLES=$((CYCLES+1)); sleep 0.1
   done
   wait $WP
-  WALPAD_LOG_DIR=$SD WALPAD_LOG_MAX=100000 WALPAD_LOG_KEEP=20000 sh "$LC"
-  FINAL=$(wc -c < "$SD/walpad-core.log")
+  CYORE_LOG_DIR=$SD CYORE_LOG_MAX=100000 CYORE_LOG_KEEP=20000 sh "$LC"
+  FINAL=$(wc -c < "$SD/cyore-core.log")
   [ "$CYCLES" -ge 3 ] && ok "soak ran $CYCLES cap cycles" || bad "soak cap cycles" "$CYCLES" ">=3"
   [ "$PEAK" -le 200000 ] && ok "soak: peak size $PEAK <= cap + slack (200000)" || bad "soak peak size" "$PEAK" "<=200000"
   [ "$FINAL" -le 100000 ] && ok "soak: final size $FINAL below the cap" || bad "soak final size" "$FINAL" "<=100000"
-  eq "soak: newest line survives" "$(tail -n 1 "$SD/walpad-core.log")" "soak done"
-  eq "soak: line before it is the last one written" "$(tail -n 2 "$SD/walpad-core.log" | head -n 1 | cut -d' ' -f1-3)" "soak line 11999"
-  eq "soak: no sparse NUL holes after truncation" "$(tr -d '\0' < "$SD/walpad-core.log" | wc -c | tr -d ' ')" "$FINAL"
-  [ -f "$SD/walpad-core.log.1" ] && ok "soak: .1 generation exists" || bad "soak: .1 generation" missing present
+  eq "soak: newest line survives" "$(tail -n 1 "$SD/cyore-core.log")" "soak done"
+  eq "soak: line before it is the last one written" "$(tail -n 2 "$SD/cyore-core.log" | head -n 1 | cut -d' ' -f1-3)" "soak line 11999"
+  eq "soak: no sparse NUL holes after truncation" "$(tr -d '\0' < "$SD/cyore-core.log" | wc -c | tr -d ' ')" "$FINAL"
+  [ -f "$SD/cyore-core.log.1" ] && ok "soak: .1 generation exists" || bad "soak: .1 generation" missing present
   echo "PASS soak stats: cycles=$CYCLES peak=$PEAK final=$FINAL (written ~$((12000 * 90)) bytes)"
 fi
 # every service redirection in init/session appends (>>), otherwise truncation would leave sparse holes
-for f in config/rootfs/sbin/walpad-init config/rootfs/usr/local/sbin/walpad-session; do
-  eq "append redirections only in $f" "$(grep -E '[^>0-9]> *"?/var/log/(walpad-|Xvfb|fbmirror|openbox|dropbear)' "$f" | wc -l | tr -d ' ')" 0
+for f in config/rootfs/sbin/cyore-init config/rootfs/usr/local/sbin/cyore-session; do
+  eq "append redirections only in $f" "$(grep -E '[^>0-9]> *"?/var/log/(cyore-|Xvfb|fbmirror|openbox|dropbear)' "$f" | wc -l | tr -d ' ')" 0
 done
-for f in config/rootfs/sbin/walpad-init; do
-  eq "init runs logcap at start and in its main loop ($f)" "$(grep -c "walpad-logcap" "$f")" 2
+for f in config/rootfs/sbin/cyore-init; do
+  eq "init runs logcap at start and in its main loop ($f)" "$(grep -c "cyore-logcap" "$f")" 2
 done
 
-# ===== M9.2 safe mode decision (walpad-safemode-check, fake walpad-ctl-rs) =====
-SM=$PWD/config/rootfs/usr/local/sbin/walpad-safemode-check
-sh -n "$SM" && ok "syntax walpad-safemode-check" || bad "syntax walpad-safemode-check" error ok
+# ===== M9.2 safe mode decision (cyore-safemode-check, fake cyore-ctl-rs) =====
+SM=$PWD/config/rootfs/usr/local/sbin/cyore-safemode-check
+sh -n "$SM" && ok "syntax cyore-safemode-check" || bad "syntax cyore-safemode-check" error ok
 mkdir -p "$T/smbin"
-cat > "$T/smbin/walpad-ctl-rs" <<'FAKE'
+cat > "$T/smbin/cyore-ctl-rs" <<'FAKE'
 #!/bin/sh
 echo "$*" >> "$SM_LOG"
 [ -n "$FAKE_SLEEP" ] && sleep "$FAKE_SLEEP"
 exit "${FAKE_RC:-1}"
 FAKE
-chmod +x "$T/smbin/walpad-ctl-rs"
+chmod +x "$T/smbin/cyore-ctl-rs"
 export SM_LOG=$T/sm.log; : > "$SM_LOG"
-sm() { WALPAD_CTL=$T/smbin/walpad-ctl-rs sh "$SM"; echo $?; }
+sm() { CYORE_CTL=$T/smbin/cyore-ctl-rs sh "$SM"; echo $?; }
 eq "safe mode when the key is held (rc 0)" "$(FAKE_RC=0 sm)" 0
 eq "ctl asked for key 114" "$(tail -n 1 "$SM_LOG")" "key-held 114"
 eq "not held (rc 1) -> normal boot" "$(FAKE_RC=1 sm)" 1
 eq "ctl error (rc 2) -> normal boot" "$(FAKE_RC=2 sm)" 1
 eq "ctl killed/crashed (rc 139) -> normal boot" "$(FAKE_RC=139 sm)" 1
-eq "ctl missing -> normal boot" "$(WALPAD_CTL=$T/smbin/nope sh "$SM"; echo $?)" 1
+eq "ctl missing -> normal boot" "$(CYORE_CTL=$T/smbin/nope sh "$SM"; echo $?)" 1
 if command -v timeout >/dev/null 2>&1; then
-  t0=$(date +%s); r=$(FAKE_RC=0 FAKE_SLEEP=5 WALPAD_SAFEMODE_TIMEOUT=1 sm); t1=$(date +%s)
+  t0=$(date +%s); r=$(FAKE_RC=0 FAKE_SLEEP=5 CYORE_SAFEMODE_TIMEOUT=1 sm); t1=$(date +%s)
   eq "hanging ctl -> normal boot" "$r" 1
   [ $((t1 - t0)) -le 3 ] && ok "hanging ctl is cut off after about 1 s" || bad "hanging ctl timeout" "$((t1 - t0)) s" "<=3"
 fi
 # init wiring: decided early, core and session only inside the not-safe branch, padui + ok marker in safe mode
-for f in config/rootfs/sbin/walpad-init; do
-  a=$(grep -n 'walpad-safemode-check' "$f" | head -n 1 | cut -d: -f1); b=$(grep -n 'if \[ -z "\$SAFE" \]' "$f" | head -n 1 | cut -d: -f1)
-  c=$(grep -n 'walpad-session >>' "$f" | head -n 1 | cut -d: -f1); d=$(grep -n 'walpad-wifi >>' "$f" | head -n 1 | cut -d: -f1)
-  e=$(grep -n 'walpad-core \$CORE_ARGS' "$f" | head -n 1 | cut -d: -f1); g=$(grep -n '^fi  # SAFE' "$f" | cut -d: -f1)
+for f in config/rootfs/sbin/cyore-init; do
+  a=$(grep -n 'cyore-safemode-check' "$f" | head -n 1 | cut -d: -f1); b=$(grep -n 'if \[ -z "\$SAFE" \]' "$f" | head -n 1 | cut -d: -f1)
+  c=$(grep -n 'cyore-session >>' "$f" | head -n 1 | cut -d: -f1); d=$(grep -n 'cyore-wifi >>' "$f" | head -n 1 | cut -d: -f1)
+  e=$(grep -n 'cyore-core \$CORE_ARGS' "$f" | head -n 1 | cut -d: -f1); g=$(grep -n '^fi  # SAFE' "$f" | cut -d: -f1)
   [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] && [ "$b" -lt "$e" ] && [ "$e" -lt "$c" ] && [ "$c" -lt "$g" ] && ok "safe-mode gate wraps core+session ($f)" || bad "safe-mode gate wraps core+session ($f)" "$a $b $e $c $g" "ordered"
   [ -n "$d" ] && [ "$d" -lt "$b" ] && ok "wifi (and ssh above it) start before the gate, also in safe mode ($f)" || bad "wifi before the gate ($f)" "$d vs $b" "wifi < gate"
   grep -q 'padui >> /var/log/padui.log' "$f" && grep -q ': > /run/walpad-ok' "$f" && ok "safe mode starts padui and marks the session healthy ($f)" || bad "safe mode starts padui ($f)" missing present
@@ -256,28 +262,28 @@ else
   echo "SKIP image_set_wifi tests (mke2fs/debugfs/e2fsck/python3 not installed)"
 fi
 
-# --- walpad-storage: SD card and USB disks mounted, removal unmounts (fake root, no real mount)
+# --- cyore-storage: SD card and USB disks mounted, removal unmounts (fake root, no real mount)
 SR=$T/storage; mkdir -p "$SR/sys/class/block/mmcblk1/mmcblk1p1" "$SR/proc" "$SR/dev"
 ln -s mmcblk1/mmcblk1p1 "$SR/sys/class/block/mmcblk1p1"; echo 179:97 > "$SR/sys/class/block/mmcblk1p1/dev"
 echo vfat > "$SR/sys/class/block/mmcblk1p1/fstype"; : > "$SR/proc/mounts"
-st() { WALPAD_ROOT=$SR ONCE=1 sh "$S/walpad-storage" 2>/dev/null; }
-eq "sd card mounted" "$(st)" "walpad-storage: mounted mmcblk1p1 (vfat) at /mnt/sd"
+st() { CYORE_ROOT=$SR ONCE=1 sh "$S/cyore-storage" 2>/dev/null; }
+eq "sd card mounted" "$(st)" "cyore-storage: mounted mmcblk1p1 (vfat) at /mnt/sd"
 eq "sd card mounted once" "$(st)" ""
 mkdir -p "$SR/sys/class/block/sda"; echo 8:0 > "$SR/sys/class/block/sda/dev"; echo exfat-not > "$SR/sys/class/block/sda/fstype"
-eq "usb disk without partitions, unknown fs read-only" "$(st)" "walpad-storage: mounted sda (exfat-not) at /mnt/usb/sda"
+eq "usb disk without partitions, unknown fs read-only" "$(st)" "cyore-storage: mounted sda (exfat-not) at /mnt/usb/sda"
 grep -q " /mnt/usb/sda exfat-not ro " "$SR/proc/mounts"; eq "unknown fs is read-only" "$?" 0
 rm -rf "$SR/sys/class/block/mmcblk1" "$SR/sys/class/block/mmcblk1p1"
-eq "sd removed" "$(st)" "walpad-storage: removed mmcblk1p1 (/mnt/sd)"
+eq "sd removed" "$(st)" "cyore-storage: removed mmcblk1p1 (/mnt/sd)"
 grep -c " /mnt/sd " "$SR/proc/mounts" | grep -q '^0$'; eq "sd gone from mounts" "$?" 0
-# ===== walpad-hotspot / walpad-wifi switch (owner request 2026-11-10): fake root, fake tools =====
-HSS=$S/walpad-hotspot
-sh -n "$HSS" && ok "syntax walpad-hotspot" || bad "syntax walpad-hotspot" error ok
-sh -n "$S/walpad-wifi" && ok "syntax walpad-wifi" || bad "syntax walpad-wifi" error ok
-grep -q 'ENABLED_FILE=/var/lib/walpad/wifi-enabled' "$S/walpad-wifi" && ok "walpad-wifi reads the Wi-Fi switch" || bad "walpad-wifi reads the Wi-Fi switch" missing present
-for p in hostapd iptables; do case " $(WALPAD_PRINT_PKGS=1 bash scripts/build_rootfs.sh) " in *" $p "*) ok "image has $p";; *) bad "image has $p" missing present;; esac; done
+# ===== cyore-hotspot / cyore-wifi switch (owner request 2026-11-10): fake root, fake tools =====
+HSS=$S/cyore-hotspot
+sh -n "$HSS" && ok "syntax cyore-hotspot" || bad "syntax cyore-hotspot" error ok
+sh -n "$S/cyore-wifi" && ok "syntax cyore-wifi" || bad "syntax cyore-wifi" error ok
+grep -q 'ENABLED_FILE=/var/lib/cyore/wifi-enabled' "$S/cyore-wifi" && ok "cyore-wifi reads the Wi-Fi switch" || bad "cyore-wifi reads the Wi-Fi switch" missing present
+for p in hostapd iptables; do case " $(CYORE_PRINT_PKGS=1 bash scripts/build_rootfs.sh) " in *" $p "*) ok "image has $p";; *) bad "image has $p" missing present;; esac; done
 HS=$T/hs; export HS
 HR=$HS/root
-mkdir -p "$HS/bin" "$HS/daemons" "$HR/etc/walpad" "$HR/run/walpad" "$HR/sys/class/net/ap0" "$HR/proc/sys/net/ipv4" "$HR/var/lib/walpad"
+mkdir -p "$HS/bin" "$HS/daemons" "$HR/etc/cyore" "$HR/run/cyore" "$HR/sys/class/net/ap0" "$HR/proc/sys/net/ipv4" "$HR/var/lib/cyore"
 echo 0 > "$HR/proc/sys/net/ipv4/ip_forward"
 printf 'nameserver 192.168.0.1\n' > "$HR/etc/resolv.conf"
 SLEEP=$(command -v sleep)
@@ -331,14 +337,14 @@ chmod +x "$HS/bin/"*
 TAB=$(printf '\t')
 excl_combo() { printf 'Wiphy phy1\n%svalid interface combinations:\n%s%s * #{ managed, AP, P2P-client, P2P-GO } <= 1,\n%s%s   total <= 1, #channels <= 1\n%sHT Capabilities\n' "$TAB" "$TAB" "$TAB" "$TAB" "$TAB" "$TAB"; }
 conc_combo() { printf 'Wiphy phy1\n%svalid interface combinations:\n%s%s * #{ managed } <= 1, #{ AP, P2P-client, P2P-GO } <= 1,\n%s%s   total <= 2, #channels <= 1\n%sHT Capabilities\n' "$TAB" "$TAB" "$TAB" "$TAB" "$TAB" "$TAB"; }
-hs() { WALPAD_HS_ROOT=$HR PATH=$HS/bin:$PATH sh "$HSS" "$1" 2>&1; }
+hs() { CYORE_HS_ROOT=$HR PATH=$HS/bin:$PATH sh "$HSS" "$1" 2>&1; }
 kv() { printf '%s\n' "$1" | sed -n "s/^$2=//p" | head -n 1; }
 HSECRET='hs-Secret pass 42'
 
 OUT=$(hs start); eq "hotspot start without a password fails" "$?" 1
 eq "  reason" "$(kv "$OUT" reason)" "no hotspot password set"
 eq "  state failed" "$(kv "$OUT" state)" failed
-( umask 077; printf '# x\nssid2=57616c506164\nwpa_passphrase=%s\n' "$HSECRET" > "$HR/etc/walpad/hotspot.conf" )
+( umask 077; printf '# x\nssid2=57616c506164\nwpa_passphrase=%s\n' "$HSECRET" > "$HR/etc/cyore/hotspot.conf" )
 
 # no STA+AP concurrency, client connected with an uplink: the client is paused, local network only
 excl_combo > "$HS/iwlist"; echo 2437 > "$HS/linked"; echo wlan0 > "$HS/uplink"; : > "$HS/calls"
@@ -348,20 +354,20 @@ eq "  exclusive" "$(kv "$OUT" exclusive)" 1
 eq "  channel 6" "$(kv "$OUT" channel)" 6
 eq "  no uplink once the client is paused" "$(kv "$OUT" internet)" no_uplink
 eq "  clients from the station dump" "$(kv "$OUT" clients)" 2
-[ -e "$HR/run/walpad/hotspot-exclusive" ] && ok "  exclusive flag for walpad-wifi" || bad "  exclusive flag for walpad-wifi" missing present
+[ -e "$HR/run/cyore/hotspot-exclusive" ] && ok "  exclusive flag for cyore-wifi" || bad "  exclusive flag for cyore-wifi" missing present
 grep -q 'wpa_cli.*terminate' "$HS/calls" && ok "  supplicant terminated" || bad "  supplicant terminated" "$(cat "$HS/calls")" terminate
 case $(stat -c %a "$HS/hostapd-seen.conf") in 600) ok "  hostapd.conf mode 600";; *) bad "  hostapd.conf mode 600" "$(stat -c %a "$HS/hostapd-seen.conf")" 600;; esac
 grep -qx "wpa_passphrase=$HSECRET" "$HS/hostapd-seen.conf" && ok "  passphrase copied file to file" || bad "  passphrase copied file to file" missing present
 grep -qx 'ssid2=57616c506164' "$HS/hostapd-seen.conf" && grep -qx 'interface=ap0' "$HS/hostapd-seen.conf" && grep -qx 'wpa=2' "$HS/hostapd-seen.conf" && ok "  hostapd.conf: ap0, WPA2, name" || bad "  hostapd.conf: ap0, WPA2, name" "$(grep -v pass "$HS/hostapd-seen.conf")" ok
 grep -qx 'opt router 192.168.50.1' "$HS/udhcpd-seen.conf" && grep -qx 'interface ap0' "$HS/udhcpd-seen.conf" && ok "  udhcpd serves 192.168.50.0/24 on ap0" || bad "  udhcpd serves 192.168.50.0/24 on ap0" "$(cat "$HS/udhcpd-seen.conf")" ok
 grep -q 'ip addr add 192.168.50.1/24 dev ap0' "$HS/calls" && ok "  static address" || bad "  static address" missing present
-case "$(cat "$HS/calls") $(cat "$HR/var/log/walpad-hotspot.log" 2>/dev/null)" in *"$HSECRET"*|*"pass 42"*) bad "  passphrase never in argv or the log" found absent;; *) ok "  passphrase never in argv or the log";; esac
+case "$(cat "$HS/calls") $(cat "$HR/var/log/cyore-hotspot.log" 2>/dev/null)" in *"$HSECRET"*|*"pass 42"*) bad "  passphrase never in argv or the log" found absent;; *) ok "  passphrase never in argv or the log";; esac
 OUT=$(hs status); eq "  status on" "$(kv "$OUT" state)/$(kv "$OUT" clients)" on/2
 OUT=$(hs start); eq "  second start is a no-op" "$?/$(grep -c '^hostapd' "$HS/calls")" 0/1
 OUT=$(hs stop); eq "stop succeeds" "$?/$(kv "$OUT" state)" 0/off
-[ -e "$HR/run/walpad/hotspot-exclusive" ] && bad "  client resumes" "flag still there" removed || ok "  client resumes"
-[ -e "$HR/run/walpad/hostapd.conf" ] && bad "  hostapd.conf removed" present removed || ok "  hostapd.conf removed"
-[ -e "$HR/run/walpad/hostapd.pid" ] && bad "  hostapd stopped" running stopped || ok "  hostapd stopped"
+[ -e "$HR/run/cyore/hotspot-exclusive" ] && bad "  client resumes" "flag still there" removed || ok "  client resumes"
+[ -e "$HR/run/cyore/hostapd.conf" ] && bad "  hostapd.conf removed" present removed || ok "  hostapd.conf removed"
+[ -e "$HR/run/cyore/hostapd.pid" ] && bad "  hostapd stopped" running stopped || ok "  hostapd stopped"
 eq "  no fake daemons left" "$(ps -eo comm | grep -cx 'hostapd\|udhcpd')" 0
 
 # STA+AP concurrency on the client's channel, NAT to the uplink
@@ -370,62 +376,62 @@ OUT=$(hs start); eq "concurrent start succeeds" "$?" 0
 eq "  same channel as the client (11)" "$(kv "$OUT" channel)" 11
 eq "  exclusive 0" "$(kv "$OUT" exclusive)" 0
 eq "  internet shared" "$(kv "$OUT" internet)" shared
-grep -q 'iptables-legacy -t nat -A WALPAD_HS -s 192.168.50.0/24 -o wlan0 -j MASQUERADE' "$HS/calls" && ok "  MASQUERADE to wlan0 (legacy iptables)" || bad "  MASQUERADE to wlan0 (legacy iptables)" "$(grep iptables "$HS/calls")" MASQUERADE
+grep -q 'iptables-legacy -t nat -A CYORE_HS -s 192.168.50.0/24 -o wlan0 -j MASQUERADE' "$HS/calls" && ok "  MASQUERADE to wlan0 (legacy iptables)" || bad "  MASQUERADE to wlan0 (legacy iptables)" "$(grep iptables "$HS/calls")" MASQUERADE
 eq "  forwarding on" "$(cat "$HR/proc/sys/net/ipv4/ip_forward")" 1
 grep -qx 'opt dns 192.168.0.1 ' "$HS/udhcpd-seen.conf" && ok "  clients get the uplink DNS" || bad "  clients get the uplink DNS" "$(grep dns "$HS/udhcpd-seen.conf")" "opt dns 192.168.0.1"
 grep -q 'terminate' "$HS/calls" && bad "  client left alone" terminated untouched || ok "  client left alone"
 hs stop >/dev/null
 eq "  forwarding off after stop" "$(cat "$HR/proc/sys/net/ipv4/ip_forward")" 0
-grep -q 'iptables-legacy -t nat -D POSTROUTING -j WALPAD_HS' "$HS/calls" && ok "  NAT rules removed" || bad "  NAT rules removed" missing present
+grep -q 'iptables-legacy -t nat -D POSTROUTING -j CYORE_HS' "$HS/calls" && ok "  NAT rules removed" || bad "  NAT rules removed" missing present
 
 # NAT unavailable: hotspot without internet sharing
 : > "$HS/ipt-fail"; echo wlan0 > "$HS/uplink"
 OUT=$(hs start); eq "start without NAT still succeeds" "$?/$(kv "$OUT" internet)" 0/unavailable
 rm -f "$HS/ipt-fail"
 # the access point dies: status reports it and resumes the client
-kill "$(cat "$HR/run/walpad/hostapd.pid")" 2>/dev/null; sleep 0.3
+kill "$(cat "$HR/run/cyore/hostapd.pid")" 2>/dev/null; sleep 0.3
 OUT=$(hs status); eq "dead hostapd is reported" "$(kv "$OUT" state)/$(kv "$OUT" reason)" "failed/the access point stopped"
 hs stop >/dev/null
 # hostapd refuses: failure is reported and everything is cleaned up
 : > "$HS/hostapd-fail"; rm -f "$HS/linked"
 OUT=$(hs start); eq "hostapd failure exits 1" "$?" 1
 eq "  reason" "$(kv "$OUT" reason)" "hostapd could not start the access point"
-[ -e "$HR/run/walpad/hostapd.conf" ] && bad "  no hostapd.conf left" present removed || ok "  no hostapd.conf left"
+[ -e "$HR/run/cyore/hostapd.conf" ] && bad "  no hostapd.conf left" present removed || ok "  no hostapd.conf left"
 rm -f "$HS/hostapd-fail"
 OUT=$(hs bogus); eq "unknown verb" "$?" 2
-# guard (owner request 2026-11-26): a hostapd WalPad did not start is stopped and logged; ours is left alone
+# guard (owner request 2026-11-26): a hostapd Cyore did not start is stopped and logged; ours is left alone
 fake_proc() { # pid comm ppid cmdline
   mkdir -p "$HR/proc/$1"; echo "$2" > "$HR/proc/$1/comm"; printf 'Name:\t%s\nPPid:\t%s\n' "$2" "$3" > "$HR/proc/$1/status"
   printf '%s' "$4" | tr ' ' '\000' > "$HR/proc/$1/cmdline"
 }
 "$HS/daemons/hostapd" 300 > /dev/null 2>&1 & FOREIGN=$!
-fake_proc 4242 sh 1 "sh /opt/walpad/recovery_ap.sh"; fake_proc "$FOREIGN" hostapd 4242 "hostapd -B /run/recovery/hostapd.conf"
+fake_proc 4242 sh 1 "sh /opt/cyore/recovery_ap.sh"; fake_proc "$FOREIGN" hostapd 4242 "hostapd -B /run/recovery/hostapd.conf"
 : > "$HS/calls"; hs stop >/dev/null; : > "$HS/calls"
 OUT=$(hs guard); eq "guard: foreign hostapd found" "$(kv "$OUT" foreign)/$(kv "$OUT" state)" 1/off
 sleep 0.2; kill -0 "$FOREIGN" 2>/dev/null && bad "guard: foreign hostapd stopped" running stopped || ok "guard: foreign hostapd stopped"
 grep -q 'ip link set ap0 down' "$HS/calls" && ok "guard: ap0 taken down" || bad "guard: ap0 taken down" "$(cat "$HS/calls")" "ip link set ap0 down"
-grep -q 'not started by WalPad.*recovery_ap.sh' "$HR/var/log/walpad-hotspot.log" && ok "guard: log names the process that started it" || bad "guard: log names the starter" "$(tail -n 2 "$HR/var/log/walpad-hotspot.log")" recovery_ap.sh
+grep -q 'not started by Cyore.*recovery_ap.sh' "$HR/var/log/cyore-hotspot.log" && ok "guard: log names the process that started it" || bad "guard: log names the starter" "$(tail -n 2 "$HR/var/log/cyore-hotspot.log")" recovery_ap.sh
 rm -rf "$HR/proc/$FOREIGN"
 "$HS/daemons/hostapd" 300 > /dev/null 2>&1 & FOREIGN=$!
 fake_proc "$FOREIGN" hostapd 4242 "hostapd -o wpa_passphrase=$HSECRET"
 hs guard >/dev/null
-case "$(cat "$HR/var/log/walpad-hotspot.log")" in *"$HSECRET"*|*"pass 42"*) bad "guard: a passphrase in a command line never reaches the log" found absent;; *) ok "guard: a passphrase in a command line never reaches the log";; esac
+case "$(cat "$HR/var/log/cyore-hotspot.log")" in *"$HSECRET"*|*"pass 42"*) bad "guard: a passphrase in a command line never reaches the log" found absent;; *) ok "guard: a passphrase in a command line never reaches the log";; esac
 rm -rf "$HR/proc/$FOREIGN" "$HR/proc/4242"
 excl_combo > "$HS/iwlist"; OUT=$(hs start); eq "guard: own hotspot starts" "$(kv "$OUT" state)" on
-fake_proc "$(cat "$HR/run/walpad/hostapd.pid")" hostapd 1 "hostapd -B -P $HR/run/walpad/hostapd.pid"
-OUT=$(hs guard); eq "guard: leaves WalPad's own access point alone" "$(kv "$OUT" foreign)/$(kv "$OUT" state)" 0/on
-alive_own=$(kill -0 "$(cat "$HR/run/walpad/hostapd.pid")" 2>/dev/null && echo yes); eq "guard: own hostapd still running" "$alive_own" yes
+fake_proc "$(cat "$HR/run/cyore/hostapd.pid")" hostapd 1 "hostapd -B -P $HR/run/cyore/hostapd.pid"
+OUT=$(hs guard); eq "guard: leaves Cyore's own access point alone" "$(kv "$OUT" foreign)/$(kv "$OUT" state)" 0/on
+alive_own=$(kill -0 "$(cat "$HR/run/cyore/hostapd.pid")" 2>/dev/null && echo yes); eq "guard: own hostapd still running" "$alive_own" yes
 rm -rf "$HR"/proc/[0-9]*; hs stop >/dev/null
-grep -q 'walpad-hotspot guard' config/rootfs/sbin/walpad-init && ok "init runs the hotspot guard after boot" || bad "init runs the hotspot guard" missing present
+grep -q 'cyore-hotspot guard' config/rootfs/sbin/cyore-init && ok "init runs the hotspot guard after boot" || bad "init runs the hotspot guard" missing present
 eq "no fake daemons left at the end" "$(ps -eo comm | grep -cx 'hostapd\|udhcpd')" 0
 
-# ===== walpad-modem data on|off|status (owner request 2026-11-10): fake AT channel on a pty =====
-MS=$S/walpad-modem
-sh -n "$MS" && ok "syntax walpad-modem" || bad "syntax walpad-modem" error ok
+# ===== cyore-modem data on|off|status (owner request 2026-11-10): fake AT channel on a pty =====
+MS=$S/cyore-modem
+sh -n "$MS" && ok "syntax cyore-modem" || bad "syntax cyore-modem" error ok
 if command -v python3 >/dev/null 2>&1 && command -v busybox >/dev/null 2>&1; then
-  MR=$T/modem; mkdir -p "$MR/dev/radio" "$MR/etc/walpad" "$MR/run/walpad" "$MR/usr/local/sbin"
+  MR=$T/modem; mkdir -p "$MR/dev/radio" "$MR/etc/cyore" "$MR/run/cyore" "$MR/usr/local/sbin"
   # the device runs it under busybox ash (read -t, stty -F)
-  md() { WALPAD_MODEM_ROOT=$MR busybox sh "$MS" data "$1" 2>/dev/null; }
+  md() { CYORE_MODEM_ROOT=$MR busybox sh "$MS" data "$1" 2>/dev/null; }
   OUT=$(md on); eq "data on without the channel fails" "$?/$(kv "$OUT" state)/$(kv "$OUT" reason)" "1/failed/the modem is not running"
   python3 -I tests/shell/fake_at.py "$MR/dev/radio/pttycmd1" "$MR/at.log" & FAKE=$!
   i=0; while [ ! -e "$MR/dev/radio/pttycmd1" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
@@ -437,9 +443,9 @@ if command -v python3 >/dev/null 2>&1 && command -v busybox >/dev/null 2>&1; the
   grep -q '^AT+EDALLOW=1$' "$MR/at.log" && grep -q '^AT+CGACT=1,1$' "$MR/at.log" && ok "  EDALLOW + CGACT" || bad "  EDALLOW + CGACT" "$(cat "$MR/at.log")" present
   eq "  status after a failed start is off" "$(md status)" state=off
   # the hook binds the link: data is on; the configured APN wins over the operator map
-  printf '#!/bin/sh\necho "$WALPAD_MOBILE_IF $*" >> %s/hook.log\n' "$MR" > "$MR/usr/local/sbin/walpad-modem-link"; chmod +x "$MR/usr/local/sbin/walpad-modem-link"
-  printf '# x\napn=my.apn\n' > "$MR/etc/walpad/mobile.conf"
-  : > "$MR/at.log"; rm -f "$MR/run/walpad/mobile-eifconfig"
+  printf '#!/bin/sh\necho "$CYORE_MOBILE_IF $*" >> %s/hook.log\n' "$MR" > "$MR/usr/local/sbin/cyore-modem-link"; chmod +x "$MR/usr/local/sbin/cyore-modem-link"
+  printf '# x\napn=my.apn\n' > "$MR/etc/cyore/mobile.conf"
+  : > "$MR/at.log"; rm -f "$MR/run/cyore/mobile-eifconfig"
   OUT=$(md on); eq "with the hook: data on" "$?/$(kv "$OUT" state)/$(kv "$OUT" apn)" "0/on/my.apn"
   eq "  hook got the interface (302 -> ccmni2), ip, DNS and MTU" "$(cat "$MR/hook.log")" "ccmni2 up 10.20.30.40 8.8.8.8 8.8.4.4 1428"
   grep -q '^NW:AT+EIFCONFIG=3$' "$MR/at.log" && ok "  capability sync on the netagent channel" || bad "  capability sync" "$(cat "$MR/at.log")" EIFCONFIG
@@ -450,7 +456,7 @@ if command -v python3 >/dev/null 2>&1 && command -v busybox >/dev/null 2>&1; the
   eq "  hook down, context deactivated" "$(tail -n 1 "$MR/hook.log")/$(tail -n 1 "$MR/at.log")" "ccmni2 down/AT+CGACT=0,1"
   grep -q '^NW:AT+EIF=302, "ifst", "down", 1$' "$MR/at.log" && ok "  ifst down confirmed" || bad "  ifst down confirmed" "$(cat "$MR/at.log")" ifst
   eq "  status off" "$(md status)" state=off
-  printf 'apn=bad apn;AT\n' > "$MR/etc/walpad/mobile.conf"
+  printf 'apn=bad apn;AT\n' > "$MR/etc/cyore/mobile.conf"
   : > "$MR/at.log"; md on >/dev/null
   grep -q '"gpinternet"' "$MR/at.log" && ok "  an invalid stored APN is ignored" || bad "  an invalid stored APN is ignored" "$(cat "$MR/at.log")" gpinternet
   kill $FAKE 2>/dev/null; wait $FAKE 2>/dev/null
@@ -477,15 +483,15 @@ if command -v python3 >/dev/null 2>&1 && command -v busybox >/dev/null 2>&1; the
   [ $((t1 - t0)) -le 25 ] && ok "  a silent channel times out ($((t1 - t0)) s)" || bad "  a silent channel times out" "$((t1 - t0)) s" "<= 25 s"
   eq "  reported as failed" "$(kv "$OUT" state)" failed
   kill $HOLD 2>/dev/null; wait $HOLD 2>/dev/null
-  OUT=$(WALPAD_MODEM_ROOT=$MR busybox sh "$MS" data bogus 2>/dev/null); eq "data: unknown verb" "$?" 2
+  OUT=$(CYORE_MODEM_ROOT=$MR busybox sh "$MS" data bogus 2>/dev/null); eq "data: unknown verb" "$?" 2
 else
-  echo "SKIP walpad-modem data tests (python3 or busybox missing)"
+  echo "SKIP cyore-modem data tests (python3 or busybox missing)"
 fi
 
-# ===== walpad-modem-link up|down: fake ip(8), fake root =====
-ML=$S/walpad-modem-link
-sh -n "$ML" && ok "syntax walpad-modem-link" || bad "syntax walpad-modem-link" error ok
-LK=$T/link; mkdir -p "$LK/run/walpad" "$LK/etc" "$LK/bin"
+# ===== cyore-modem-link up|down: fake ip(8), fake root =====
+ML=$S/cyore-modem-link
+sh -n "$ML" && ok "syntax cyore-modem-link" || bad "syntax cyore-modem-link" error ok
+LK=$T/link; mkdir -p "$LK/run/cyore" "$LK/etc" "$LK/bin"
 printf 'nameserver 192.168.1.1\n' > "$LK/etc/resolv.conf"
 # fake ip: logs every call; `route show default` prints $LK/routes
 cat > "$LK/bin/ip" <<EOF
@@ -495,28 +501,28 @@ echo "\$*" >> $LK/ip.log
 exit 0
 EOF
 chmod +x "$LK/bin/ip"
-lk() { WALPAD_LINK_ROOT=$LK PATH=$LK/bin:$PATH sh "$ML" "$@" 2>/dev/null; }
+lk() { CYORE_LINK_ROOT=$LK PATH=$LK/bin:$PATH sh "$ML" "$@" 2>/dev/null; }
 : > "$LK/routes"
-WALPAD_MOBILE_IF=ccmni2 lk up 10.20.30.40 8.8.8.8 8.8.4.4 1428; eq "link up exits 0" "$?" 0
+CYORE_MOBILE_IF=ccmni2 lk up 10.20.30.40 8.8.8.8 8.8.4.4 1428; eq "link up exits 0" "$?" 0
 eq "  commands in NetAgent order" "$(tr '\n' '|' < "$LK/ip.log")" "link set dev ccmni2 down|addr flush dev ccmni2|link set dev ccmni2 up|addr add 10.20.30.40/32 dev ccmni2|link set dev ccmni2 mtu 1428|route replace default dev ccmni2 metric 500|route show default|"
 eq "  DNS written without another default route" "$(tr '\n' ' ' < "$LK/etc/resolv.conf")" "nameserver 8.8.8.8 nameserver 8.8.4.4 "
-eq "  interface remembered" "$(cat "$LK/run/walpad/mobile-if")" ccmni2
+eq "  interface remembered" "$(cat "$LK/run/cyore/mobile-if")" ccmni2
 lk down; eq "link down exits 0" "$?" 0
 eq "  DNS restored" "$(cat "$LK/etc/resolv.conf")" "nameserver 192.168.1.1"
 eq "  down uses the remembered interface" "$(tail -n 3 "$LK/ip.log" | tr '\n' '|')" "route del default dev ccmni2|addr flush dev ccmni2|link set dev ccmni2 down|"
 # Wi-Fi connected: resolv.conf stays
 echo "default via 192.168.1.1 dev wlan0 metric 10" > "$LK/routes"
-WALPAD_MOBILE_IF=ccmni2 lk up 10.20.30.40 8.8.8.8 8.8.4.4
+CYORE_MOBILE_IF=ccmni2 lk up 10.20.30.40 8.8.8.8 8.8.4.4
 eq "link up with Wi-Fi: resolv.conf untouched" "$(cat "$LK/etc/resolv.conf")" "nameserver 192.168.1.1"
 lk down
 # refusals
-WALPAD_MOBILE_IF=eth0 lk up 10.20.30.40 8.8.8.8 8.8.4.4; eq "link up refuses a non-ccmni interface" "$?" 1
-WALPAD_MOBILE_IF=ccmni2 lk up 'x;reboot' 8.8.8.8 8.8.4.4; eq "link up refuses a bad address" "$?" 1
+CYORE_MOBILE_IF=eth0 lk up 10.20.30.40 8.8.8.8 8.8.4.4; eq "link up refuses a non-ccmni interface" "$?" 1
+CYORE_MOBILE_IF=ccmni2 lk up 'x;reboot' 8.8.8.8 8.8.4.4; eq "link up refuses a bad address" "$?" 1
 lk bogus; eq "link: unknown verb" "$?" 2
 
-# --- walpad-bluetooth (fake root, fake insmod/mknod/bridge/bluetoothd)
-BT=$T/bt; BR=$BT/root; BTS=$S/walpad-bluetooth
-mkdir -p "$BT/bin" "$BR/proc" "$BR/dev" "$BR/vendor/lib/modules" "$BR/usr/local/lib/modules" "$BR/usr/lib/bluetooth" "$BR/etc/walpad"
+# --- cyore-bluetooth (fake root, fake insmod/mknod/bridge/bluetoothd)
+BT=$T/bt; BR=$BT/root; BTS=$S/cyore-bluetooth
+mkdir -p "$BT/bin" "$BR/proc" "$BR/dev" "$BR/vendor/lib/modules" "$BR/usr/local/lib/modules" "$BR/usr/lib/bluetooth" "$BR/etc/cyore"
 : > "$BR/vendor/lib/modules/bt_drv.ko"; : > "$BR/usr/local/lib/modules/hci_vhci.ko"; : > "$BR/proc/modules"
 cat > "$BT/bin/insmod" <<EOF
 #!/bin/sh
@@ -536,47 +542,47 @@ echo "rmmod \$*" >> $BT/calls; grep -v "^\$1 " $BR/proc/modules > $BT/m; cat $BT
 EOF
 printf '#!/bin/sh\necho "mknod $*" >> %s/calls; : > "$1"\n' "$BT" > "$BT/bin/mknod"
 for c in hciconfig dbus-daemon dbus-uuidgen; do printf '#!/bin/sh\necho "%s $*" >> %s/calls\n' "$c" "$BT" > "$BT/bin/$c"; done
-cat > "$BT/bin/walpad-btbridge" <<EOF
+cat > "$BT/bin/cyore-btbridge" <<EOF
 #!/bin/sh
 echo "bridge \$*" >> $BT/calls
-[ -e $BT/bridge-fail ] && { echo "walpad-btbridge: open /dev/stpbt: EIO"; exit 3; }
+[ -e $BT/bridge-fail ] && { echo "cyore-btbridge: open /dev/stpbt: EIO"; exit 3; }
 while [ \$# -gt 0 ]; do [ "\$1" = --ready ] && echo hci0 > "\$2"; shift; done
 exec sleep 30
 EOF
 printf '#!/bin/sh\nexec sleep 30\n' > "$BR/usr/lib/bluetooth/bluetoothd"
 chmod +x "$BT/bin/"* "$BR/usr/lib/bluetooth/bluetoothd"
-bt() { WALPAD_ROOT=$BR WALPAD_BT_WMT_WAIT=1 PATH=$BT/bin:$PATH sh "$BTS" "$@" 2>&1; }
+bt() { CYORE_ROOT=$BR CYORE_BT_WMT_WAIT=1 PATH=$BT/bin:$PATH sh "$BTS" "$@" 2>&1; }
 
 OUT=$(bt start); eq "bt: no wmt_drv -> exit 1" "$?" 1
 case $OUT in *"wmt_drv not loaded"*) ok "bt:   says why";; *) bad "bt:   says why" "$OUT" "wmt_drv not loaded";; esac
-eq "bt:   state failed" "$(cat "$BR/run/walpad/bt-state")" failed
+eq "bt:   state failed" "$(cat "$BR/run/cyore/bt-state")" failed
 [ -e "$BT/calls" ] && bad "bt:   nothing loaded" "$(cat "$BT/calls")" "" || ok "bt:   nothing loaded"
 
 echo "wmt_drv 1564184 2 - Live 0x0" >> "$BR/proc/modules"
-echo "BDADDR=00:11:22:33:44:55" > "$BR/etc/walpad/bluetooth.conf"
+echo "BDADDR=00:11:22:33:44:55" > "$BR/etc/cyore/bluetooth.conf"
 mkdir -p "$BR/mnt/vendor/nvdata/APCFG/APRDEB"; head -c 440 /dev/zero | tr '\0' 'a' > "$BR/mnt/vendor/nvdata/APCFG/APRDEB/BT_Addr"
 OUT=$(bt start); eq "bt: start -> exit 0" "$?" 0
 eq "bt:   load order" "$(grep -E '^(insmod|mknod)' "$BT/calls" | sed "s|$BR||g" | tr '\n' ';')" \
   "insmod /vendor/lib/modules/bt_drv.ko;mknod /dev/stpbt c 192 0;insmod /usr/local/lib/modules/hci_vhci.ko;mknod /dev/vhci c 10 137;"
 grep -q -- "--bdaddr 00:11:22:33:44:55" "$BT/calls" && ok "bt:   BDADDR passed to the bridge" || bad "bt:   BDADDR passed" "$(grep bridge "$BT/calls")" "--bdaddr"
-grep -q -- "--init --addr-store $BR/var/lib/walpad/bt-addr --nvram $BR/var/lib/walpad/bt-nvram.bin" "$BT/calls" && ok "bt:   vendor init enabled with nvram copy + address store" || bad "bt:   init flags" "$(grep bridge "$BT/calls")" "--init --addr-store ... --nvram ..."
-eq "bt:   nvdata record copied (440 bytes)" "$(wc -c < "$BR/var/lib/walpad/bt-nvram.bin")" 440
-eq "bt:   copy is private" "$(stat -c %a "$BR/var/lib/walpad/bt-nvram.bin")" 600
+grep -q -- "--init --addr-store $BR/var/lib/cyore/bt-addr --nvram $BR/var/lib/cyore/bt-nvram.bin" "$BT/calls" && ok "bt:   vendor init enabled with nvram copy + address store" || bad "bt:   init flags" "$(grep bridge "$BT/calls")" "--init --addr-store ... --nvram ..."
+eq "bt:   nvdata record copied (440 bytes)" "$(wc -c < "$BR/var/lib/cyore/bt-nvram.bin")" 440
+eq "bt:   copy is private" "$(stat -c %a "$BR/var/lib/cyore/bt-nvram.bin")" 600
 grep -q "^hciconfig hci0 up" "$BT/calls" && ok "bt:   hciconfig hci0 up" || bad "bt:   hciconfig hci0 up" missing present
 grep -q "^dbus-daemon --system" "$BT/calls" && ok "bt:   system bus started" || bad "bt:   system bus started" missing present
-eq "bt:   state" "$(cat "$BR/run/walpad/bt-state")" "up hci0"
+eq "bt:   state" "$(cat "$BR/run/cyore/bt-state")" "up hci0"
 OUT=$(bt status); eq "bt: status exit 0 while running" "$?" 0
 case $OUT in *"bridge:     running pid"*hci0*"bluetoothd: running"*) ok "bt:   status shows bridge + bluetoothd";; *) bad "bt:   status" "$OUT" "running";; esac
 OUT=$(bt start); case $OUT in *"already running"*) ok "bt: second start is a no-op";; *) bad "bt: second start" "$OUT" "already running";; esac
 eq "bt:   bridge started once" "$(grep -c '^bridge' "$BT/calls")" 1
-BP=$(cat "$BR/run/walpad/btbridge.pid"); DP=$(cat "$BR/run/walpad/bluetoothd.pid")
+BP=$(cat "$BR/run/cyore/btbridge.pid"); DP=$(cat "$BR/run/cyore/bluetoothd.pid")
 bt stop > /dev/null
 kill -0 "$BP" 2>/dev/null && bad "bt: stop ends the bridge" alive dead || ok "bt: stop ends the bridge"
 kill -0 "$DP" 2>/dev/null && bad "bt: stop ends bluetoothd" alive dead || ok "bt: stop ends bluetoothd"
 eq "bt:   only hci_vhci unloaded" "$(grep '^rmmod' "$BT/calls" | tr '\n' ';')" "rmmod hci_vhci;"
 OUT=$(bt status); eq "bt: status exit 1 when stopped" "$?" 1
 
-: > "$BT/bridge-fail"; rm -f "$BR/etc/walpad/bluetooth.conf"
+: > "$BT/bridge-fail"; rm -f "$BR/etc/cyore/bluetooth.conf"
 OUT=$(bt start); eq "bt: bridge failure -> exit 1" "$?" 1
 case $OUT in *"did not create an HCI device"*) ok "bt:   says why";; *) bad "bt:   bridge failure reason" "$OUT" "did not create";; esac
 rm -f "$BT/bridge-fail"; bt stop > /dev/null
@@ -585,45 +591,45 @@ OUT=$(bt start); eq "bt: insmod hci_vhci refused -> exit 1" "$?" 1
 case $OUT in *"FAILED: insmod hci_vhci"*) ok "bt:   says why";; *) bad "bt:   insmod failure reason" "$OUT" "insmod hci_vhci";; esac
 rm -f "$BT/fail-hci_vhci"
 # no nvdata record and no copy: still starts, without --nvram (bridge falls back to a random address)
-rm -rf "$BR/mnt" "$BR/var/lib/walpad/bt-nvram.bin"; : > "$BT/calls"
+rm -rf "$BR/mnt" "$BR/var/lib/cyore/bt-nvram.bin"; : > "$BT/calls"
 OUT=$(bt start); eq "bt: no nvdata -> start still works" "$?" 0
 case $OUT in *"no nvdata BT_Addr record"*) ok "bt:   warns about the missing record";; *) bad "bt:   missing-record warning" "$OUT" "warning";; esac
 grep -q -- "--nvram" "$BT/calls" && bad "bt:   no --nvram without a copy" present absent || ok "bt:   no --nvram without a copy"
 bt stop > /dev/null
 # INIT=0 in the conf skips the vendor sequence
-echo "INIT=0" > "$BR/etc/walpad/bluetooth.conf"; : > "$BT/calls"
+echo "INIT=0" > "$BR/etc/cyore/bluetooth.conf"; : > "$BT/calls"
 OUT=$(bt start); eq "bt: INIT=0 -> start" "$?" 0
 grep -q -- "--no-init" "$BT/calls" && ! grep -q -- "--init " "$BT/calls" && ok "bt:   INIT=0 passes --no-init" || bad "bt:   INIT=0" "$(grep bridge "$BT/calls")" "--no-init"
-bt stop > /dev/null; rm -f "$BR/etc/walpad/bluetooth.conf"
+bt stop > /dev/null; rm -f "$BR/etc/cyore/bluetooth.conf"
 grep -q '^rmmod wmt_drv\|^rmmod bt_drv' "$BT/calls" && bad "bt: never rmmod wmt_drv/bt_drv" present absent || ok "bt: never rmmod wmt_drv/bt_drv"
 bt stop > /dev/null
 OUT=$(bt bogus); eq "bt: unknown verb" "$?" 2
-# --- init starts walpad-bluetooth after walpad-wifi, in its own subshell, unless the switch says off
-for f in config/rootfs/sbin/walpad-init; do
-  w=$(grep -n 'walpad-wifi >>' "$f" | head -n 1 | cut -d: -f1); b=$(grep -n 'walpad-bluetooth start' "$f" | head -n 1 | cut -d: -f1)
+# --- init starts cyore-bluetooth after cyore-wifi, in its own subshell, unless the switch says off
+for f in config/rootfs/sbin/cyore-init; do
+  w=$(grep -n 'cyore-wifi >>' "$f" | head -n 1 | cut -d: -f1); b=$(grep -n 'cyore-bluetooth start' "$f" | head -n 1 | cut -d: -f1)
   g=$(grep -n 'if \[ -z "\$SAFE" \]' "$f" | head -n 1 | cut -d: -f1)
-  [ -n "$w" ] && [ -n "$b" ] && [ "$w" -lt "$b" ] && ok "init starts walpad-bluetooth after walpad-wifi ($f)" || bad "init bluetooth order ($f)" "$w $b" "wifi < bluetooth"
+  [ -n "$w" ] && [ -n "$b" ] && [ "$w" -lt "$b" ] && ok "init starts cyore-bluetooth after cyore-wifi ($f)" || bad "init bluetooth order ($f)" "$w $b" "wifi < bluetooth"
   [ -n "$g" ] && [ "$b" -lt "$g" ] && ok "bluetooth start is before the safe-mode gate ($f)" || bad "bluetooth before the gate ($f)" "$b $g" "bt < gate"
-  grep -q 'bluetooth-enabled' "$f" && grep -q '/var/log/walpad-bluetooth.log' "$f" && grep -q -- '-lt 120' "$f" && ok "init honours the switch, logs, waits 120 s for wlan0 ($f)" || bad "init bluetooth switch/log/wait ($f)" missing present
+  grep -q 'bluetooth-enabled' "$f" && grep -q '/var/log/cyore-bluetooth.log' "$f" && grep -q -- '-lt 120' "$f" && ok "init honours the switch, logs, waits 120 s for wlan0 ($f)" || bad "init bluetooth switch/log/wait ($f)" missing present
   # run the block with fake commands: switch on -> start once wlan0 exists; switch off -> never
   blk=$(sed -n '/^# Bluetooth (owner request/,/^fi$/p' "$f")
   for sw in on off; do
-    BI=$T/btinit-$sw; mkdir -p "$BI/bin" "$BI/var/lib/walpad" "$BI/var/log"; : > "$BI/calls"
-    printf '#!/bin/sh\necho "$*" >> %s/calls\n' "$BI" > "$BI/bin/walpad-bluetooth"; chmod +x "$BI/bin/walpad-bluetooth"
+    BI=$T/btinit-$sw; mkdir -p "$BI/bin" "$BI/var/lib/cyore" "$BI/var/log"; : > "$BI/calls"
+    printf '#!/bin/sh\necho "$*" >> %s/calls\n' "$BI" > "$BI/bin/cyore-bluetooth"; chmod +x "$BI/bin/cyore-bluetooth"
     mkdir -p "$BI/net/wlan0"   # the block waits for wlan0 (the Wi-Fi stack is fully up), not just wmt_drv
-    [ "$sw" = off ] && echo 0 > "$BI/var/lib/walpad/bluetooth-enabled"
+    [ "$sw" = off ] && echo 0 > "$BI/var/lib/cyore/bluetooth-enabled"
     # the block hard-codes absolute paths: rewrite them into the fake root
-    echo "$blk" | sed "s|/usr/local/sbin/walpad-bluetooth|$BI/bin/walpad-bluetooth|; s|/var/lib/walpad|$BI/var/lib/walpad|; s|/sys/class/net|$BI/net|g; s|/var/log/walpad-bluetooth.log|$BI/var/log/bt.log|; s|^\( *\)walpad-bluetooth start|\1$BI/bin/walpad-bluetooth start|; s|; walpad-bluetooth start|; $BI/bin/walpad-bluetooth start|" > "$BI/blk.sh"
+    echo "$blk" | sed "s|/usr/local/sbin/cyore-bluetooth|$BI/bin/cyore-bluetooth|; s|/var/lib/cyore|$BI/var/lib/cyore|; s|/sys/class/net|$BI/net|g; s|/var/log/cyore-bluetooth.log|$BI/var/log/bt.log|; s|^\( *\)cyore-bluetooth start|\1$BI/bin/cyore-bluetooth start|; s|; cyore-bluetooth start|; $BI/bin/cyore-bluetooth start|" > "$BI/blk.sh"
     ( PATH=$BI/bin:$PATH sh "$BI/blk.sh"; sleep 1.5 )
     if [ "$sw" = on ]; then eq "init block (switch on) starts bluetooth once ($f)" "$(cat "$BI/calls")" "start"
     else eq "init block (switch off) starts nothing ($f)" "$(cat "$BI/calls")" ""; fi
   done
 done
-for p in bluez bluez-deprecated dbus; do case " $(WALPAD_PRINT_PKGS=1 bash scripts/build_rootfs.sh) " in *" $p "*) ok "image has $p";; *) bad "image has $p" missing present;; esac; done
+for p in bluez bluez-deprecated dbus; do case " $(CYORE_PRINT_PKGS=1 bash scripts/build_rootfs.sh) " in *" $p "*) ok "image has $p";; *) bad "image has $p" missing present;; esac; done
 
-# --- walpad-volume: pulse backend, mixer fallback, test tone (fake pactl/amixer/paplay/aplay)
-VS=$S/walpad-volume
-sh -n "$VS" && ok "syntax walpad-volume" || bad "syntax walpad-volume" error ok
+# --- cyore-volume: pulse backend, mixer fallback, test tone (fake pactl/amixer/paplay/aplay)
+VS=$S/cyore-volume
+sh -n "$VS" && ok "syntax cyore-volume" || bad "syntax cyore-volume" error ok
 VB=$T/vol; mkdir -p "$VB/bin"; export VB
 cat > "$VB/bin/pactl" <<'EOF'
 #!/bin/sh
@@ -656,7 +662,7 @@ cat > "$VB/bin/aplay" <<'EOF'
 echo "aplay $*" >> "$VB/calls"; for a; do f=$a; done; cp "$f" "$VB/played.wav"
 EOF
 chmod +x "$VB"/bin/*
-vol() { PATH=$VB/bin:$PATH WALPAD_VOLUME_FILE=$VB/state TMPDIR=$VB sh "$VS" "$@" 2>/dev/null; }
+vol() { PATH=$VB/bin:$PATH CYORE_VOLUME_FILE=$VB/state TMPDIR=$VB sh "$VS" "$@" 2>/dev/null; }
 echo 40 > "$VB/vol"; echo 0 > "$VB/mute"; echo 8 > "$VB/gain"
 eq "vol: get via pulse" "$(vol get | tr '\n' ' ')" "volume=40 muted=0 available=1 backend=pulse "
 vol set 70 >/dev/null; eq "vol: set 70 -> sink volume" "$(cat "$VB/vol")" 70
@@ -704,28 +710,28 @@ touch "$VB/nomixer"; OUT=$(vol get | tr '\n' ' '); eq "vol: none get" "$OUT" "vo
 vol get >/dev/null; eq "vol: none get exits 1" "$?" 1
 vol set 40 >/dev/null; eq "vol: none set exits 1" "$?" 1
 # restart: re-assert the codec routing (keeping the jack override), then stop + start the sound server
-for n in walpad-audio walpad-sound; do printf '#!/bin/sh\necho "%s $*" >> "$VB/rcalls"\n' "$n" > "$VB/bin/$n"; chmod +x "$VB/bin/$n"; done
-rm -f "$VB/rcalls"; WALPAD_JACK_FILE=$VB/nojack vol restart >/dev/null
-eq "vol: restart routes the speaker, then stops and starts the sound server" "$(tr '\n' '|' < "$VB/rcalls")" "walpad-audio jack speaker builtin|walpad-sound stop|walpad-sound start|"
-echo headset > "$VB/jack"; rm -f "$VB/rcalls"; WALPAD_JACK_FILE=$VB/jack vol restart >/dev/null
-eq "vol: restart keeps the headset override" "$(head -n 1 "$VB/rcalls")" "walpad-audio jack headphone headset"
+for n in cyore-audio cyore-sound; do printf '#!/bin/sh\necho "%s $*" >> "$VB/rcalls"\n' "$n" > "$VB/bin/$n"; chmod +x "$VB/bin/$n"; done
+rm -f "$VB/rcalls"; CYORE_JACK_FILE=$VB/nojack vol restart >/dev/null
+eq "vol: restart routes the speaker, then stops and starts the sound server" "$(tr '\n' '|' < "$VB/rcalls")" "cyore-audio jack speaker builtin|cyore-sound stop|cyore-sound start|"
+echo headset > "$VB/jack"; rm -f "$VB/rcalls"; CYORE_JACK_FILE=$VB/jack vol restart >/dev/null
+eq "vol: restart keeps the headset override" "$(head -n 1 "$VB/rcalls")" "cyore-audio jack headphone headset"
 # a hanging pactl is cut by the timeout
 rm -f "$VB/nopulse" "$VB/nomixer"
 printf '#!/bin/sh\nsleep 20\n' > "$VB/bin/pactl"; chmod +x "$VB/bin/pactl"
-t0=$(date +%s); WALPAD_VOLUME_TIMEOUT=1 PATH=$VB/bin:$PATH WALPAD_VOLUME_FILE=$VB/state sh "$VS" get >/dev/null 2>&1; t1=$(date +%s)
+t0=$(date +%s); CYORE_VOLUME_TIMEOUT=1 PATH=$VB/bin:$PATH CYORE_VOLUME_FILE=$VB/state sh "$VS" get >/dev/null 2>&1; t1=$(date +%s)
 [ $((t1 - t0)) -le 6 ] && ok "vol: hanging pactl is cut by the timeout" || bad "vol: timeout" "$((t1 - t0)) s" "<= 6 s"
 # sound server packages
-for p in pulseaudio pulseaudio-utils; do case " $(WALPAD_PRINT_PKGS=1 bash scripts/build_rootfs.sh) " in *" $p "*) ok "image has $p";; *) bad "image has $p" missing present;; esac; done
-case " $(WALPAD_PRINT_PKGS=1 bash scripts/build_rootfs.sh) " in *" pulseaudio-alsa "*|*" alsa-plugins-pulse "*) bad "no ALSA-to-pulse default (would loop with the pulse sink)" present absent;; *) ok "no ALSA-to-pulse default";; esac
-sh -n "$S/walpad-sound" && ok "syntax walpad-sound" || bad "syntax walpad-sound" error ok
-# walpad-sound start/keep/stop with fake pulseaudio/pactl/parec/aplay (owner request 2026-11-26: sound always available)
+for p in pulseaudio pulseaudio-utils; do case " $(CYORE_PRINT_PKGS=1 bash scripts/build_rootfs.sh) " in *" $p "*) ok "image has $p";; *) bad "image has $p" missing present;; esac; done
+case " $(CYORE_PRINT_PKGS=1 bash scripts/build_rootfs.sh) " in *" pulseaudio-alsa "*|*" alsa-plugins-pulse "*) bad "no ALSA-to-pulse default (would loop with the pulse sink)" present absent;; *) ok "no ALSA-to-pulse default";; esac
+sh -n "$S/cyore-sound" && ok "syntax cyore-sound" || bad "syntax cyore-sound" error ok
+# cyore-sound start/keep/stop with fake pulseaudio/pactl/parec/aplay (owner request 2026-11-26: sound always available)
 SB=$T/sound; mkdir -p "$SB/bin" "$SB/dev/snd" "$SB/run" "$SB/log" "$SB/other"; : > "$SB/dev/snd/controlC0"
 printf '#!/bin/sh\necho start >> "%s/pa.calls"; : > "%s/up"\n' "$SB" "$SB" > "$SB/bin/pulseaudio"
 printf '#!/bin/sh\ncase $1 in exit) rm -f "%s/up";; *) [ -e "%s/up" ];; esac\n' "$SB" "$SB" > "$SB/bin/pactl"
 printf '#!/bin/sh\nexec sleep 30\n' > "$SB/bin/parec"; printf '#!/bin/sh\nexec cat >/dev/null\n' > "$SB/bin/aplay"
-printf '#!/bin/sh\nexit 0\n' > "$SB/bin/id"; printf '#!/bin/sh\nexit 0\n' > "$SB/bin/walpad-volume"
+printf '#!/bin/sh\nexit 0\n' > "$SB/bin/id"; printf '#!/bin/sh\nexit 0\n' > "$SB/bin/cyore-volume"
 printf '#!/bin/sh\nexec sleep 30\n' > "$SB/other/aplay"; chmod +x "$SB"/bin/* "$SB/other/aplay"
-snd() { PATH=$SB/bin:$PATH WALPAD_SOUND_RUN=$SB/run WALPAD_SOUND_ROOT=$SB WALPAD_SOUND_LOG=$SB/log WALPAD_SOUND_KEEP_ROUNDS=1 WALPAD_SOUND_KEEP_S=0 sh "$S/walpad-sound" "$@" 2>/dev/null; }
+snd() { PATH=$SB/bin:$PATH CYORE_SOUND_RUN=$SB/run CYORE_SOUND_ROOT=$SB CYORE_SOUND_LOG=$SB/log CYORE_SOUND_KEEP_ROUNDS=1 CYORE_SOUND_KEEP_S=0 sh "$S/cyore-sound" "$@" 2>/dev/null; }
 "$SB/other/aplay" & OTHER=$!
 snd keep >/dev/null
 eq "sound: keep starts the server once" "$(wc -l < "$SB/pa.calls" | tr -d ' ')" 1
@@ -741,25 +747,25 @@ B=$(cat "$SB/run/bridge.pid"); snd stop >/dev/null; sleep 0.3
 kill -0 "$B" 2>/dev/null && bad "sound: stop ends the bridge" alive gone || ok "sound: stop ends the bridge"
 kill -0 "$OTHER" 2>/dev/null && ok "sound: stop leaves other aplay processes alone" || bad "sound: stop leaves other aplay processes alone" killed alive
 kill "$OTHER" 2>/dev/null
-rm "$SB/dev/snd/controlC0"; eq "sound: keep exits when there is no sound card" "$(snd keep)" "walpad-sound: keep: nothing to supervise"
-grep -q 'walpad-sound keep' config/rootfs/sbin/walpad-init && ok "init keeps the sound server up (walpad-sound keep)" || bad "init keeps the sound server up" missing present
+rm "$SB/dev/snd/controlC0"; eq "sound: keep exits when there is no sound card" "$(snd keep)" "cyore-sound: keep: nothing to supervise"
+grep -q 'cyore-sound keep' config/rootfs/sbin/cyore-init && ok "init keeps the sound server up (cyore-sound keep)" || bad "init keeps the sound server up" missing present
 for f in "$PWD"/config/rootfs/etc/pulse/daemon.conf "$PWD"/config/rootfs/etc/pulse/system.pa "$PWD"/config/rootfs/etc/pulse/client.conf; do
   [ -f "$f" ] && ok "image ships ${f#*/rootfs}" || bad "image ships ${f#*/rootfs}" missing present
 done
 grep -q "default-sample-rate = 44100" config/rootfs/etc/pulse/daemon.conf && grep -q "alternate-sample-rate = 44100" config/rootfs/etc/pulse/daemon.conf && ok "pulse: fixed 44.1 kHz" || bad "pulse: fixed 44.1 kHz" missing present
-grep -q "module-null-sink" config/rootfs/etc/pulse/system.pa && grep -q "parec" "$S/walpad-sound" && ok "pulse: null sink + parec/aplay bridge" || bad "pulse: null sink + parec/aplay bridge" missing present
+grep -q "module-null-sink" config/rootfs/etc/pulse/system.pa && grep -q "parec" "$S/cyore-sound" && ok "pulse: null sink + parec/aplay bridge" || bad "pulse: null sink + parec/aplay bridge" missing present
 grep -q "udev" config/rootfs/etc/pulse/system.pa && bad "pulse: no udev module" present absent || ok "pulse: no udev module"
 grep -q "autospawn = no" config/rootfs/etc/pulse/client.conf && ok "pulse: clients never autospawn" || bad "pulse: autospawn" missing present
 for f in config/rootfs/usr/lib/firefox-esr/distribution/policies.json; do python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$f" 2>/dev/null && ok "firefox policies.json is valid JSON" || bad "firefox policies.json" invalid valid; done
-grep -q 'media.cubeb.backend", "pulse"' config/rootfs/usr/lib/firefox-esr/defaults/pref/walpad-audio.js && ok "firefox: pulse cubeb backend" || bad "firefox: pulse backend" missing present
-# --- walpad-camera (fake root, fake mount/unshare/unzip; the "linker" is a copy of sh, so the
+grep -q 'media.cubeb.backend", "pulse"' config/rootfs/usr/lib/firefox-esr/defaults/pref/cyore-audio.js && ok "firefox: pulse cubeb backend" || bad "firefox: pulse backend" missing present
+# --- cyore-camera (fake root, fake mount/unshare/unzip; the "linker" is a copy of sh, so the
 # process cmdline looks like the real one: <android-bin>/<name> <program> <args>)
-CAM=$T/cam; CR=$CAM/root; CAMS=$S/walpad-camera
-sh -n "$CAMS" && ok "syntax walpad-camera" || bad "syntax walpad-camera" error ok
+CAM=$T/cam; CR=$CAM/root; CAMS=$S/cyore-camera
+sh -n "$CAMS" && ok "syntax cyore-camera" || bad "syntax cyore-camera" error ok
 mkdir -p "$CAM/bin" "$CR/system/system/bin/bootstrap" "$CR/system/system/apex" "$CR/vendor/lib64" "$CR/vendor/bin" \
   "$CR/usr/local/lib" "$CR/usr/local/bin" "$CR/sys/firmware/devicetree/base/chosen" "$CR/sys/fs/selinux" "$CR/data" "$CR/dev" "$CR/tmp"
-mkdir -p "$CR/var/log" "$CR/run/walpad"
-cam_env() { WALPAD_ROOT=$CR PATH=$CAM/bin:$PATH WALPAD_CAM_VSM_WAIT=3 "$@"; }
+mkdir -p "$CR/var/log" "$CR/run/cyore"
+cam_env() { CYORE_ROOT=$CR PATH=$CAM/bin:$PATH CYORE_CAM_VSM_WAIT=3 "$@"; }
 cam() { cam_env sh "$CAMS" "$@" 2>&1; }
 camrc() { cam_env sh "$CAMS" "$@" > "$CAM/out" 2>&1; echo $?; }
 cp "$(command -v sh)" "$CR/system/system/bin/bootstrap/linker64"
@@ -807,21 +813,21 @@ case $OUT in *"/system is not mounted"*) ok "camera:   says why (system)";; *) b
 mv "$CAM/linker64.keep" "$CR/system/system/bin/bootstrap/linker64"
 
 OUT=$(cam start); eq "camera: start succeeds" "$?" 0
-VSM="$CR/run/walpad/android-bin/vndservicemanager $CR/vendor/bin/vndservicemanager"
+VSM="$CR/run/cyore/android-bin/vndservicemanager $CR/vendor/bin/vndservicemanager"
 pgrep -f "^$VSM" > /dev/null && ok "camera:   vndservicemanager runs under its own name (symlink, program)" || bad "camera:   vndservicemanager running" "$(pgrep -fl vndservicemanager)" "running"
-eq "camera:   symlink points at the 64-bit bootstrap linker" "$(readlink "$CR/run/walpad/android-bin/vndservicemanager")" "$CR/system/system/bin/bootstrap/linker64"
+eq "camera:   symlink points at the 64-bit bootstrap linker" "$(readlink "$CR/run/cyore/android-bin/vndservicemanager")" "$CR/system/system/bin/bootstrap/linker64"
 pgrep -f "^$VSM $CR/dev/vndbinder" > /dev/null && ok "camera:   vndservicemanager gets /dev/vndbinder" || bad "camera:   vndservicemanager argument" "$(pgrep -fa vndservicemanager)" "/dev/vndbinder"
 grep -q "^mount -t binder binder $CR/dev/binderfs" "$CAM_LOG" && ok "camera:   binderfs mounted" || bad "camera:   binderfs mounted" "$(cat "$CAM_LOG")" "mount -t binder"
 [ -e "$CR/dev/vndbinder" ] && ok "camera:   /dev/vndbinder exists" || bad "camera:   /dev/vndbinder exists" missing present
 grep -q "^mount -t selinuxfs selinuxfs $CR/sys/fs/selinux" "$CAM_LOG" && ok "camera:   selinuxfs mounted" || bad "camera:   selinuxfs mounted" "$(cat "$CAM_LOG")" selinuxfs
-grep -q "^mount -o loop,ro $CR/run/walpad/apex/tmp/apex_payload.img $CR/run/walpad/apex/vndk" "$CAM_LOG" && ok "camera:   VNDK apex payload mounted" || bad "camera:   VNDK apex payload mounted" "$(cat "$CAM_LOG")" "loop,ro"
+grep -q "^mount -o loop,ro $CR/run/cyore/apex/tmp/apex_payload.img $CR/run/cyore/apex/vndk" "$CAM_LOG" && ok "camera:   VNDK apex payload mounted" || bad "camera:   VNDK apex payload mounted" "$(cat "$CAM_LOG")" "loop,ro"
 grep -q 'policy' "$CAM_LOG" && bad "camera:   never loads a SELinux policy" found absent || ok "camera:   never loads a SELinux policy"
 P=$CR/tmp/wpd-props64
 grep -qx 'ro.build.version.sdk=30' "$P" && grep -qx 'ro.vendor.build.id=ABC' "$P" && grep -qx 'ro.boot.dynamic_partitions=true' "$P" && ok "camera:   build props loaded from the build.prop files" || bad "camera:   build props loaded" "$(cat "$P")" "system+vendor props"
 grep -q 'comment\|not a prop' "$P" && bad "camera:   comments and junk skipped" found absent || ok "camera:   comments and junk skipped"
 grep -qx 'init.svc.vndservicemanager=running' "$P" && ok "camera:   init.svc.vndservicemanager=running" || bad "camera:   init.svc.vndservicemanager" missing present
 eq "camera:   last vendor.camera.acdkdump.enable is 0" "$(sed -n 's/^vendor.camera.acdkdump.enable=//p' "$P" | tail -n 1)" 0
-eq "camera:   fake atag,boot = size 12, tag 0x41000801, mode 4" "$(od -An -tx1 "$CR/run/walpad/fake-atag-boot" | tr -s ' ' | sed 's/^ //')" "0c 00 00 00 01 08 00 41 04 00 00 00"
+eq "camera:   fake atag,boot = size 12, tag 0x41000801, mode 4" "$(od -An -tx1 "$CR/run/cyore/fake-atag-boot" | tr -s ' ' | sed 's/^ //')" "0c 00 00 00 01 08 00 41 04 00 00 00"
 VP=$(pgrep -f "^$VSM" | head -n 1)
 cam start > /dev/null; eq "camera: second start keeps the same vndservicemanager" "$(pgrep -f "^$VSM" | head -n 1)" "$VP"
 OUT=$(cam status); case $OUT in *"vndservicemanager: running"*"helper: installed"*) ok "camera: status";; *) bad "camera: status" "$OUT" "running + installed";; esac
@@ -831,13 +837,13 @@ eq "camera: capture main exits 0" "$(camrc capture main "$CAM/x.jpg")" 0
 [ -s "$CAM/x.jpg" ] && ok "camera:   the file arrived" || bad "camera:   the file arrived" missing present
 eq "camera:   helper arguments" "$(sed -n 's/^args: //p' "$CAM/helper.log")" "capture main $CAM/x.jpg"
 eq "camera:   LD_PRELOAD is the property shim" "$(sed -n 's/^preload=//p' "$CAM/helper.log")" "$CR/usr/local/lib/libwpdprops64b.so"
-eq "camera:   LD_LIBRARY_PATH: bootstrap, vendor, VNDK apex, system" "$(sed -n 's/^libpath=//p' "$CAM/helper.log")" "$CR/system/system/lib64/bootstrap:$CR/vendor/lib64:$CR/run/walpad/apex/vndk/lib64:$CR/system/system/lib64"
+eq "camera:   LD_LIBRARY_PATH: bootstrap, vendor, VNDK apex, system" "$(sed -n 's/^libpath=//p' "$CAM/helper.log")" "$CR/system/system/lib64/bootstrap:$CR/vendor/lib64:$CR/run/cyore/apex/vndk/lib64:$CR/system/system/lib64"
 eq "camera:   helper told where the property file is" "$(sed -n 's/^props=//p' "$CAM/helper.log")" "$CR/tmp/wpd-props64"
 eq "camera:   helper runs in /data" "$(sed -n 's/^cwd=//p' "$CAM/helper.log")" "$CR/data"
 grep -q '^unshare -m ' "$CAM_LOG" && ok "camera:   private mount namespace (unshare -m)" || bad "camera:   unshare -m" "$(cat "$CAM_LOG")" "unshare -m"
-grep -q "^mount --bind $CR/run/walpad/fake-atag-boot $CR/sys/firmware/devicetree/base/chosen/atag,boot" "$CAM_LOG" && ok "camera:   fake atag,boot bind-mounted over the sysfs one" || bad "camera:   atag bind mount" "$(cat "$CAM_LOG")" "mount --bind"
+grep -q "^mount --bind $CR/run/cyore/fake-atag-boot $CR/sys/firmware/devicetree/base/chosen/atag,boot" "$CAM_LOG" && ok "camera:   fake atag,boot bind-mounted over the sysfs one" || bad "camera:   atag bind mount" "$(cat "$CAM_LOG")" "mount --bind"
 eq "camera:   the helper sees boot mode 4" "$(sed -n 's/^atag=//p' "$CAM/helper.log")" "0c 00 00 00 01 08 00 41 04 00 00 00"
-[ -e "$CR/run/walpad/camera.lock" ] && bad "camera:   lock released" held free || ok "camera:   lock released"
+[ -e "$CR/run/cyore/camera.lock" ] && bad "camera:   lock released" held free || ok "camera:   lock released"
 
 eq "camera: capture sub exits 0" "$(camrc capture sub "$CAM/y.jpg")" 0
 eq "camera:   sub passed through" "$(sed -n 's/^args: //p' "$CAM/helper.log" | cut -d' ' -f1-2)" "capture sub"
@@ -854,20 +860,20 @@ grep -q 'capture failed (exit 7)' "$CAM/out" && ok "camera:   says what happened
 rm -f "$CAM/helper-fail"
 if command -v timeout >/dev/null 2>&1; then
   : > "$CAM/helper-sleep"; t0=$(date +%s)
-  rc=$(WALPAD_CAM_TIMEOUT=1 camrc capture main "$CAM/v.jpg"); t1=$(date +%s)
+  rc=$(CYORE_CAM_TIMEOUT=1 camrc capture main "$CAM/v.jpg"); t1=$(date +%s)
   eq "camera: a hanging helper is cut off (exit 124)" "$rc" 124
-  [ $((t1 - t0)) -le 10 ] && ok "camera:   after about WALPAD_CAM_TIMEOUT seconds" || bad "camera:   timeout duration" "$((t1 - t0)) s" "<=10"
-  [ -e "$CR/run/walpad/camera.lock" ] && bad "camera:   lock released after a timeout" held free || ok "camera:   lock released after a timeout"
+  [ $((t1 - t0)) -le 10 ] && ok "camera:   after about CYORE_CAM_TIMEOUT seconds" || bad "camera:   timeout duration" "$((t1 - t0)) s" "<=10"
+  [ -e "$CR/run/cyore/camera.lock" ] && bad "camera:   lock released after a timeout" held free || ok "camera:   lock released after a timeout"
   rm -f "$CAM/helper-sleep"
 fi
-mkdir "$CR/run/walpad/camera.lock"; echo $$ > "$CR/run/walpad/camera.lock/pid"
+mkdir "$CR/run/cyore/camera.lock"; echo $$ > "$CR/run/cyore/camera.lock/pid"
 eq "camera: a live session blocks a second one (exit 3)" "$(camrc capture main "$CAM/u.jpg")" 3
-echo 999999 > "$CR/run/walpad/camera.lock/pid"
+echo 999999 > "$CR/run/cyore/camera.lock/pid"
 eq "camera: a stale lock is taken over" "$(camrc capture main "$CAM/u.jpg")" 0
 
 : > "$CAM_LOG"
 printf 'real\n' > "$CR/sys/firmware/devicetree/base/chosen/atag,boot"   # the fake mount copies, so put the original back
-eq "camera: without the fake boot mode" "$(WALPAD_CAM_FAKE_ATAG=0 camrc capture main "$CAM/t.jpg")" 0
+eq "camera: without the fake boot mode" "$(CYORE_CAM_FAKE_ATAG=0 camrc capture main "$CAM/t.jpg")" 0
 grep -q '^unshare' "$CAM_LOG" && bad "camera:   no namespace when disabled" used unused || ok "camera:   no namespace when disabled"
 eq "camera:   the helper then sees the real atag,boot" "$(sed -n 's/^atag=//p' "$CAM/helper.log")" "72 65 61 6c 0a"
 
@@ -881,33 +887,33 @@ for c in 1001:PREVIEW_START 1002:PREVIEW_STOP 1003:CAPTURE 1006:SET_SRC_DEV; do
   grep -q "ACDK_CMD_${c#*:} 0x8000${c%%:*}u" tools/camacdk/camacdk.c && ok "camacdk: ACDK_CMD_${c#*:} = 0x8000${c%%:*}" || bad "camacdk: ACDK_CMD_${c#*:}" missing "0x8000${c%%:*}"
 done
 grep -q 'SENSOR_DEV_MAIN 1' tools/camacdk/camacdk.c && grep -q 'SENSOR_DEV_SUB 2' tools/camacdk/camacdk.c && ok "camacdk: main=1 sub=2" || bad "camacdk: main=1 sub=2" missing present
-# --- walpad-pkg and the app catalogue (change app-catalogue-manager)
+# --- cyore-pkg and the app catalogue (change app-catalogue-manager)
 . tests/shell/pkg_test.sh
-# ===== walpad-vpn (owner request 2026-11-10, change vpn-and-dns): its own file =====
+# ===== cyore-vpn (owner request 2026-11-10, change vpn-and-dns): its own file =====
 VPNOUT=$(sh tests/shell/vpn.sh); echo "$VPNOUT"
 case $VPNOUT in *FAIL*) FAIL=$((FAIL+1));; esac
-# ===== walpad-thumb, mpv config, media packages (change media-apps-capture) =====
+# ===== cyore-thumb, mpv config, media packages (change media-apps-capture) =====
 MEDIAOUT=$(sh tests/shell/media_test.sh); echo "$MEDIAOUT"
 case $MEDIAOUT in *FAIL*) FAIL=$((FAIL+1));; esac
 
-# ===== walpad-callaudio (owner request 2026-11-11, change phone-dialer): its own file =====
+# ===== cyore-callaudio (owner request 2026-11-11, change phone-dialer): its own file =====
 CAOUT=$(sh tests/shell/callaudio.sh); echo "$CAOUT"
 case $CAOUT in *FAIL*) FAIL=$((FAIL+1));; esac
 
-# ===== walpad-audio jack/mic routing (owner request 2026-11-12, change headphone-mic-jack) =====
+# ===== cyore-audio jack/mic routing (owner request 2026-11-12, change headphone-mic-jack) =====
 JKOUT=$(sh tests/shell/jack.sh); echo "$JKOUT"
 case $JKOUT in *FAIL*) FAIL=$((FAIL+1));; esac
 
-# --- walpad-gps (owner request 2026-11-11): fake root, fake linker and daemon
+# --- cyore-gps (owner request 2026-11-11): fake root, fake linker and daemon
 GPSOUT=$(sh tests/shell/gps.sh); echo "$GPSOUT"
 case $GPSOUT in *FAIL*) FAIL=$((FAIL+1));; esac
 
 # --- property files: the Wi-Fi stack's /tmp/wpd-props (8 KB reader) must never receive build props
-for f in walpad-modem walpad-gps walpad-camera; do
+for f in cyore-modem cyore-gps cyore-camera; do
   if sed 's/#.*$//' "$S/$f" | grep -q -E 'wpd-props([^0-9A-Za-z]|$)'; then
     bad "$f never touches the Wi-Fi property file /tmp/wpd-props" present absent
   else ok "$f never touches the Wi-Fi property file /tmp/wpd-props"; fi
 done
-grep -q '^PROPS=/tmp/wpd-props32' "$S/walpad-modem" && ok "modem uses its own property file" || bad "modem property file" other /tmp/wpd-props32
+grep -q '^PROPS=/tmp/wpd-props32' "$S/cyore-modem" && ok "modem uses its own property file" || bad "modem property file" other /tmp/wpd-props32
 
 exit $FAIL

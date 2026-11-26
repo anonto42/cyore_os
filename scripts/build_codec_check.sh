@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compile-check one in-tree object against WalPad's exact running kernel config/headers ->
+# Compile-check one in-tree object against Cyore's exact running kernel config/headers ->
 # build/codec-check/<name>.o (plus build/codec-check/build.log).
 #
 # mtk-soc-codec-6357.c (the MT6357 audio codec driver) is built directly into the boot Image on

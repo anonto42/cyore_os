@@ -6,7 +6,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 IP=${1:-}
 [ -n "$IP" ] || IP=$("$ROOT/scripts/wifi_find.sh" --ip-only)
 
-echo "Setting the root SSH password on WalPad at $IP."
+echo "Setting the root SSH password on Cyore at $IP."
 echo "The password is entered directly into the tablet's passwd program."
 ssh -F /dev/null -t -o BatchMode=yes "root@$IP" passwd
 

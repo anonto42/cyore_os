@@ -19,12 +19,12 @@
 
 - [x] 3.1 `scripts/build_rootfs.sh`: add `lite-xl` to `GUI_PKGS` (ships in both the Python and
   no-Python images; not Python-runtime-specific, so no no-Python filter change needed)
-- [x] 3.2 `config/rootfs/etc/walpad/apps.json` and
-  `config/rootfs-nopython/files/etc/walpad/apps.json`: new app id `code`
+- [x] 3.2 `config/rootfs/etc/cyore/apps.json` and
+  `config/rootfs-nopython/files/etc/cyore/apps.json`: new app id `code`
 
 ## 4. UI
 
-- [x] 4.1 `crates/walpad-ui/src/icons.rs`: new `Icon::Code` (`</>`, 24 px grid, 2 px stroke),
+- [x] 4.1 `crates/cyore-ui/src/icons.rs`: new `Icon::Code` (`</>`, 24 px grid, 2 px stroke),
   `from_name("code"|"editor")`, `Icon::ALL` count, unit tests
 
 ## 5. Check

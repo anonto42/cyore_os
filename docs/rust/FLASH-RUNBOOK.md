@@ -1,4 +1,4 @@
-# Flash runbook: first WalPad OS image with the Rust components
+# Flash runbook: first Cyore OS image with the Rust components
 
 Everything here is for **you** to run. Nothing in this document has been executed on the tablet, and
 no step flashes anything until you start `scripts/flash_os.sh` yourself (AGENTS.md: never flash or
@@ -10,9 +10,9 @@ erase a partition without explicit owner approval).
 |---|---|
 | Boot image (`boot_a`) | **Unchanged.** `build/android-restore/boot_a-os.img` is what is already flashed (`config/boot/*` was not touched). |
 | Root filesystem (`userdata`) | **New:** `build/rootfs-candidate/rootfs.ext4` (1.5 GiB, ext4, clean `e2fsck`). |
-| Default runtime | **Still Python.** `/etc/walpad/runtime.conf` = `WALPAD_DEVICE/INPUT/SHELL=python`, `WALPAD_SHADOW=0`. A fresh boot behaves like the image you flashed on 2026-11-08, plus the additions below. |
-| New but switched off | Rust `walpad-core`, `walpad-shell`, `walpad-ctl-rs` (installed, not started), safe mode, log caps, new `fbmirror` (pauses while the screen is off), `walpad-runtime`/`walpad-supervise` fallbacks. |
-| Python-free image | Separate, opt-in (`WALPAD_NO_PYTHON=1 scripts/build_rootfs.sh`). **Do not flash it first.** (2026-11-26: this is now the only image; `scripts/build_rootfs.sh` builds it into `build/rootfs/`.) |
+| Default runtime | **Still Python.** `/etc/cyore/runtime.conf` = `CYORE_DEVICE/INPUT/SHELL=python`, `CYORE_SHADOW=0`. A fresh boot behaves like the image you flashed on 2026-11-08, plus the additions below. |
+| New but switched off | Rust `cyore-core`, `cyore-shell`, `cyore-ctl-rs` (installed, not started), safe mode, log caps, new `fbmirror` (pauses while the screen is off), `cyore-runtime`/`cyore-supervise` fallbacks. |
+| Python-free image | Separate, opt-in (`CYORE_NO_PYTHON=1 scripts/build_rootfs.sh`). **Do not flash it first.** (2026-11-26: this is now the only image; `scripts/build_rootfs.sh` builds it into `build/rootfs/`.) |
 
 Hashes at the time of writing (first 16 hex digits; full values in `build/rootfs-candidate/image.sha256`):
 
@@ -75,21 +75,21 @@ web page in Firefox, typing in the terminal).
 
 The baseline (M0.3, `scripts/device/baseline.sh`) and fixture recorder (M0.4, `scripts/device/record_fixtures.sh`)
 **have not been written yet**; they are not needed to boot or to run steps A-F. Skip them for the first flash.
-Screenshots (`walpad-ctl-rs screenshot`) are saved as `.xwd` files in `/root/screenshots/` on the tablet.
+Screenshots (`cyore-ctl-rs screenshot`) are saved as `.xwd` files in `/root/screenshots/` on the tablet.
 
 **If the screen stays dark or no Wi-Fi after 3 minutes:** go to section 6 (rollback) and send me what you saw.
 
 ## 4. Turn the Rust parts on, one at a time
 
-Edit `/etc/walpad/runtime.conf` over SSH, **reboot** (init reads it at boot), run the check, and only continue
+Edit `/etc/cyore/runtime.conf` over SSH, **reboot** (init reads it at boot), run the check, and only continue
 when it passes. Every step is reversible by setting the line back to `python`.
 
 | Step | Change | Check | What you should see |
 |---|---|---|---|
-| A | `WALPAD_SHADOW=1` | `walpad-core` logs `WOULD ...` lines to `/var/log/walpad-core.log`; do the scripted session (rotate 4 ways, idle until dim/off, wake by touch and key, every volume gesture, cover, power short/long), then on the host `scripts/device/shadow_diff.sh PYTHON_LOGS... --core CORE_LOG` | `CLEAN`, or every divergence explained (M2.4) |
-| B | `WALPAD_DEVICE=rust` | `ssh root@<ip> sh -s < scripts/device/m3_check.sh` | all `PASS`, then its manual list (dim/off/wake, power key, rotation, cover, battery) |
-| C | `WALPAD_INPUT=rust` (needs B) | `m3_check.sh` again + manual list (touch accuracy, volume gestures, long power opens the menu, quad-tap opens the browser) | all `PASS` |
-| D | `WALPAD_SHELL=rust` | Home appears in the new theme; walk the UI checklist in `docs/rust/UI.md` (all five tabs, Wi-Fi scan and join by touch, brightness, rotation, power menu with two taps, dock over Firefox) | M5.9 checklist ticked |
+| A | `CYORE_SHADOW=1` | `cyore-core` logs `WOULD ...` lines to `/var/log/cyore-core.log`; do the scripted session (rotate 4 ways, idle until dim/off, wake by touch and key, every volume gesture, cover, power short/long), then on the host `scripts/device/shadow_diff.sh PYTHON_LOGS... --core CORE_LOG` | `CLEAN`, or every divergence explained (M2.4) |
+| B | `CYORE_DEVICE=rust` | `ssh root@<ip> sh -s < scripts/device/m3_check.sh` | all `PASS`, then its manual list (dim/off/wake, power key, rotation, cover, battery) |
+| C | `CYORE_INPUT=rust` (needs B) | `m3_check.sh` again + manual list (touch accuracy, volume gestures, long power opens the menu, quad-tap opens the browser) | all `PASS` |
+| D | `CYORE_SHELL=rust` | Home appears in the new theme; walk the UI checklist in `docs/rust/UI.md` (all five tabs, Wi-Fi scan and join by touch, brightness, rotation, power menu with two taps, dock over Firefox) | M5.9 checklist ticked |
 | E | Wi-Fi from the shell | `printf '%s\n' 'PASS' | ssh root@<ip> sh -s -- 'SSID' < scripts/device/m4_check.sh` (joins and forgets a test network) then a **cold boot** and `smoke.sh` | existing networks still auto-connect |
 | F | Apps by touch | `ssh root@<ip> sh -s < scripts/device/m6_check.sh` + its touch-only list (open a site, type in the terminal, return Home, `pkill -9 firefox-esr` recovers) | all `PASS` |
 
@@ -101,8 +101,8 @@ ssh root@<ip> sh -s < scripts/device/measure_firefox_mem.sh   # M8.3 (Firefox cl
 ```
 
 Hardening checks (M9): safe mode (power off, hold Volume Down, press power, keep holding until the rescue UI
-appears, release; SSH should still work), `WALPAD_LOG_MAX=1000 WALPAD_LOG_KEEP=300 walpad-logcap` shrinks logs,
-`walpad-ctl-rs key-held volumedown; echo $?` prints `1` untouched and `0` while held. Then M9.4 (listening ports,
+appears, release; SSH should still work), `CYORE_LOG_MAX=1000 CYORE_LOG_KEEP=300 cyore-logcap` shrinks logs,
+`cyore-ctl-rs key-held volumedown; echo $?` prints `1` untouched and `0` while held. Then M9.4 (listening ports,
 key-only SSH, secret file modes) and M9.5 (5 cold boots, Wi-Fi loss, app/shell/core crash).
 
 ## 5. What to send back
@@ -113,7 +113,7 @@ Never paste your Wi-Fi passphrase; logs are redacted but check before sharing.
 
 ## 6. Rollback (cheapest first)
 
-1. **Runtime switch:** set the line you changed back to `python` in `/etc/walpad/runtime.conf`, reboot. The supervisor also
+1. **Runtime switch:** set the line you changed back to `python` in `/etc/cyore/runtime.conf`, reboot. The supervisor also
    falls back to Python by itself after three quick crashes of the Rust core or shell.
 2. **Safe mode:** hold Volume Down while powering on until the rescue UI (`padui`) shows; SSH and Wi-Fi still start.
 3. **Boot ramdisk fallback:** if the session never reports healthy, the ramdisk starts `padui` after 150 s on its own.

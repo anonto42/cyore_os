@@ -6,7 +6,7 @@ Owner request 2026-11-10: a tablet for a Bangladeshi owner needs Bangla typing a
 
 ## What changes
 
-- Layouts are data files in /etc/walpad/keyboards/*.json (rows, keys, label, commit string, shift variant): en-us, bn-phonetic (Avro style), bn-inscript.
+- Layouts are data files in /etc/cyore/keyboards/*.json (rows, keys, label, commit string, shift variant): en-us, bn-phonetic (Avro style), bn-inscript.
 - Language/globe key cycles layouts, long-press lists them, the choice is remembered per app class.
 - Text that is not a Latin keysym is committed through the XIM server (XIM_COMMIT with UTF-8/COMPOUND_TEXT) instead of XTEST keycodes.
 - Phonetic engine from the Rust crate riti (OpenBangla Keyboard, MPL-2.0) or an own table-driven port; shipped fonts: font-noto-bengali, font-noto-emoji.

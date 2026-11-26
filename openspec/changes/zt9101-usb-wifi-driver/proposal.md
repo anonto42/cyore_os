@@ -1,29 +1,29 @@
-# ZT9101 USB Wi-Fi dongle driver for WalPad (station mode, monitor mode, injection)
+# ZT9101 USB Wi-Fi dongle driver for Cyore (station mode, monitor mode, injection)
 
 ## Status: done and verified on-device (2026-11-12)
 
-Station mode, monitor mode and packet injection all confirmed working on WalPad itself (not just
+Station mode, monitor mode and packet injection all confirmed working on Cyore itself (not just
 host/VM). See **Verification** below for the actual device-side results.
 
 ## Why
 
 Owner request 2026-11-12: use the ZT9101-based USB Wi-Fi dongle (Speedlink 300 Mbps,
 `2310:9086`/`2310:1a2b` pre-switch, identified on the host PC: `memory/usb-dongle-identify.md`)
-on WalPad itself over the OTG cable (USB host via musb, confirmed working: `memory/hardware.md`).
+on Cyore itself over the OTG cable (USB host via musb, confirmed working: `memory/hardware.md`).
 
 Scope changed mid-change: this started as station-mode-only (monitor/injection staying
 host/VM-only, mirroring the onboard Wi-Fi monitor-mode decision in `memory/known-issues.md`).
-The owner explicitly asked to extend it to monitor mode + injection on WalPad too once station
+The owner explicitly asked to extend it to monitor mode + injection on Cyore too once station
 mode was proven; that reversal is recorded here, not silently applied.
 
 The ZT9101 chip has no in-kernel Linux driver; it needs the out-of-tree `dobbsbp/ztop-wifi-driver`
-source built as a `.ko` for WalPad's exact running kernel (4.19.127, `CONFIG_MODVERSIONS=y`), the
+source built as a `.ko` for Cyore's exact running kernel (4.19.127, `CONFIG_MODVERSIONS=y`), the
 same way `scripts/build_bt_module.sh` and `scripts/build_wifi_module.sh` already build
 out-of-tree/reconfigured modules for this device.
 
 ## What changed
 
-- `scripts/build_zt9101_module.sh` (new): builds `zt9101_ztopmac_usb.ko` for WalPad's kernel,
+- `scripts/build_zt9101_module.sh` (new): builds `zt9101_ztopmac_usb.ko` for Cyore's kernel,
   reusing `build_bt_module.sh`'s header/autoconf.h/asm-offsets overlay and CRC-cross-check recipe
   (`scripts/bt/versions.py`, `scripts/bt/merge_symvers.py`) against an out-of-tree module source
   tree instead of an in-tree one. Real build bugs found and fixed along the way:
@@ -78,10 +78,10 @@ out-of-tree/reconfigured modules for this device.
 ## Out of scope (unchanged)
 
 - Loading `zt9101_ztopmac_usb.ko` persistently at boot, udev rules for the mode-switch, any
-  `walpad-wifi`/CONNSYS integration (frozen per `CLAUDE.md`) -- every test this change describes
+  `cyore-wifi`/CONNSYS integration (frozen per `CLAUDE.md`) -- every test this change describes
   was a manual, SSH-driven, non-persistent `insmod`/`wpa_supplicant`/`iw` session.
 - A from-scratch self-test harness: the injection verification used a real client already on the
-  owner's own 2.4GHz "Loff" AP (WalPad's own `wlan0` is on 5GHz, unreachable by this 2.4GHz-only
+  owner's own 2.4GHz "Loff" AP (Cyore's own `wlan0` is on 5GHz, unreachable by this 2.4GHz-only
   chip, so it could not be the deauth target itself) -- see **Verification**.
 
 ## Device risk
@@ -98,7 +98,7 @@ a crash; it resolved on its own (a later DHCP lease on `wlan0` landed on `192.16
 mode does not carry this specific risk (no DHCP), but running two active Wi-Fi radios on this
 tablet at once is now a known soft spot worth avoiding when both are in station mode.
 
-Separately: the dongle itself showed real USB enumeration instability directly on WalPad's bare
+Separately: the dongle itself showed real USB enumeration instability directly on Cyore's bare
 OTG port (repeated connect/reset/disconnect inside ~200ms, several times, before ever reaching a
 driver) -- looked like a power-delivery limit, not a software bug; it did eventually enumerate
 and stay stable on retries without needing a powered hub in the end, but that remains the
@@ -112,7 +112,7 @@ likely explanation if it recurs.
   agreement for the rest); zero unresolved symbols, zero modpost warnings. Built twice (station-
   mode-only, then with monitor/injection added) -- both clean.
 - Mode-switch: `usb_modeswitch` + the host PC's own known-good `/etc/usb_modeswitch.d/2310:1a2b`
-  config (`StandardEject=1`) installed on WalPad via `apk`; reliably switches `2310:1a2b` ->
+  config (`StandardEject=1`) installed on Cyore via `apk`; reliably switches `2310:1a2b` ->
   `2310:9086` once `usb-storage` is unbound first (binds automatically on enumeration; unbinding
   before the switch avoids the known "SCSI/eject hangs once usb-storage holds the fake CD" trap).
 - Station mode: `wlan1` associates WPA2-PSK to a real AP (`wpa_state=COMPLETED`), gets a real
@@ -125,7 +125,7 @@ likely explanation if it recurs.
   correct channel/frequency, non-zero/non-garbage dBm signal values, and no spurious FCS bytes --
   i.e. all three `rx.c` radiotap fixes are independently confirmed correct by a real decoder, not
   just "compiles".
-- Injection: `aircrack-ng` installed inside the already-provisioned `walpad-kali` chroot
+- Injection: `aircrack-ng` installed inside the already-provisioned `cyore-kali` chroot
   (`openspec/changes/kali-chroot-mode/`, shares the host kernel so it sees `wlan1` directly --
   deliberately not `apk add`ed into the base Alpine rootfs). `aireplay-ng --ignore-negative-one
   --deauth 2 -a <AP> -c <a real client already on the owner's own "Loff" AP> wlan1` reported

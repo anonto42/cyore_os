@@ -28,7 +28,7 @@ The real mechanism, confirmed by source + a live, read-only SSH check (see **Ver
 deliberate hardware-safety guard against reconfiguring the live analog headphone front-end.
 `GetDLStatus()` is true whenever `mAudio_Ana_DevicePower[HEADSETL]` or `[HEADSETR]` is true, and
 those flags are set by `Audio_Amp_L_Switch`/`Audio_Amp_R_Switch` -- the exact controls
-`config/rootfs/usr/local/sbin/walpad-audio` turns **On unconditionally at boot** ("boot default:
+`config/rootfs/usr/local/sbin/cyore-audio` turns **On unconditionally at boot** ("boot default:
 speaker amps on (unchanged behaviour)") and never turns back off. So on this board, every read of
 numid 20 after boot trips that guard before `detect_impedance()` ever runs, and the static
 `hp_impedance` variable stays at its compile-time default (`0`) forever. This fully reproduces
@@ -41,7 +41,7 @@ prints). A correct measurement, by itself, would not change playback quality. A 
 gain-compensation knob does exist and is wired to real analog hardware:
 `Apply_N12DB_Gain` (numid 22) gates a `-12dB` de-gain on the headset IVBUF path, applied from
 `Headset_Speaker_Amp_Change()` -- the function behind `Headset_Speaker_Amp_Switch`, which
-`walpad-audio`'s headphone route already uses. It defaults to Off and nothing in WalPad ever sets
+`cyore-audio`'s headphone route already uses. It defaults to Off and nothing in Cyore ever sets
 it (confirmed live: `Apply_N12DB_Gain` reads `0` on the device right now). This is a real,
 immediately-testable-by-ear candidate for the muffled complaint, **not changed in this patch**
 (see **Out of scope**).
@@ -56,7 +56,7 @@ immediately-testable-by-ear candidate for the muffled complaint, **not changed i
   "shorted" measurement. A real completed measurement is still kept and reported as-is; the
   `GetDLStatus()`/`OpenHeadPhoneImpedanceSetting()` hardware-safety guard itself is untouched.
 - `scripts/build_codec_check.sh` (new): compile-checks one in-tree object (this file) against
-  WalPad's real running 4.19.127 config/headers, reusing `scripts/build_bt_module.sh`'s proven
+  Cyore's real running 4.19.127 config/headers, reusing `scripts/build_bt_module.sh`'s proven
   `kheaders.ko` overlay recipe. There is no full-Image build path in this repo yet (the vendor
   kernel is policy-frozen, see `openspec/config.yaml`: "the stock vendor kernel 4.19.127 cannot
   change"), so this is the closest real verification available without one.
@@ -66,7 +66,7 @@ immediately-testable-by-ear candidate for the muffled complaint, **not changed i
 Making live detection actually succeed needs either (a) loading the currently-not-loaded
 `mt6357-accdet.ko` and adding a new jack-insert-triggered callback into this codec driver -- a
 real cross-driver kernel design change whose IRQ/locking/pop behaviour cannot be verified without
-hardware testing in one offline session -- or (b) resequencing `walpad-audio` in userspace to
+hardware testing in one offline session -- or (b) resequencing `cyore-audio` in userspace to
 briefly drop `Audio_Amp_L_Switch`/`Audio_Amp_R_Switch` around a detection read (no kernel change
 needed for that part). Either way, `hp_impedance` still has no consumer to act on the result. Given
 all that, and given this project's standing policy that the vendor kernel does not change,
@@ -84,7 +84,7 @@ was scoped to allow.
   change or reflash, and is the most direct lead on the actual muffled-audio complaint found
   tonight. Try on the device, by hand, compare by ear:
   ```
-  ssh -F build/ssh/config walpad "amixer -c 0 cset name='Apply_N12DB_Gain' On; \
+  ssh -F build/ssh/config cyore "amixer -c 0 cset name='Apply_N12DB_Gain' On; \
     amixer -c 0 cset name='Headset_Speaker_Amp_Switch' Off; \
     amixer -c 0 cset name='Headset_Speaker_Amp_Switch' On"
   ```
@@ -94,7 +94,7 @@ was scoped to allow.
   better.
 - Loading `mt6357-accdet.ko` for real jack-insert detection: already explicitly deferred to its own
   approved change in `openspec/changes/headphone-mic-jack/proposal.md`; not reopened here.
-- Resequencing `walpad-audio` to attempt a real one-time detection window: not implemented;
+- Resequencing `cyore-audio` to attempt a real one-time detection window: not implemented;
   would need the owner's input on when a read would even make sense (no accdet IRQ exists to
   trigger it off a real jack-insert event -- see the accdet point above), and still would not, by
   itself, change playback without also deciding an `Apply_N12DB_Gain` policy.
@@ -114,15 +114,15 @@ host-key fingerprint; not committed.
 ## Verification
 
 - Source audit: `init_afe_ops()`/`set_codec_ops()` wiring, `r1_defconfig` match, `BYPASS_HPIMP`
-  commented out, `GetDLStatus()`/`Audio_AmpL_Set`/`Audio_AmpR_Set` trace, `walpad-audio`'s
+  commented out, `GetDLStatus()`/`Audio_AmpL_Set`/`Audio_AmpR_Set` trace, `cyore-audio`'s
   unconditional boot-time `Audio_Amp_L_Switch On`/`Audio_Amp_R_Switch On`, zero downstream
   consumers of `hp_impedance`, `Apply_N12DB_Gain` wiring into `Headset_Speaker_Amp_Change()`.
-- Live, read-only, over SSH (`build/ssh/config` host `walpad`): `amixer -c 0 cget numid=20` reads
+- Live, read-only, over SSH (`build/ssh/config` host `cyore`): `amixer -c 0 cget numid=20` reads
   `0` on repeated cold reads with `pactl list sinks` showing the sink `IDLE` and `Headphone Plugged
   In` (numid 21) `Off` (headphones not inserted during the check); `amixer -c 0 cget
   name='Apply_N12DB_Gain'` reads `0` (Off).
 - Build: `scripts/build_codec_check.sh sound/soc/mediatek/codec/mt6357/mtk-soc-codec-6357.o`
-  compiles clean (zero warnings/errors under `-Wall -Wextra -Werror`) against WalPad's real
+  compiles clean (zero warnings/errors under `-Wall -Wextra -Werror`) against Cyore's real
   running kernel config/headers; `nm` on the resulting object shows `hp_impedance`,
   `hp_impedance_get`, `set_hp_impedance_ctl` present as expected. One unrelated, pre-existing
   warning-promoted-to-error (an `int`-vs-`void`-returning `.remove` mismatch on

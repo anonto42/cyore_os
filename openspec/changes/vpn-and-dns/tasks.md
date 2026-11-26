@@ -1,6 +1,6 @@
 ## 1. Host
 - [x] 1.1 Config parser and import validation tests (no secrets in fixtures)
-- [x] 1.2 walpad-vpn shell tests with stubbed ip/iptables capturing commands
+- [x] 1.2 cyore-vpn shell tests with stubbed ip/iptables capturing commands
 - [x] 1.3 `scripts/check.sh` passes
 
 ## 2. Device (needs the tablet; no flashing)

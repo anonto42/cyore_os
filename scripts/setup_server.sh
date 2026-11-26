@@ -53,7 +53,7 @@ http {
 
     server {
         listen 8080;
-        server_name walpad.local;
+        server_name cyore.local;
         root /mnt/sd/server-data;
         autoindex on;
         location / {
@@ -68,7 +68,7 @@ echo "[4/4] Creating samba config..."
 cat > "$SAMBA_DIR/smb.conf" <<'EOF'
 [global]
 workgroup = WORKGROUP
-server string = WalPad Server
+server string = Cyore Server
 security = user
 map to guest = Bad User
 guest account = root

@@ -35,6 +35,6 @@ When a lock is configured the shell SHALL start locked.
 ### Requirement: Rescue
 The system SHALL offer an SSH-only command to remove the lock for an owner with key access.
 
-#### Scenario: `walpad-ctl lock_clear` is run over SSH
-- **WHEN** `walpad-ctl lock_clear` is run over SSH
+#### Scenario: `cyore-ctl lock_clear` is run over SSH
+- **WHEN** `cyore-ctl lock_clear` is run over SSH
 - **THEN** the lock is removed and the next wake shows no lock

@@ -12,7 +12,7 @@ echo "=== host-side recon -> $D ==="
 
 # --- USB descriptors --------------------------------------------------------
 {
-  echo "# Host-side USB inventory of WalPad-Server  ($TS)"
+  echo "# Host-side USB inventory of Cyore-Server  ($TS)"
   echo; echo "## lsusb"; lsusb | grep -i 0e8d || echo "(device not connected)"
   echo; echo "## lsusb -v"; lsusb -v -d 0e8d:2008 2>&1
 } > "$D/usb-descriptors.txt"
@@ -26,7 +26,7 @@ for d in /sys/bus/usb/devices/*/; do
      [ "$(cat "$d/idProduct" 2>/dev/null)" = "2008" ]; then USBDEV="$d"; break; fi
 done
 {
-  echo "# sysfs view of the WalPad-Server gadget  ($TS)"
+  echo "# sysfs view of the Cyore-Server gadget  ($TS)"
   echo "node: ${USBDEV:-<not found>}"
   [ -n "$USBDEV" ] || exit 0
   echo; echo "## device attributes"
@@ -83,7 +83,7 @@ echo "  usb-net.txt"
     getfacl "$d" 2>/dev/null | sed 's/^/    /'
   done
   echo; echo "user groups: $(id -nG)"
-  echo "udev rule installed: $([ -f /etc/udev/rules.d/99-walpad.rules ] && echo yes || echo NO)"
+  echo "udev rule installed: $([ -f /etc/udev/rules.d/99-cyore.rules ] && echo yes || echo NO)"
 } > "$D/access.txt" 2>&1
 echo "  access.txt"
 

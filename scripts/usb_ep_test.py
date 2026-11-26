@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Raw USB bulk-OUT test against the WalPad-Server gadget.
+"""Raw USB bulk-OUT test against the Cyore-Server gadget.
 
 Determines whether the device's gadget services the ethernet OUT
 endpoints (ECM EP 0x03, RNDIS EP 0x04) by writing a probe frame with a
@@ -34,7 +34,7 @@ BIG = bytes([0xA5]) * 1514
 def find_device():
     dev = usb.core.find(idVendor=VID, idProduct=PID)
     if dev is None:
-        print("no WalPad-Server device found (0e8d:2008)")
+        print("no Cyore-Server device found (0e8d:2008)")
         return None
     print(f"device: bus {dev.bus} addr {dev.address}")
     return dev

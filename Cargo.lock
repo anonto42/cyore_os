@@ -142,6 +142,107 @@ dependencies = [
 ]
 
 [[package]]
+name = "cyore-btbridge"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "rustix",
+]
+
+[[package]]
+name = "cyore-core"
+version = "0.1.0"
+dependencies = [
+ "cyore-hw",
+ "cyore-proto",
+ "cyore-x",
+ "hmac",
+ "pbkdf2",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "x11rb",
+]
+
+[[package]]
+name = "cyore-ctl"
+version = "0.1.0"
+dependencies = [
+ "cyore-core",
+ "cyore-hw",
+ "cyore-proto",
+ "rustix",
+ "serde_json",
+]
+
+[[package]]
+name = "cyore-device-detect"
+version = "0.1.0"
+dependencies = [
+ "cyore-hw",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "cyore-gnss"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "rustix",
+ "serde_json",
+]
+
+[[package]]
+name = "cyore-hw"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "serde",
+]
+
+[[package]]
+name = "cyore-proto"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "cyore-shell"
+version = "0.1.0"
+dependencies = [
+ "cyore-core",
+ "cyore-hw",
+ "cyore-proto",
+ "cyore-ui",
+ "cyore-x",
+ "jiff",
+ "serde_json",
+ "x11rb",
+ "xim",
+]
+
+[[package]]
+name = "cyore-ui"
+version = "0.1.0"
+dependencies = [
+ "fontdue",
+ "tiny-skia",
+]
+
+[[package]]
+name = "cyore-x"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "x11rb",
+]
+
+[[package]]
 name = "digest"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -648,107 +749,6 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
-
-[[package]]
-name = "walpad-btbridge"
-version = "0.1.0"
-dependencies = [
- "libc",
- "rustix",
-]
-
-[[package]]
-name = "walpad-core"
-version = "0.1.0"
-dependencies = [
- "hmac",
- "pbkdf2",
- "rustix",
- "serde",
- "serde_json",
- "sha1",
- "sha2",
- "walpad-hw",
- "walpad-proto",
- "walpad-x",
- "x11rb",
-]
-
-[[package]]
-name = "walpad-ctl"
-version = "0.1.0"
-dependencies = [
- "rustix",
- "serde_json",
- "walpad-core",
- "walpad-hw",
- "walpad-proto",
-]
-
-[[package]]
-name = "walpad-device-detect"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "walpad-hw",
-]
-
-[[package]]
-name = "walpad-gnss"
-version = "0.1.0"
-dependencies = [
- "libc",
- "rustix",
- "serde_json",
-]
-
-[[package]]
-name = "walpad-hw"
-version = "0.1.0"
-dependencies = [
- "rustix",
- "serde",
-]
-
-[[package]]
-name = "walpad-proto"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "walpad-shell"
-version = "0.1.0"
-dependencies = [
- "jiff",
- "serde_json",
- "walpad-core",
- "walpad-hw",
- "walpad-proto",
- "walpad-ui",
- "walpad-x",
- "x11rb",
- "xim",
-]
-
-[[package]]
-name = "walpad-ui"
-version = "0.1.0"
-dependencies = [
- "fontdue",
- "tiny-skia",
-]
-
-[[package]]
-name = "walpad-x"
-version = "0.1.0"
-dependencies = [
- "rustix",
- "x11rb",
-]
 
 [[package]]
 name = "wasi"

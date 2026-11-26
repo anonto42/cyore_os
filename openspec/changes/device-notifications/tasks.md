@@ -1,9 +1,9 @@
 ## 1. Core and contract
-- [x] 1.1 walpad-proto: `Notification`, `NotificationCategory`, `NotificationsStatus`,
+- [x] 1.1 cyore-proto: `Notification`, `NotificationCategory`, `NotificationsStatus`,
       `status.notifications`, the five commands; CONTRACTS.md
-- [x] 1.2 walpad-hw `usb` module: `attached_devices`, `removable_mounts` (new; nothing tracked
+- [x] 1.2 cyore-hw `usb` module: `attached_devices`, `removable_mounts` (new; nothing tracked
       USB/OTG or removable storage before)
-- [x] 1.3 walpad-core `logic::notifications::diff` (pure) + `notifications::Notifications` (ring
+- [x] 1.3 cyore-core `logic::notifications::diff` (pure) + `notifications::Notifications` (ring
       buffer, persistence, IPC glue), wired into the daemon's poll loop
 - [x] 1.4 Unit tests: diff sequences, store persistence/ring-buffer/corrupt-file, usb readers, IPC
       parsing

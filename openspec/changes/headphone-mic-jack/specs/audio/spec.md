@@ -6,12 +6,12 @@ through a manual override, and SHALL report the route honestly (never claiming a
 reading the current kernel build cannot provide).
 
 #### Scenario: owner forces headphone output
-- **WHEN** the owner sends `jack_force {route: "headphones"}` (or `walpad-ctl jack headphones`)
+- **WHEN** the owner sends `jack_force {route: "headphones"}` (or `cyore-ctl jack headphones`)
 - **THEN** the speaker amp switches turn off, the headset amp switch turns on, and
   `status.jack.route` reports `"headphones"`
 
 #### Scenario: owner clears the override
-- **WHEN** the owner sends `jack_force {route: null}` (or `walpad-ctl jack off`)
+- **WHEN** the owner sends `jack_force {route: null}` (or `cyore-ctl jack off`)
 - **THEN** the speaker amp switches turn back on and `status.jack.route` reports `null`
 
 #### Scenario: no live jack-insert detection

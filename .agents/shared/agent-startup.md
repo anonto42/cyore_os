@@ -16,7 +16,7 @@ Compact shared loader for Claude and Codex. Asia/Dhaka date.
   the current conversation; never run `mtk.py`, `flash_os.sh`, `flash_partition.sh`,
   `fastboot_py.py` on your own. Details: `rules/device-safety.md`.
 - Never edit `config/boot/*`, `tools/propshim/`, `scripts/mtk_stack_up.sh` or the CONNSYS
-  (`stack_up`) section of `walpad-wifi`.
+  (`stack_up`) section of `cyore-wifi`.
 - No secret (Wi-Fi/hotspot passphrase, SIM PIN, IMEI, tunnel token) in logs, argv, fixtures,
   commits or chat. Backups of NV partitions stay under the gitignored `firmware/`.
 - Every hardware read is Option/Result; unavailable is labelled, never guessed. Every blocking

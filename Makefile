@@ -2,8 +2,8 @@
 #
 # Primary entry points:
 #   make setup      install mtkclient (clones + venv) and platform-tools
-#   make watch      live USB mode watcher (BROM / preloader / WalPad-Server)
-#   make probe      catch the WalPad-Server window and probe net + serial (needs root)
+#   make watch      live USB mode watcher (BROM / preloader / Cyore-Server)
+#   make probe      catch the Cyore-Server window and probe net + serial (needs root)
 #   make mtk-info   try to talk to the device via mtkclient (BROM/preloader)
 #   make reset      tell the device to reset (mtkclient reset)
 #
@@ -38,14 +38,14 @@ setup: ## clone mtkclient into tools/mtk and create its venv
 	@echo "mtkclient ready: $(VENV) $(MTK) --help"
 
 udev: ## install udev rules so console/mtk work without sudo (one-time)
-	@sudo cp $(SCR)/99-walpad.rules /etc/udev/rules.d/99-walpad.rules
+	@sudo cp $(SCR)/99-cyore.rules /etc/udev/rules.d/99-cyore.rules
 	@sudo udevadm control --reload-rules && sudo udevadm trigger
 	@echo "rules installed - now unplug and replug the tablet"
 
 watch: ## live USB mode watcher
 	@bash $(SCR)/detect_mode.sh
 
-probe: ## catch WalPad-Server window and probe (needs root: sudo make probe)
+probe: ## catch Cyore-Server window and probe (needs root: sudo make probe)
 	@$(VENV) $(SCR)/probe_server.py
 
 console: ## open interactive root shell on /dev/ttyACM0 (needs root: sudo make console)
@@ -118,15 +118,15 @@ services-setup: ## install and test native Caddy + supervised services
 services-up services-down services-restart services-status: ## manage native VPS services
 	@IP=$${WPD_IP:-$$(bash $(SCR)/wifi_find.sh --ip-only)}; \
 	 ACTION='$(@:services-%=%)'; \
-	 ssh -F /dev/null root@$$IP "chroot /mnt/vps /opt/walpad/services $$ACTION $${SERVICE:-}"
+	 ssh -F /dev/null root@$$IP "chroot /mnt/vps /opt/cyore/services $$ACTION $${SERVICE:-}"
 
 dashboard: ## show the persistent dashboard on the tablet display
 	@IP=$${WPD_IP:-$$(bash $(SCR)/wifi_find.sh --ip-only)}; \
-	 ssh -F /dev/null root@$$IP 'chroot /mnt/vps /opt/walpad/services restart dashboard'
+	 ssh -F /dev/null root@$$IP 'chroot /mnt/vps /opt/cyore/services restart dashboard'
 
 terminal: ## switch the tablet display to the optional touch terminal
 	@IP=$${WPD_IP:-$$(bash $(SCR)/wifi_find.sh --ip-only)}; \
-	 ssh -F /dev/null root@$$IP 'chroot /mnt/vps /opt/walpad/services restart terminal'
+	 ssh -F /dev/null root@$$IP 'chroot /mnt/vps /opt/cyore/services restart terminal'
 
 boot-container-kernel: ## RAM-boot kernel with cgroup support (requires fastboot mode)
 	@bash $(SCR)/boot_kernel.sh $(REPO)/build/persistence/boot-container-kernel-ramboot.img
@@ -134,12 +134,12 @@ boot-container-kernel: ## RAM-boot kernel with cgroup support (requires fastboot
 services-logs: ## show service logs: make services-logs SERVICE=caddy
 	@test -n "$(SERVICE)" || { echo "SERVICE is required (for example: SERVICE=caddy)"; exit 2; }
 	@IP=$${WPD_IP:-$$(bash $(SCR)/wifi_find.sh --ip-only)}; \
-	 ssh -F /dev/null root@$$IP 'chroot /mnt/vps /opt/walpad/services logs $(SERVICE)'
+	 ssh -F /dev/null root@$$IP 'chroot /mnt/vps /opt/cyore/services logs $(SERVICE)'
 
 tailscale-up: ## authenticate/reconnect Tailscale and print its URL or IP
 	@IP=$${WPD_IP:-$$(bash $(SCR)/wifi_find.sh --ip-only)}; \
 	 ssh -F /dev/null -t root@$$IP '/mnt/sd/vps/tailscale/tailscale \
-	 --socket=/tmp/tailscaled.sock up --hostname=walpad --netfilter-mode=off'
+	 --socket=/tmp/tailscaled.sock up --hostname=cyore --netfilter-mode=off'
 
 ssh: ## ssh in over WiFi (WPD_IP=... to override the address)
 	@ssh root@$${WPD_IP:-192.168.0.100}

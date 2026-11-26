@@ -1,4 +1,4 @@
-# Host-side USB inventory of WalPad-Server  (2026-08-18T22:31:13+06:00)
+# Host-side USB inventory of Cyore-Server  (2026-08-18T22:31:13+06:00)
 
 ## lsusb
 Bus 003 Device 004: ID 0e8d:2008 MediaTek Inc. Cyrus Technology CS 24
@@ -19,7 +19,7 @@ Device Descriptor:
   idProduct          0x2008 Cyrus Technology CS 24
   bcdDevice            4.19
   iManufacturer           1 Walton
-  iProduct                2 WalPad-Server
+  iProduct                2 Cyore-Server
   iSerial                 3 0001
   bNumConfigurations      1
   Configuration Descriptor:

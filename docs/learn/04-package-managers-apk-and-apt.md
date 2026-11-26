@@ -43,7 +43,7 @@ apt list --installed        # List installed packages
 
 If you ever need to install Kali's baseline packages for the first time, you can also run from Alpine:
 ```sh
-walpad-kali setup
+cyore-kali setup
 ```
 (This runs `apt-get update` and installs `kali-defaults`, `ca-certificates`, `curl`, `iproute2`, `iputils-ping`, `nmap`, and `fish`.)
 

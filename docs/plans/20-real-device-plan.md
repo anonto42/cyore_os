@@ -31,9 +31,9 @@ type Wi-Fi credentials on the tablet itself (never stored in the repo).
 |---|---|
 | 0 framebuffer UI | done; touch works but is not accurate (tune later) |
 | 1 rootfs on `userdata` | done: Alpine ext4 flashed and verified, `init-os` boots it |
-| 2 Wi-Fi, 3 Wi-Fi UI | built (`walpad-wifi`, `walpad-wifi-ui.py`); **not yet verified on the device** |
+| 2 Wi-Fi, 3 Wi-Fi UI | built (`cyore-wifi`, `cyore-wifi-ui.py`); **not yet verified on the device** |
 | 4 session, browser, terminal | built (Xvfb + openbox, Firefox ESR, `st`, launcher); browser/terminal not yet verified |
-| 5 hardware | auto-rotation, screen timeout, lid sensor, battery guard, power menu, volume gestures built (`walpad-devd`); audio, suspend, Bluetooth, SD not done |
+| 5 hardware | auto-rotation, screen timeout, lid sensor, battery guard, power menu, volume gestures built (`cyore-devd`); audio, suspend, Bluetooth, SD not done |
 | 6 hardening | partial: `padui` fallback if the session fails; build and flash scripts exist |
 
 Open: rotation flicker fix flashed, result pending; rotation direction and Wi-Fi unverified.

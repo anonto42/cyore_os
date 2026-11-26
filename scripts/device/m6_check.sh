@@ -1,9 +1,9 @@
 #!/bin/sh
-# M6.4: run ON the tablet with walpad-core (and ideally walpad-shell) running.
+# M6.4: run ON the tablet with cyore-core (and ideally cyore-shell) running.
 #   ssh root@<ip> sh -s < scripts/device/m6_check.sh
 # One PASS/FAIL line per check; exit status = number of failures.  Manual touch-only checklist follows.
 # NOTE: this script launches and then kills the browser (kill -9) to test crash recovery.
-CTL=walpad-ctl-rs
+CTL=cyore-ctl-rs
 FAIL=0
 ok()  { echo "PASS $1"; }
 bad() { echo "FAIL $1${2:+ ($2)}"; FAIL=$((FAIL+1)); }
@@ -13,9 +13,9 @@ listed()  { $CTL status 2>/dev/null | tr -d ' \n' | grep -q "\"app\":\"$1\""; }
 waitfor() { i=0; while [ $i -lt 20 ]; do "$@" && return 0; sleep 0.5; i=$((i+1)); done; return 1; }
 gone() { ! pgrep -x "$1" >/dev/null; }
 
-chk "walpad-core running" pidof walpad-core
+chk "cyore-core running" pidof cyore-core
 chk "$CTL status works" $CTL status
-chk "/etc/walpad/apps.json present" test -s /etc/walpad/apps.json
+chk "/etc/cyore/apps.json present" test -s /etc/cyore/apps.json
 
 # M6.2: an app is listed only if its executable exists
 for pair in browser:firefox-esr terminal:st; do
@@ -52,7 +52,7 @@ if listed browser; then
   waitfor running browser && ok "browser relaunches after a kill" || bad "browser relaunches after a kill"
 fi
 echo "--- last core log lines (look for 'crashed'):"
-tail -n 10 /var/log/walpad-core.log 2>/dev/null
+tail -n 10 /var/log/cyore-core.log 2>/dev/null
 
 cat <<'MANUAL'
 --- manual checklist, touch only (no keyboard, no ssh); tick each and report failures:

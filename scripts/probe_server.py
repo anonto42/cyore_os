@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-probe_server.py — catch the 'WalPad-Server' (0e8d:2008) boot window and probe it fast.
+probe_server.py — catch the 'Cyore-Server' (0e8d:2008) boot window and probe it fast.
 
-The WalPad 8G cycles BROM(0003) -> preloader(2000) -> WalPad-Server(2008) -> off
+The WalPad 8G cycles BROM(0003) -> preloader(2000) -> Cyore-Server(2008) -> off
 when the battery is too low to hold a full boot.  The 2008 window is short, so
 this script watches USB in a tight loop and the instant the gadget appears it:
 
@@ -23,7 +23,7 @@ import subprocess
 import socket
 
 VID = 0x0E8D
-PIDS = {0x0003: "BROM", 0x2000: "preloader", 0x2001: "preloader", 0x2008: "WalPad-Server", 0x20FF: "preloader"}
+PIDS = {0x0003: "BROM", 0x2000: "preloader", 0x2001: "preloader", 0x2008: "Cyore-Server", 0x20FF: "preloader"}
 RNDIS_IF = "enp10s0f3u1i6"
 ECM_IF = "enp10s0f3u1i4"
 CANDIDATE_IPS = ["192.168.42.129", "192.168.42.1", "192.168.42.2", "172.16.42.1", "192.168.0.1", "10.0.0.1"]
@@ -109,7 +109,7 @@ def current_usb():
 
 
 def main():
-    print("Watching for WalPad-Server (2008) windows. Ctrl-C to stop.")
+    print("Watching for Cyore-Server (2008) windows. Ctrl-C to stop.")
     prev = None
     last_trigger = 0
     while True:

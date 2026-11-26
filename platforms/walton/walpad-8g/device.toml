@@ -34,7 +34,7 @@ battery_status = "/sys/class/power_supply/battery/status"
 
 [audio]
 codec = "mt6357"
-audio_script = "/usr/local/sbin/walpad-audio"
+audio_script = "/usr/local/sbin/cyore-audio"
 
 [capabilities]
 camera = "unsupported"

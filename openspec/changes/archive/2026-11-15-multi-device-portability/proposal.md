@@ -2,16 +2,16 @@
 
 ## Why
 
-Owner request 2026-11-15: "Making WalPad OS compatible with other tablets and devices. Think about the full implementations and implement this."
-Currently, WalPad OS has hardware paths and assumptions tailored exclusively to the Walton WalPad 8G (MT6765). To make WalPad OS a reusable, multi-device embedded Linux operating system, we decouple OS components into a 4-layer architecture: WalPad Shell (device-agnostic UI) -> WalPad Core (reusable services) -> Hardware Abstraction Layer (HAL traits) -> Device Platform (device-specific bundles).
+Owner request 2026-11-15: "Making Cyore OS compatible with other tablets and devices. Think about the full implementations and implement this."
+Currently, Cyore OS has hardware paths and assumptions tailored exclusively to the Walton WalPad 8G (MT6765). To make Cyore OS a reusable, multi-device embedded Linux operating system, we decouple OS components into a 4-layer architecture: Cyore Shell (device-agnostic UI) -> Cyore Core (reusable services) -> Hardware Abstraction Layer (HAL traits) -> Device Platform (device-specific bundles).
 
 ## What changes
 
-- Hardware Abstraction Layer (`crates/walpad-hw`):
+- Hardware Abstraction Layer (`crates/cyore-hw`):
   - Trait definitions: `DisplayBackend`, `BatteryBackend`, `InputBackend`, `AudioBackend`, `NetworkBackend`, `PowerBackend`, and `Capability` enum (`Supported`, `Unsupported`, `Unknown`).
   - `DeviceProfile` domain model: loads structured device profiles (`device.toml`), queries capabilities, and determines system roles without hardcoding sysfs paths.
   - Builtin profiles and automatic fallback: `DeviceProfile::default_walpad_8g()` and `DeviceProfile::generic_arm64()`.
-- Device Detector Binary (`crates/walpad-device-detect`):
+- Device Detector Binary (`crates/cyore-device-detect`):
   - New binary crate in the workspace.
   - Probes system hardware (devicetree compatible, cpuinfo, display/backlight, power_supply, input evdev, network, audio, sensors).
   - Matches probed identifiers against known device profiles.
@@ -42,7 +42,7 @@ Currently, WalPad OS has hardware paths and assumptions tailored exclusively to 
 
 - Physical flashing or partition resizing on any device (no flashing tools run).
 - Actual bring-up of secondary hardware (Samsung/Lenovo directories provide schema reference profiles only).
-- Refactoring frozen components (`config/boot/*`, `tools/propshim/`, `walpad-wifi` CONNSYS section).
+- Refactoring frozen components (`config/boot/*`, `tools/propshim/`, `cyore-wifi` CONNSYS section).
 
 ## Device risk
 
@@ -55,5 +55,5 @@ None. No credentials, tokens, or private identifiers are stored or logged.
 ## Verification
 
 - `scripts/check.sh` passes all format, clippy, unit, snapshot, cross-compile, and shell tests.
-- `walpad-device-detect` builds for aarch64 and executes `--version` and `--json`.
+- `cyore-device-detect` builds for aarch64 and executes `--version` and `--json`.
 - Unit tests verify profile parsing, trait implementations, fallback logic, and device detection scoring.

@@ -6,9 +6,9 @@ Owner request 2026-11-11: the battery percent jumps up and down when brightness 
 
 ## What changes
 
-- walpad-core `logic/soc.rs`: IR-compensated, filtered OCV plus coulomb counting estimator; shown percent monotonic in the charge direction, slew-limited, persisted in `/var/lib/walpad/battery.json`.
+- cyore-core `logic/soc.rs`: IR-compensated, filtered OCV plus coulomb counting estimator; shown percent monotonic in the charge direction, slew-limited, persisted in `/var/lib/cyore/battery.json`.
 - Time left / time to full from smoothed current and capacity (`battery_mah` in devd.json, else charge_full, else 3000).
-- walpad-proto Battery gains optional `time_left_min`, `time_to_full_min`, `time_calculating`.
+- cyore-proto Battery gains optional `time_left_min`, `time_to_full_min`, `time_calculating`.
 - Shell: Quick Settings battery row and Device battery card show the time.
 
 ## Out of scope
@@ -17,7 +17,7 @@ Gauge initialisation, learning real capacity, 4.35 V cell tables, a settings UI 
 
 ## Device risk
 
-None: read-only sysfs; one small file under /var/lib/walpad. No flashing. Guard (low/critical shutdown) stays on raw voltage.
+None: read-only sysfs; one small file under /var/lib/cyore. No flashing. Guard (low/critical shutdown) stays on raw voltage.
 
 ## Secrets impact
 

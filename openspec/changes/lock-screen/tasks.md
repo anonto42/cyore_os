@@ -5,4 +5,4 @@
 
 ## 2. Device (needs the tablet; no flashing)
 - [ ] 2.1 Wrong-PIN delay, correct PIN, reboot-locked, rescue command
-- [ ] 2.2 Lock survives an app crash and a shell restart (locked state in /run/walpad)
+- [ ] 2.2 Lock survives an app crash and a shell restart (locked state in /run/cyore)

@@ -2,14 +2,14 @@
 # Deploy Rust binaries to the tablet without reflashing (card M0.2).
 #   deploy.sh [--dry-run] [--host H] [--restart core|shell|none] [FILE...]
 #   deploy.sh --rollback [--host H] [--restart ...]
-# Default FILEs: build/rust/aarch64/walpad-*.  Hashes are verified on the tablet.
+# Default FILEs: build/rust/aarch64/cyore-*.  Hashes are verified on the tablet.
 # Test mode: --local runs the "remote" side on this machine; with --base/--bin
 # pointing at a scratch dir nothing real is touched.
 set -eu
 cd "$(dirname "$0")/.."
 
 DRY=0 ROLLBACK=0 LOCAL=0 HOST="" RESTART=none
-BASE=/usr/local/lib/walpad BIN=/usr/local/bin
+BASE=/usr/local/lib/cyore BIN=/usr/local/bin
 while [ $# -gt 0 ]; do
   case $1 in
     --dry-run) DRY=1 ;;
@@ -28,8 +28,8 @@ while [ $# -gt 0 ]; do
 done
 case $RESTART in core|shell|none) ;; *) echo "--restart core|shell|none" >&2; exit 2 ;; esac
 
-# WALPAD_SSH_EXTRA adds ssh options, e.g. "-o UserKnownHostsFile=build/ssh/known_hosts" (each flash makes a new host key).
-SSH_OPTS="-o ConnectTimeout=8 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o BatchMode=yes ${WALPAD_SSH_EXTRA:-}"
+# CYORE_SSH_EXTRA adds ssh options, e.g. "-o UserKnownHostsFile=build/ssh/known_hosts" (each flash makes a new host key).
+SSH_OPTS="-o ConnectTimeout=8 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o BatchMode=yes ${CYORE_SSH_EXTRA:-}"
 if [ $LOCAL -eq 0 ]; then
   [ -n "$HOST" ] || HOST=$(bash scripts/wifi_find.sh --ip-only) || { echo "no tablet found; use --host" >&2; exit 1; }
 fi
@@ -39,8 +39,8 @@ rput() { # rput local remote
 
 do_restart() {
   case $RESTART in
-    core)  rsh "pkill -x walpad-core || true" ;;   # init loop restarts it
-    shell) rsh "$BIN/walpad-ctl restart-shell" ;;
+    core)  rsh "pkill -x cyore-core || true" ;;   # init loop restarts it
+    shell) rsh "$BIN/cyore-ctl restart-shell" ;;
     none)  ;;
   esac
 }
@@ -54,7 +54,7 @@ if [ $ROLLBACK -eq 1 ]; then
   do_restart; exit 0
 fi
 
-[ $# -gt 0 ] || set -- build/rust/aarch64/walpad-*
+[ $# -gt 0 ] || set -- build/rust/aarch64/cyore-*
 for f in "$@"; do [ -f "$f" ] || { echo "missing file: $f" >&2; exit 1; }; done
 SHA=$(git rev-parse --short HEAD)
 git diff --quiet HEAD -- 2>/dev/null || SHA="$SHA-dirty"
@@ -77,7 +77,7 @@ EOF
 rsh "set -e; cd '$REL'; for n in *.new; do chmod 755 \"\$n\"; mv \"\$n\" \"\${n%.new}\"; done
      # a partial deploy (one FILE) keeps the other binaries of the live release (never overwrites new ones)
      if [ -d '$BASE/current' ] && [ \"\$(readlink '$BASE/current')\" != '$REL' ]; then
-       for b in '$BASE'/current/walpad-*; do n=\${b##*/}; [ -f \"\$b\" ] && [ ! -e '$REL'/\"\$n\" ] && cp -p \"\$b\" '$REL'/; done; fi
+       for b in '$BASE'/current/cyore-*; do n=\${b##*/}; [ -f \"\$b\" ] && [ ! -e '$REL'/\"\$n\" ] && cp -p \"\$b\" '$REL'/; done; fi
      cd '$BASE'
      if [ -L current ] && [ \"\$(readlink current)\" != '$REL' ]; then ln -sfn \"\$(readlink current)\" previous; fi
      ln -sfn '$REL' current

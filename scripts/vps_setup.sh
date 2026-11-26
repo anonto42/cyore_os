@@ -27,7 +27,7 @@ fetch "$ALPINE_URL" "$CACHE/$ALPINE"
 fetch "$TAILSCALE_URL" "$CACHE/$TAILSCALE"
 
 [ -n "$IP" ] || IP=$("$ROOT/scripts/wifi_find.sh" --ip-only)
-echo "Provisioning WalPad at $IP"
+echo "Provisioning Cyore at $IP"
 
 # The server ramdisk has no time service and this tablet booted with its RTC in
 # 2010. TLS correctly rejects current Alpine/Tailscale certificates until the
@@ -64,5 +64,5 @@ echo "Starting Tailscale. Open the authentication URL it prints:"
 ssh -F /dev/null -o BatchMode=yes "root@$IP" '
     sh /mnt/sd/vps/boot.sh
     /mnt/sd/vps/tailscale/tailscale --socket=/tmp/tailscaled.sock \
-        up --hostname=walpad --netfilter-mode=off
+        up --hostname=cyore --netfilter-mode=off
 '

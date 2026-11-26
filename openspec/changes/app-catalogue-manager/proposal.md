@@ -6,10 +6,10 @@ Owner request 2026-11-10. Apps are hand-edited apps.json entries; a tablet needs
 
 ## What changes
 
-- `walpad-pkg`: wrapper over apk (install, remove, upgrade, size estimate, progress lines) with a fixed command set and timeouts.
-- /etc/walpad/catalogue.json: id, name, apk packages, desktop exec, icon, approximate size, category; generates the apps.json entry on install and removes it on uninstall.
+- `cyore-pkg`: wrapper over apk (install, remove, upgrade, size estimate, progress lines) with a fixed command set and timeouts.
+- /etc/cyore/catalogue.json: id, name, apk packages, desktop exec, icon, approximate size, category; generates the apps.json entry on install and removes it on uninstall.
 - Shell: Settings > Apps (list, size, uninstall, default apps) and an Install screen (catalogue by category, free space check).
-- Default apps (browser, files, PDF, video, music, image, terminal) in /etc/walpad/defaults.json, applied to mimeapps.list and xdg-open.
+- Default apps (browser, files, PDF, video, music, image, terminal) in /etc/cyore/defaults.json, applied to mimeapps.list and xdg-open.
 
 ## Out of scope
 

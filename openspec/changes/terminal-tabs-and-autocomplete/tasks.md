@@ -10,7 +10,7 @@
 
 ## 2. Host (config/shell-script/docs only, no Rust touched)
 - [x] 2.1 `scripts/build_rootfs.sh`: add `fish` to `GUI_PKGS`, kept out of the `NO_PY` trim list
-- [x] 2.2 `config/rootfs/etc/walpad/apps.json` and `config/rootfs-nopython/files/etc/walpad/apps.json`:
+- [x] 2.2 `config/rootfs/etc/cyore/apps.json` and `config/rootfs-nopython/files/etc/cyore/apps.json`:
       `terminal` entry's `exec` gains `-e fish`; `kali` entry unchanged
 - [x] 2.3 `docs/plans/47-terminal-tabs-and-autocomplete.md`: findings and the tabbed/wmbar decision
 - [ ] 2.4 `tests/shell/run.sh` passes (package-list and apps.json assertions unaffected)

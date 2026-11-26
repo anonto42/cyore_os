@@ -18,7 +18,7 @@ Aug 18 22:25:08 xyz86 kernel: usb 3-1: new high-speed USB device number 4 using 
 Aug 18 22:25:08 xyz86 kernel: usb 3-1: device descriptor read/64, error -32
 Aug 18 22:25:08 xyz86 kernel: usb 3-1: New USB device found, idVendor=0e8d, idProduct=2008, bcdDevice= 4.19
 Aug 18 22:25:08 xyz86 kernel: usb 3-1: New USB device strings: Mfr=1, Product=2, SerialNumber=3
-Aug 18 22:25:08 xyz86 kernel: usb 3-1: Product: WalPad-Server
+Aug 18 22:25:08 xyz86 kernel: usb 3-1: Product: Cyore-Server
 Aug 18 22:25:08 xyz86 kernel: usb 3-1: Manufacturer: Walton
 Aug 18 22:25:08 xyz86 kernel: usb 3-1: SerialNumber: 0001
 Aug 18 22:25:09 xyz86 kernel: cdc_acm 3-1:1.0: ttyACM0: USB ACM device

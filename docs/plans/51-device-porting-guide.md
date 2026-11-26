@@ -1,7 +1,7 @@
-# Device Porting Guide for WalPad OS
+# Device Porting Guide for Cyore OS
 
 ## 1. Overview
-This guide describes the formal procedure for porting WalPad OS to a new tablet, smartphone, or embedded ARM64 device.
+This guide describes the formal procedure for porting Cyore OS to a new tablet, smartphone, or embedded ARM64 device.
 
 ## 2. Porting Workflow
 
@@ -47,11 +47,11 @@ platforms/<vendor>/<device-codename>/
 └── power.toml
 ```
 
-### Step 6: Verification with `walpad-device-detect`
+### Step 6: Verification with `cyore-device-detect`
 Run the detection tool on target device:
 ```bash
-walpad-device-detect
-walpad-device-detect --json
+cyore-device-detect
+cyore-device-detect --json
 ```
 Verify that all subsystems report as detected and matched to your profile.
 
@@ -59,7 +59,7 @@ Verify that all subsystems report as detected and matched to your profile.
 
 | Subsystem | Requirement | Pass Criteria |
 | :--- | :--- | :--- |
-| **CPU / Boot** | Cold boot & recovery | Boots into WalPad OS shell within 30s |
+| **CPU / Boot** | Cold boot & recovery | Boots into Cyore OS shell within 30s |
 | **Display** | Resolution & brightness | Native resolution, backlight adjusts 0-255 |
 | **Touch** | Accurate multi-touch | Single tap, drag, double tap work accurately |
 | **Keys** | Power & Volume keys | Power toggles screen; volume changes audio level |

@@ -116,7 +116,7 @@ with an `+EAPNSET:` answer, then `AT+EAPNLOCK=0`). That explains `CME 5873` for 
 @ 0x2320c8 sends `AT+EPDN=<aid>,"ifst",<protocol bitmap + 16>` and parses
 `+EPDN: <aid>,"new"|"update"|"err",<rat>,<transIntfId>,<mtu>,<addrtype>,<addr1>[,<addr2>]`
 (so the modem hands out the transIntfId here too). The classic `AT+CGDCONT`/`AT+CGACT` route
-that `walpad-modem` uses is not what the RIL sends, but it clearly makes the modem create the PDN
+that `cyore-modem` uses is not what the RIL sends, but it clearly makes the modem create the PDN
 and the `+EIF ifup` URC. The table layout of `AT+EAPNSET` is the least certain part (the meaning
 of its second integer is deduced from the `"ims",1/2` literals, not proven).
 
@@ -131,7 +131,7 @@ valid md/index, then `netif_carrier_on` and `netif_tx_start_all_queues`. `ccmni_
 "ccmni0..3" strings are libccci_util's table of device names, not a ccmni setup. `netdagent` only
 does tc/iptables for `ccmni0..2` (throttling, firewall) and no bring-up.
 
-## The recovered sequence (what `walpad-modem data on` now does)
+## The recovered sequence (what `cyore-modem data on` now does)
 
 All on the AT channels of the gsm0710muxd (`/dev/radio/*`):
 
@@ -147,7 +147,7 @@ All on the AT channels of the gsm0710muxd (`/dev/radio/*`):
 | 7 | host | hook: `ip link set ccmniN down; addr flush; link set up; addr add <ip>/32; mtu; route default dev ccmniN metric 500`, N = id % 100 | E3 E4 |
 | 8 | pttynwcmd | `AT+EIF=<id>, "ifst", "up", <type>` | E5 |
 
-`walpad-modem data off`: `AT+EIF=<id>, "ifst", "down", <type>`, hook `down`, `AT+CGACT=0,1`.
+`cyore-modem data off`: `AT+EIF=<id>, "ifst", "down", <type>`, hook `down`, `AT+CGACT=0,1`.
 
 No ifup URC within 8 s: the id 302 seen on this device is assumed (logged as unverified).
 Without `pttynwcmd`, the `AT+EIF` lines go to `pttycmd1`. The confirmation failing does not
@@ -170,13 +170,13 @@ implemented (low confidence on the `AT+EAPNSET` table syntax).
 
 ## Device experiment list (SSH, safe order, nothing flashes or erases)
 
-Pre: `cat /sys/kernel/ccci/lk_md` must say `Enabled` (reboot normally otherwise); `walpad-modem
+Pre: `cat /sys/kernel/ccci/lk_md` must say `Enabled` (reboot normally otherwise); `cyore-modem
 status`; the SIM registered (`AT+CEREG?` on `/dev/radio/pttycmd1`). `ls /dev/radio` must list
 `pttynwcmd` and `pttynwurc`. All experiments with `busybox stty -F <dev> raw -echo` and
-`busybox cat`/`printf '..\r'`; one opener per channel at a time, so stop `walpad-core`'s modem
-poll first (`walpad-ctl` pause, or stop the core) before using the AT channels by hand.
+`busybox cat`/`printf '..\r'`; one opener per channel at a time, so stop `cyore-core`'s modem
+poll first (`cyore-ctl` pause, or stop the core) before using the AT channels by hand.
 
-1. Does the deployed script work? `walpad-modem data on; echo rc=$?; ip -s link show; cat /run/walpad/nwurc.log`
+1. Does the deployed script work? `cyore-modem data on; echo rc=$?; ip -s link show; cat /run/cyore/nwurc.log`
    then `ping -c3 -I ccmni2 1.1.1.1` and `ip -s link show ccmni2` (rx_packets must grow).
    Check the log: `[modem] data on: transIntfId 302 -> ccmni2`, `interface confirmed`.
 2. If rx stays 0 and the log says "did not accept": run by hand on the netagent channel
@@ -197,9 +197,9 @@ poll first (`walpad-ctl` pause, or stop the core) before using the AT channels b
    `AT+EAPNLOCK=0`, then `AT+EAPNACT=1,"gpinternet","default",<n>` (n = 0, then 1, then the number the
    `+EAPNSET:` reply printed). Expect `+CGEV: ME PDN ACT <aid>` and an `+EIF ... ifup` with another id;
    then repeat the confirmation with that id. Needs `AT+EGDCONT`-free state: `AT+CGACT=0,1` first.
-5. Run the real RIL as an oracle (read-only for the modem NV, same method as `walpad-gps`): start
+5. Run the real RIL as an oracle (read-only for the modem NV, same method as `cyore-gps`): start
    `mtkfusionrild` through the linker with the property shim, and watch
-   `/var/log/walpad-android.log` for `NetAgentService`/`NetAgent_IO` lines
+   `/var/log/cyore-android.log` for `NetAgentService`/`NetAgent_IO` lines
    (`AT> AT+EIF=302, "ifst", "up", 1`, `AT< OK`). Most expensive, only if 2-4 fail, because the
    RIL then also wants a Java/binder side to trigger a data call.
 6. Dump what the modem thinks: `AT+CGDCONT?`, `AT+CGACT?`, `AT+EPDN=1,"addr"`,

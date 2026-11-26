@@ -16,7 +16,7 @@ grep -q ' /mnt/vps ' /proc/mounts \
     || { echo "refusing: source is not an Alpine root"; exit 1; }
 
 echo "Formatting $DEV (userdata) as ext4..."
-mke2fs -F -L walpad-vps -m 1 "$DEV"
+mke2fs -F -L cyore-vps -m 1 "$DEV"
 mkdir -p "$NEW"
 mount -t ext4 "$DEV" "$NEW"
 

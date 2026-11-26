@@ -16,10 +16,10 @@ remote=$(ssh -F /dev/null -o BatchMode=yes "root@$IP" '
     daemon=stopped
     [ -S /mnt/vps/run/docker.sock ] && daemon=running
     native=missing
-    [ -x /mnt/vps/opt/walpad/services ] && native=installed
+    [ -x /mnt/vps/opt/cyore/services ] && native=installed
     caddy=stopped
-    [ -s /mnt/vps/run/walpad-services/caddy.pid ] && \
-        kill -0 $(cat /mnt/vps/run/walpad-services/caddy.pid) 2>/dev/null && caddy=running
+    [ -s /mnt/vps/run/cyore-services/caddy.pid ] && \
+        kill -0 $(cat /mnt/vps/run/cyore-services/caddy.pid) 2>/dev/null && caddy=running
     printf "alpine=%s\ndocker=%s\ndevices=%s\ndaemon=%s\nnative=%s\ncaddy=%s\n" \
         "$alpine" "$docker" "$devices" "$daemon" "$native" "$caddy"
 ')
@@ -32,7 +32,7 @@ daemon=$(value daemon)
 native=$(value native)
 caddy=$(value caddy)
 
-echo "WalPad VPS stage report ($IP)"
+echo "Cyore VPS stage report ($IP)"
 echo "  1. Persistent WiFi + SSH       COMPLETE"
 echo "  2. Internal persistent Alpine  $([ "$alpine" != missing ] && echo "COMPLETE ($alpine)" || echo BLOCKED)"
 echo "  3. Docker + Compose packages   $([ "$docker" = installed ] && echo COMPLETE || echo PENDING)"

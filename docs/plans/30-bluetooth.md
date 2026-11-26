@@ -1,20 +1,20 @@
 # Bluetooth with BlueZ (2026-11-10)
 
-Status: HCI level verified on the tablet (hci0 UP RUNNING, `bluetoothctl power on` / `scan on` start). Boot start, core module and UI built and host-tested (2026-11-10); no remote device was found in a scan yet.  2026-11-11: the vendor start-up sequence that Android sends (static analysis of `libbluetooth_mtk.so`, below) is now implemented in `walpad-btbridge` (`init.rs`) and sent before hci0 exists; **untested on the device**, see "Device experiments".
+Status: HCI level verified on the tablet (hci0 UP RUNNING, `bluetoothctl power on` / `scan on` start). Boot start, core module and UI built and host-tested (2026-11-10); no remote device was found in a scan yet.  2026-11-11: the vendor start-up sequence that Android sends (static analysis of `libbluetooth_mtk.so`, below) is now implemented in `cyore-btbridge` (`init.rs`) and sent before hci0 exists; **untested on the device**, see "Device experiments".
 
 ## How it fits together
 
 ```
 BlueZ (bluetoothd, bluetoothctl)  <-mgmt/HCI socket->  hci0
 hci0  <- hci_vhci.ko (/dev/vhci, one packet per read/write; our build for 4.19.127)
-      <- walpad-btbridge (re-frames the H:4 stream, logs counters only)
+      <- cyore-btbridge (re-frames the H:4 stream, logs counters only)
       <- /dev/stpbt (vendor bt_drv.ko, char major 192; open = BT power on, close = off)
-      <- wmt_drv.ko / STP / CONNSYS firmware (already up for Wi-Fi via walpad-wifi)
+      <- wmt_drv.ko / STP / CONNSYS firmware (already up for Wi-Fi via cyore-wifi)
 ```
 
-`walpad-bluetooth start|stop|restart|status` (config/rootfs/usr/local/sbin) runs the chain.  `walpad-init`
-starts it at boot after `walpad-wifi` (background subshell, log `/var/log/walpad-bluetooth.log`) unless
-`/var/lib/walpad/bluetooth-enabled` is `0`.  `start` is idempotent.  walpad-core drives BlueZ through
+`cyore-bluetooth start|stop|restart|status` (config/rootfs/usr/local/sbin) runs the chain.  `cyore-init`
+starts it at boot after `cyore-wifi` (background subshell, log `/var/log/cyore-bluetooth.log`) unless
+`/var/lib/cyore/bluetooth-enabled` is `0`.  `start` is idempotent.  cyore-core drives BlueZ through
 `bluetoothctl` and exposes it in the UI: see `docs/rust/CONTRACTS.md` (Bluetooth) and `docs/rust/UI.md`.
 
 ## /dev/stpbt protocol (from `drivers/misc/mediatek/connectivity/bt/mt66xx/wmt/stp_chrdev_bt.c`, matching the strings of the shipped `/vendor/lib/modules/bt_drv.ko`)
@@ -105,12 +105,12 @@ mapping chip 0x6765 -> `connac` rests on the jump-table and GOT/APS2 decodes (bo
 cross-checked with the 6632/6628/6630 slots): about 90 %.  The kernel side (wmt_drv) may add its own
 patch download and calibration at `open()`, which is invisible statically.
 
-**Implementation.**  `walpad-btbridge` (`crates/walpad-btbridge/src/init.rs`) sends exactly this after
+**Implementation.**  `cyore-btbridge` (`crates/cyore-btbridge/src/init.rs`) sends exactly this after
 `/dev/stpbt` is open and before `hciN` exists: 2 s per reply, stop at the first timeout, skip status
 0x01/0x11 (unknown command / unsupported), count other failures and carry on.  Address: `--bdaddr`
-(`BDADDR=` in `/etc/walpad/bluetooth.conf`) > nvdata copy (`/var/lib/walpad/bt-nvram.bin`, copied once by
-`walpad-bluetooth` from a read-only, no-journal mount of the nvdata partition) > random address kept in
-`/var/lib/walpad/bt-addr` (locally administered, mode 0600, generated once).  Logs carry only step
+(`BDADDR=` in `/etc/cyore/bluetooth.conf`) > nvdata copy (`/var/lib/cyore/bt-nvram.bin`, copied once by
+`cyore-bluetooth` from a read-only, no-journal mount of the nvdata partition) > random address kept in
+`/var/lib/cyore/bt-addr` (locally administered, mode 0600, generated once).  Logs carry only step
 names, opcodes, counters and an address tail (`xx:xx:xx:xx:62:30`); stats keys `init_ok`, `init_skipped`,
 `init_failed`.  `INIT=0` in the conf (or `--no-init`) turns the sequence off.
 
@@ -142,17 +142,17 @@ Run in this order over SSH; stop at the first unexpected result and send the out
 0. Host: build and copy (the current flashed image has none of this):
    ```
    scripts/build_bt_module.sh          # -> build/bt/hci_vhci.ko
-   scripts/build_rust.sh               # -> build/rust/aarch64/walpad-btbridge
+   scripts/build_rust.sh               # -> build/rust/aarch64/cyore-btbridge
    T=root@<tablet-ip>
    ssh $T mkdir -p /usr/local/lib/modules
    scp build/bt/hci_vhci.ko $T:/usr/local/lib/modules/
-   scp build/rust/aarch64/walpad-btbridge $T:/usr/local/bin/
-   scp config/rootfs/usr/local/sbin/walpad-bluetooth $T:/usr/local/sbin/
+   scp build/rust/aarch64/cyore-btbridge $T:/usr/local/bin/
+   scp config/rootfs/usr/local/sbin/cyore-bluetooth $T:/usr/local/sbin/
    ```
 1. Preconditions (Wi-Fi must be up: it owns the CONNSYS stack):
    ```
    uname -r                                   # 4.19.127
-   cat /run/walpad/wifi-state; grep -E '^(wmt|bt_drv|hci_vhci)' /proc/modules; ls -l /dev/stpwmt
+   cat /run/cyore/wifi-state; grep -E '^(wmt|bt_drv|hci_vhci)' /proc/modules; ls -l /dev/stpwmt
    ```
 2. Packages (Wi-Fi needed):
    ```
@@ -172,18 +172,18 @@ Run in this order over SSH; stop at the first unexpected result and send the out
    (`disagrees about version of symbol ...` / `version magic ...` / `Unknown symbol ...`).
 5. Whole chain:
    ```
-   walpad-bluetooth start; echo rc=$?
-   tail -20 /var/log/walpad-btbridge.log
-   dmesg | grep -E 'MTK-BT|Bluetooth|WALPAD-BT' | tail -20
+   cyore-bluetooth start; echo rc=$?
+   tail -20 /var/log/cyore-btbridge.log
+   dmesg | grep -E 'MTK-BT|Bluetooth|CYORE-BT' | tail -20
    ```
    Expect `WMT turn on BT OK!`, `STP is ready!`, bridge `hci0 created; bridging`.
    If `open /dev/stpbt` hangs or fails, stop here (a failed WMT power-on may need a reboot).
 6. Controller:
    ```
    hciconfig -a hci0          # UP RUNNING, BD Address not 00:00:00:00:00:00, Manufacturer: MediaTek
-   walpad-bluetooth status    # stats: dropped_bytes=0, rejected_host_packets=0
+   cyore-bluetooth status    # stats: dropped_bytes=0, rejected_host_packets=0
    ```
-   If `hciconfig hci0 up` fails: `cat /run/walpad/btbridge.stats` (patched_replies), and, if
+   If `hciconfig hci0 up` fails: `cat /run/cyore/btbridge.stats` (patched_replies), and, if
    available, `btmon` output while running `hciconfig hci0 up` again.
 7. BlueZ:
    ```
@@ -194,22 +194,22 @@ Run in this order over SSH; stop at the first unexpected result and send the out
    Then try pairing a phone or a keyboard (`bluetoothctl pair/trust/connect <addr>`).
 8. Teardown and Wi-Fi check:
    ```
-   walpad-bluetooth stop; dmesg | grep MTK-BT | tail -3     # WMT turn off BT OK!
+   cyore-bluetooth stop; dmesg | grep MTK-BT | tail -3     # WMT turn off BT OK!
    ping -c 3 1.1.1.1                                         # Wi-Fi unaffected
    ```
    `stop` never unloads `bt_drv`/`wmt_drv` (rmmod wmt_drv deadlocks the kernel).
 
-Rollback: `walpad-bluetooth stop`; delete the three copied files.  Nothing touches partitions or
+Rollback: `cyore-bluetooth stop`; delete the three copied files.  Nothing touches partitions or
 the boot image.
 
 ## Device experiments for "no device found" (2026-11-11, not run yet)
 
-Safe order, over SSH, each step reversible with `walpad-bluetooth restart`; stop at the first surprise
+Safe order, over SSH, each step reversible with `cyore-bluetooth restart`; stop at the first surprise
 and send the output.  Put a phone 30 cm away with Bluetooth on and its "visible" screen open (and
 earbuds in pairing mode if available).
 
-1. Deploy `walpad-btbridge` + `walpad-bluetooth`, `walpad-bluetooth restart`.  In
-   `/var/log/walpad-btbridge.log` expect `BD address xx:xx:xx:xx:62:30 from nvdata`, five `init ... ok`
+1. Deploy `cyore-btbridge` + `cyore-bluetooth`, `cyore-bluetooth restart`.  In
+   `/var/log/cyore-btbridge.log` expect `BD address xx:xx:xx:xx:62:30 from nvdata`, five `init ... ok`
    lines and `init done: 5 ok, 0 skipped, 0 failed, 0 timed out`.  `dmesg | grep -i 'MTK-BT'` should show
    the writes without an ASSERT.  `skipped`/`failed` lines name the vendor opcode the firmware rejects.
 2. Baseline scan: `hciconfig hci0 up; hcitool -i hci0 scan --flush-cache` (BR/EDR, 10 s) and
@@ -222,11 +222,11 @@ earbuds in pairing mode if available).
    Features).  A controller that answers but hears nothing points at RF, one that does not answer at the
    transport.
 4. Wi-Fi coexistence (shared 2.4 GHz antenna; Wi-Fi is on 5 GHz "Loff 5g"): `iw dev wlan0 disconnect` or
-   stop walpad-wifi traffic, repeat step 2.  If devices appear, Wi-Fi/BT arbitration (PTA, the `coex_*` keys
+   stop cyore-wifi traffic, repeat step 2.  If devices appear, Wi-Fi/BT arbitration (PTA, the `coex_*` keys
    in `BT_FW.cfg`, the 0xFC22 `Coex_Performance_Adjust` of the older scripts) is the cause.  Then the reverse:
    Wi-Fi connected on 2.4 GHz versus 5 GHz.
 5. Sequence variants, one change per run (`hcitool -i hci0 cmd 0x3f <ocf> ...` works while the bridge runs):
-   (a) `INIT=0` in `/etc/walpad/bluetooth.conf` for the old behaviour; (b) re-send `FC93` as `00` * 16 (an
+   (a) `INIT=0` in `/etc/cyore/bluetooth.conf` for the old behaviour; (b) re-send `FC93` as `00` * 16 (an
    all-`ff` offset may be read as a large negative dB value) or never send it; (c) send the optional
    `0xFCC5` PIP entry; (d) reset first.
 6. LE scan parameters: `hcitool cmd 0x08 0x000b 01 10 00 10 00 00 00` (active, 10 ms/10 ms, public own

@@ -7,14 +7,14 @@
 
 ## 3. ACDK helper + camera app
 - [x] 3.1 Recover ACDK_CMD_* numbers and ACDK_PREVIEW_STRUCT / ACDK_CAPTURE_STRUCT from factory's call sites (docs/plans/31-camera-acdk.md, with addresses and confidence)
-- [x] 3.2 `camacdk` (tools/camacdk, bionic aarch64, freestanding) and `walpad-camera` (start|stop|capture|preview|list|status), image install, host tests in tests/shell/run.sh
-- [ ] 3.3 Rust camera app (apps.json id `camera`), host checks pass; shutter calls `walpad-camera capture`, saves under /root/Pictures
+- [x] 3.2 `camacdk` (tools/camacdk, bionic aarch64, freestanding) and `cyore-camera` (start|stop|capture|preview|list|status), image install, host tests in tests/shell/run.sh
+- [ ] 3.3 Rust camera app (apps.json id `camera`), host checks pass; shutter calls `cyore-camera capture`, saves under /root/Pictures
 
 ## 4. Device bring-up of the helper (docs/plans/31-camera-acdk.md section 9)
-- [ ] 4.1 `walpad-camera start`: binderfs, vndservicemanager, selinuxfs, VNDK apex, props
-- [ ] 4.2 `walpad-camera list`: libacdk loads, main and/or sub sensor opens (`MDK_OpenBypass(4)` fake surface view)
-- [ ] 4.3 `walpad-camera capture main /root/x.jpg`, copy to the host and look at it; then `sub`
-- [ ] 4.4 `walpad-camera preview main /root/prv 5` (least certain: relies on the libacdk preview dump)
+- [ ] 4.1 `cyore-camera start`: binderfs, vndservicemanager, selinuxfs, VNDK apex, props
+- [ ] 4.2 `cyore-camera list`: libacdk loads, main and/or sub sensor opens (`MDK_OpenBypass(4)` fake surface view)
+- [ ] 4.3 `cyore-camera capture main /root/x.jpg`, copy to the host and look at it; then `sub`
+- [ ] 4.4 `cyore-camera preview main /root/prv 5` (least certain: relies on the libacdk preview dump)
 - [ ] 4.5 Fix what the device shows (crt entry point, `CAMACDK_BYPASS=0`, NVRAM/calibration files, missing /dev nodes); update docs/31 section 8
 
 ## 5. Fallbacks

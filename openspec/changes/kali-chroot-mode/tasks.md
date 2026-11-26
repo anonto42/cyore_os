@@ -1,5 +1,5 @@
 ## 1. Host
-- [ ] 1.1 Shell tests for walpad-kali with a fake rootfs (mount order, checksum refusal, unmount idempotence)
+- [ ] 1.1 Shell tests for cyore-kali with a fake rootfs (mount order, checksum refusal, unmount idempotence)
 - [ ] 1.2 Catalogue/apps.json entry validation
 - [ ] 1.3 `scripts/check.sh` passes
 

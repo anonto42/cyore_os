@@ -1,11 +1,11 @@
-# WalPad Shell UI spec: line-art theme (v2, 2026-11-10; changes go through the owner)
+# Cyore Shell UI spec: line-art theme (v2, 2026-11-10; changes go through the owner)
 
 The owner's design (HTML mock-up) translated to the native renderer (tiny-skia + fontdue, DejaVu).
 One charcoal theme, white line-art controls, a sidebar dock on the left, a header with the clock and
 a quick-settings pill, and a faint iced-coffee watermark behind the main area. Touch only: the
 pressed state replaces hover. Reboot returns to Home; leaving a subpage returns to its screen.
 
-## Colour tokens (crates/walpad-ui/src/tokens.rs)
+## Colour tokens (crates/cyore-ui/src/tokens.rs)
 Background `#393E46` + the coffee wallpaper. "White at N %" stroke/text colours are pre-blended over
 the background at compile time (`white(pct)`): opaque writes. Surfaces get a translucent dark fill
 (`Tint`, owner request 2026-11-10) drawn with real alpha blending over whatever is beneath (the
@@ -48,7 +48,7 @@ Logs/IPs DejaVu Sans Mono 15.
 ## Shape (2026-11-12 boxy restyle)
 Spacing 4 8 12 16 24 32 48. Zero border radius (`RADIUS = 0`, `RADIUS_CARD = 0`, `RADIUS_ICON = 0`) and zero 4-sided box outlines (`rrect_stroke`) across all components: app icons, dropdowns/popovers, cards, buttons, toggles, sliders, segmented controls, keyboard keys, tabs, pills, chips, and badges are sharp `0 px` rectangular boxes. Visual hierarchy and state separation use surface contrast (`SURFACE` vs `SURFACE_STRONG`), `1 px` full-width hairline `DIVIDER` lines, and `2–3 px` accent/tone indicator bars (left bar for active sidebar/status chips/toasts/banners, bottom bar for buttons/text fields/selected segments/tabs). No unnecessary UI gaps (`PAGE_MARGIN = 0`, popovers dock flush against header/sidebar/screen edges with opaque `SURFACE_STRONG.over(BG)` fill, and dock/wmbar/segmented controls use full-height flush cells separated by `1 px` dividers). Touch target >= 56x56; rows 64 (Wi-Fi 72); buttons 56 high. Icons: 24 px grid, 2 px strokes (28 px in 64 boxes).
 
-## Frame (crates/walpad-ui/src/layout.rs)
+## Frame (crates/cyore-ui/src/layout.rs)
 | Region | Portrait 800x1280 | Landscape 1280x800 |
 |---|---|---|
 | Sidebar | x 0-96, full height, right edge 1 px DIVIDER | same |
@@ -200,7 +200,7 @@ is the app list); `Target::Nav(1)` is the Apps-panel toggle.
   Esc Tab 1-0 / q-p Backspace / Ctrl a-l Enter / Shift z-m . Up / / ?123, minimise, space,
   Left Down Right (symbols layer: ! @ # ... and < > ` ~ \ ; : ' " , ?). Shift and Ctrl are
   one-shot. Dynamic (owner request 2026-11-10, `ime.rs`): the shell is the XIM input method
-  (`@im=walpad`); it appears 150 ms after a text input gets the focus (Firefox URL bar and fields,
+  (`@im=cyore`); it appears 150 ms after a text input gets the focus (Firefox URL bar and fields,
   GTK entries, the st window) if the focus stayed, and goes away 250 ms after the focus left every
   input (moving between two fields does not flicker). It is not shown just because an app is open.
   The minimise key hides it until the next focus-in; the dock Keyboard button and the core's
@@ -224,7 +224,7 @@ is the app list); `Target::Nav(1)` is the Apps-panel toggle.
   released within 300 ms = left click at the cursor where the touch began (jitter is undone); held
   >= 500 ms within 20 px = right click (the core bridge's 150 ms lift delay is subtracted); buttons
   act on release over the same button. Our own cursor: a SHAPE-d override-redirect arrow window
-  (WM_CLASS `walpad-cursor`, 24x38, empty input region so clicks pass through) follows the virtual
+  (WM_CLASS `cyore-cursor`, 24x38, empty input region so clicks pass through) follows the virtual
   cursor while the pad is open (the Xvfb cursor may not reach the panel); without the SHAPE
   extension the pad works without it. The core's touch bridge moves the real pointer to the finger, so after every pad event
   the shell puts it back on the virtual cursor with an XTEST motion (echoes of those warps are
@@ -233,14 +233,14 @@ is the app list); `Target::Nav(1)` is the Apps-panel toggle.
   opening. Only the mini-map is repainted while the cursor moves.
 
 ## Window bar and Windows mode (owner request 2026-11-11, `wmbar.rs`, `windows_ui.rs`)
-- Settings > Input ends with the button "Windows: Single|Split|Free (tap to change)"; in Split two more buttons: "Split sizes: 1/2 + 1/2 | 1/3 + 2/3 | 2/3 + 1/3" (cycle) and "Swap the two sides". They send `layout` (CONTRACTS.md); the shell reads the saved mode from `/etc/walpad/shell.json`.
-- Window bar: a 48 px strip (WM_CLASS `walpad-wmbar`, override-redirect, WM_HINTS input=false so the terminal keeps the keyboard focus and the system keyboard keeps typing into it) at the top of the visible area, with a managed 1x1 `walpad-wmbar-strut` window carrying a 48 px top strut. It is up while an app window is in front and either that app allows several windows (apps.json `max_instances` > 1: terminal, Kali) or the mode is Free; never over the shell's own screens.
+- Settings > Input ends with the button "Windows: Single|Split|Free (tap to change)"; in Split two more buttons: "Split sizes: 1/2 + 1/2 | 1/3 + 2/3 | 2/3 + 1/3" (cycle) and "Swap the two sides". They send `layout` (CONTRACTS.md); the shell reads the saved mode from `/etc/cyore/shell.json`.
+- Window bar: a 48 px strip (WM_CLASS `cyore-wmbar`, override-redirect, WM_HINTS input=false so the terminal keeps the keyboard focus and the system keyboard keeps typing into it) at the top of the visible area, with a managed 1x1 `cyore-wmbar-strut` window carrying a 48 px top strut. It is up while an app window is in front and either that app allows several windows (apps.json `max_instances` > 1: terminal, Kali) or the mode is Free; never over the shell's own screens.
   - Tabs (multi-window apps): one rounded tab per window of the app (all windows with its `wm_class`, by window id), label "Terminal N" (just "N" when the tabs are narrower than 120 px, at 6 tabs in portrait), the window in front outlined; tap = `focus_window`, the x at the right end of a tab = `close_window` (only that window), "+" = `new_instance` (hidden at the limit).
-  - Free mode: the empty part of the bar is the title bar: drag = move the window in front (`window_rect`, at most every 70 ms, clamped by the shell like the core does, plus a final one on release); five snap buttons at the right end (left, right, top, bottom, full) send `snap`. A 56 px grip (`walpad-wmgrip`) sits in the bottom-right corner of the window in front: drag = resize (minimum 320x240, never past the work area).
+  - Free mode: the empty part of the bar is the title bar: drag = move the window in front (`window_rect`, at most every 70 ms, clamped by the shell like the core does, plus a final one on release); five snap buttons at the right end (left, right, top, bottom, full) send `snap`. A 56 px grip (`cyore-wmgrip`) sits in the bottom-right corner of the window in front: drag = resize (minimum 320x240, never past the work area).
   - The bar follows `_NET_ACTIVE_WINDOW` / `_NET_CLIENT_LIST` changes and refreshes every 500 ms while an app is in front. Goldens: `wmbar_*.png`.
 
 ## Lock screen (owner request 2026-11-10, `lock_screen.rs` / `lock_window.rs`)
-Own window above everything (see CONTRACTS "Screen lock"), charcoal BG. Clock 88 px with the date under it, a prompt line ("Enter PIN", "Wrong PIN. 2 tries left", "Try again in 27 s" in danger). PIN: dots row (at least 4 slots, filled per digit) and a 3x4 pad of 128x96 keys with backspace and a check mark (portrait: stacked, landscape: clock left, pad right); the pad is dimmed and dead during a countdown. Password: field with show/hide above the shell's on-screen keyboard and an Unlock button. Pattern: 3x3 dots, drag, release submits (at least 4 dots; a jumped-over dot is included). Goldens `lock_*`. Settings > Security: Screen lock state, Set a PIN / Set a password (type twice), Change / Remove (current secret first), Lock now, Lock after screen off (cycles Immediately, 30 s, 1 min, 5 min, 15 min, 30 min), and a note that the USB recovery shell is not protected. A pattern lock is changed with `walpad-ctl lock-set` over SSH.
+Own window above everything (see CONTRACTS "Screen lock"), charcoal BG. Clock 88 px with the date under it, a prompt line ("Enter PIN", "Wrong PIN. 2 tries left", "Try again in 27 s" in danger). PIN: dots row (at least 4 slots, filled per digit) and a 3x4 pad of 128x96 keys with backspace and a check mark (portrait: stacked, landscape: clock left, pad right); the pad is dimmed and dead during a countdown. Password: field with show/hide above the shell's on-screen keyboard and an Unlock button. Pattern: 3x3 dots, drag, release submits (at least 4 dots; a jumped-over dot is included). Goldens `lock_*`. Settings > Security: Screen lock state, Set a PIN / Set a password (type twice), Change / Remove (current secret first), Lock now, Lock after screen off (cycles Immediately, 30 s, 1 min, 5 min, 15 min, 30 min), and a note that the USB recovery shell is not protected. A pattern lock is changed with `cyore-ctl lock-set` over SSH.
 
 ## Components and states
 Outline box / icon box / round button (rest, active, pressed); Button primary (2 px white outline),
@@ -274,7 +274,7 @@ in the power menu.
 ## Touch gestures and editing (owner request 2026-11-10: "think like a mobile device")
 - **Gestures** (core, `logic/gesture.rs`; parameters in CONTRACTS touch.json): tap = left click at the touch point (sent when the lift is detected, no other delay); drag > 12 px = scroll, wheel button per 48 px of travel (finger down = wheel up 4, up = 5, finger right = 6, left = 7; axis locked when the first move is 2:1 dominant), clicks capped at 8 per call; release speed >= 0.25 px/ms continues as a fling decaying (tau 150 ms) over 400 ms, speed capped at 3 px/ms; a touch during a fling stops it and does not click; hold 500 ms within 10 px then lift = a double click at the touch point (word select, like Android's long-press-to-select, owner report 2026-11-13, change long-press-selects-text; was a right click before, traded away by the owner's own choice); hold then drag = button 1 pressed at the touch point, released at the lift (text selection); a second tap within 450 ms and 40 px is snapped onto the first click (double / triple click); two fingers = pinch as Ctrl + wheel (apart = up = zoom in) one click per 40 px, only when the panel reports two contacts (unverified on the hardware).
 - **Modes**: per app `touch` in apps.json (scroll default; terminal = mouse so a drag selects). Shell windows are always mouse, so the sidebar, dock, keyboard, mouse pad, popovers, toolbar and list work as before.
-- **Selection toolbar** (`walpad-seltools`, 52 px, 96 px buttons: Cut Copy Paste Select all Undo = Ctrl+X/C/V/A/Z through XTEST): left margin, 8 px above the keyboard / mouse pad / screen edge (the dock handle is at the right end). Shown while a text input has the XIM focus, and for 10 s after PRIMARY changed owner (a selection); hidden at Home, while the dock strip is out, after an action. A terminal in front gets only Copy (copies PRIMARY into the clipboard: Ctrl+C would interrupt) and Paste (Ctrl+Shift+V). Never takes the focus.
+- **Selection toolbar** (`cyore-seltools`, 52 px, 96 px buttons: Cut Copy Paste Select all Undo = Ctrl+X/C/V/A/Z through XTEST): left margin, 8 px above the keyboard / mouse pad / screen edge (the dock handle is at the right end). Shown while a text input has the XIM focus, and for 10 s after PRIMARY changed owner (a selection); hidden at Home, while the dock strip is out, after an action. A terminal in front gets only Copy (copies PRIMARY into the clipboard: Ctrl+C would interrupt) and Paste (Ctrl+Shift+V). Never takes the focus.
 - **Clipboard** (Apps panel > Tools > Clipboard): list of the last 10 text entries (520 wide, 56 px rows, Clear, close; closes after 15 s); a tap pastes the entry (it becomes the clipboard, then Ctrl+V / Ctrl+Shift+V). The keeper keeps copied text alive after the source app closes. Text only, <= 64 KiB, never logged; a selection is not copied until Copy.
 - **System keyboard**: bottom row is now ?123, hide, Alt (one-shot), space, Paste (Ctrl+V, Ctrl+Shift+V in a terminal), arrows; Ctrl, Esc, Tab, arrows as before.
-- **Pointer**: the X cursor is hidden (XFixes HideCursor in the shell, plus a blank root cursor in the session): no pointer under the finger in normal use, including apps' own cursors (Firefox); while the mouse pad is open its `walpad-cursor` marker is the only cursor.
+- **Pointer**: the X cursor is hidden (XFixes HideCursor in the shell, plus a blank root cursor in the session): no pointer under the finger in normal use, including apps' own cursors (Firefox); while the mouse pad is open its `cyore-cursor` marker is the only cursor.

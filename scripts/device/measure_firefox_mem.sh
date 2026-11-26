@@ -5,7 +5,7 @@
 #   RSS of all firefox processes (sum of VmRSS of the launched process and its descendants), MemAvailable, swap used.
 #   A defaults, no zram      B defaults + zram      C low-memory prefs, no zram      D low-memory prefs + zram
 # Changes made (all undone on exit, also on Ctrl-C): a temporary zram swap device (only if /dev/zram0 is unused
-# and no swap is active), temp profiles and pages under /tmp/walpad-ffmem.*.  Nothing in /etc or the image is touched.
+# and no swap is active), temp profiles and pages under /tmp/cyore-ffmem.*.  Nothing in /etc or the image is touched.
 # Refuses to run while another firefox is running (it would disturb the numbers and the UI) unless ALLOW_RUNNING=1.
 # Env: WAIT=40 (seconds to settle per configuration), ZRAM_MB=512, ZRAM_ALGO=lz4 (falls back to the default).
 # URLs given as arguments replace the generated local pages (they need Wi-Fi).  The generated pages are a synthetic
@@ -14,7 +14,7 @@ WAIT=${WAIT:-40}
 ZRAM_MB=${ZRAM_MB:-512}
 ZRAM_ALGO=${ZRAM_ALGO:-lz4}
 FF=${FIREFOX:-firefox-esr}
-T=$(mktemp -d /tmp/walpad-ffmem.XXXXXX) || exit 2
+T=$(mktemp -d /tmp/cyore-ffmem.XXXXXX) || exit 2
 FFPID=""; ZRAM_ON=0
 
 command -v "$FF" >/dev/null 2>&1 || { echo "$FF not found"; exit 2; }

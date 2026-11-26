@@ -1,0 +1,148 @@
+#!/bin/sh
+# Cyore system init.  Runs INSIDE a chroot started by the boot ramdisk (which stays PID 1), so a
+# bug here can never panic the kernel.  /dev /proc /sys are bind mounts of the ramdisk's.
+export PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+export HOME=/root
+klog() { echo "CYORE: $*" > /dev/kmsg 2>/dev/null; }
+klog "cyore-init started"
+
+/bin/busybox --install -s 2>/dev/null
+[ -x /usr/local/bin/cyore-ctl ] && ln -sfn /usr/local/bin/cyore-ctl /usr/local/bin/timeout
+hostname cyore 2>/dev/null
+hwclock -s -u 2>/dev/null   # system time from the RTC (kept right by the network sync in cyore-wifi)
+# Rename walpad -> cyore (owner request 2026-11-26).  Carry the saved state of a tablet that ran
+# under the old name over once, before anything reads it (Wi-Fi/hotspot/volume/switch settings).
+# Kept old names, both frozen: the boot ramdisk starts /sbin/walpad-init (a link to this file) and
+# waits for /run/walpad-ok; the CONNSYS block of cyore-wifi writes /run/walpad/wifi-state, so
+# /run/walpad is a link to /run/cyore.
+for d in /etc /var/lib; do
+  [ -d $d/walpad ] && [ ! -L $d/walpad ] || continue
+  if [ -d $d/cyore ]; then cp -an $d/walpad/. $d/cyore/ 2>/dev/null; mv $d/walpad $d/walpad.migrated 2>/dev/null
+  else mv $d/walpad $d/cyore; fi
+  klog "moved $d/walpad to $d/cyore"
+done
+mkdir -p /var/log /var/lib/cyore /run/cyore /tmp/.X11-unix /root/.ssh /etc/dropbear
+ln -sfn cyore /run/walpad
+cyore-logcap    # trim logs left by earlier boots (they live on the ext4 rootfs); then every 5 min below
+chmod 1777 /tmp /tmp/.X11-unix
+ip link set lo up 2>/dev/null
+# Terminals need devpts: the ramdisk bind-mounts its /dev here without the /dev/pts submount, so
+# openpty() failed with ENODEV and st/xterm exited at once.  Mount a devpts instance inside this root.
+mkdir -p /dev/pts
+mountpoint -q /dev/pts || mount -t devpts devpts /dev/pts -o gid=5,mode=620,ptmxmode=666 2>/dev/null || klog "could not mount /dev/pts"
+[ -c /dev/ptmx ] || ln -sf pts/ptmx /dev/ptmx
+# Safe mode (card M9.2): Volume Down held at start.  It is decided FIRST (the key is only held for a few seconds
+# after power-on); SSH and Wi-Fi still start below; the core and the graphical session are skipped and show the rescue UI (padui, from the rootfs) instead.  The
+# marker /run/walpad-ok tells the ramdisk the session is "healthy", so its 150 s fallback does not
+# start a second padui on the same framebuffer.
+SAFE=""
+if cyore-safemode-check; then
+  SAFE=1; klog "SAFE MODE: Volume Down held, not starting the core or the session; padui on the panel"
+  echo "volume-down held at boot" > /run/cyore/safemode; : > /run/walpad-ok
+  ( while :; do padui >> /var/log/padui.log 2>&1; sleep 1; done ) &
+fi
+
+[ -s /etc/resolv.conf ] || printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf
+
+# first boot: grow the filesystem to fill the partition, build the font cache
+if [ ! -f /var/lib/cyore/firstboot-done ]; then
+  klog "first boot: resize2fs + fc-cache"
+  ( resize2fs /dev/mmcblk0p44 > /var/log/resize.log 2>&1 ) &
+  fc-cache -f > /var/log/fc-cache.log 2>&1
+  touch /var/lib/cyore/firstboot-done
+fi
+
+# Android logical partitions inside super (stock Walton Android 11): the Wi-Fi/Bluetooth firmware,
+# kernel modules and the vendor user-space blobs live there.  Offsets from data/super/layout.json.
+SUPER=/dev/mmcblk0p40
+DM=$(grep ' device-mapper$' /proc/misc | tr -s ' ' | cut -d' ' -f1 | tr -d ' ')
+mkdir -p /dev/mapper /system /vendor /product
+[ -c /dev/mapper/control ] || { [ -n "$DM" ] && mknod /dev/mapper/control c 10 $DM; }
+mkdm() {  # name offset-bytes length-bytes mountpoint
+  [ -b /dev/mapper/$1 ] || dmlinear $1 $SUPER $(($2/512)) $(($3/512)) 2>&1 | head -2 | while read l; do klog "dmlinear: $l"; done
+  mountpoint -q $4 || mount -t ext4 -o ro /dev/mapper/$1 $4 2>/dev/null || klog "could not mount $1 at $4"
+}
+if [ -b $SUPER ] && [ -n "$DM" ]; then
+  mkdm system_a  2302672896 1202814976 /system
+  mkdm vendor_a  1996488704 305889280  /vendor
+  mkdm product_a 1048576    1994551296 /product
+else
+  klog "no super / device-mapper: Wi-Fi stack unavailable"
+fi
+
+# Kernel firmware loading (request_firmware: the MediaTek WMT patches, WIFI_RAM_CODE, regulatory.db)
+# runs in kernel threads, and those still have the boot ramdisk as their root: switch_root only changed
+# the root of init and its children.  There /vendor does not exist, so the kernel answered "file not
+# found" (-2) and the radio never powered on.  Bind the firmware folders into that old root, reached
+# through kthreadd's /proc/2/root.  Harmless when the roots are the same (no switch_root).
+if [ -d /vendor/firmware ] && ! [ /proc/2/root/. -ef / ]; then
+  for fwd in /vendor/firmware /lib/firmware; do
+    [ -d $fwd ] || continue
+    mkdir -p /proc/2/root$fwd 2>/dev/null
+    mount --bind $fwd /proc/2/root$fwd 2>/dev/null && klog "firmware: $fwd visible to kernel threads" || klog "firmware: cannot bind $fwd into the boot root"
+  done
+fi
+
+# SSH (keys only; password login disabled)
+[ -f /etc/dropbear/dropbear_ed25519_host_key ] || dropbearkey -t ed25519 -f /etc/dropbear/dropbear_ed25519_host_key > /dev/null 2>&1
+if [ -s /root/.ssh/authorized_keys ]; then
+  chmod 700 /root /root/.ssh; chmod 600 /root/.ssh/authorized_keys
+  dropbear -s -R -E -p 22 >> /var/log/dropbear.log 2>&1
+fi
+
+# Wi-Fi: stack bring-up, association and reconnection (own loop, never blocks the session)
+( cyore-wifi >> /var/log/cyore-wifi.log 2>&1 ) &
+# hotspot stays off unless the owner switches it on: stop any access point Cyore did not start
+# (checked at 30 s, 90 s and 180 s after boot; see cyore-hotspot guard)
+( for t in 30 60 90; do sleep $t; cyore-hotspot guard >/dev/null 2>&1; done ) &
+# Bluetooth (owner request 2026-11-10): only once cyore-wifi has the chip fully up (wlan0 exists):
+# opening /dev/stpbt powers CONNSYS on, and doing that before wmt_launcher serves wedges the chip for
+# the whole boot (no Wi-Fi, no Bluetooth).  Unless the
+# owner's switch (/var/lib/cyore/bluetooth-enabled = 0) is off.  Own subshell, never blocks init.
+if [ -x /usr/local/sbin/cyore-bluetooth ] && [ "$(cat /var/lib/cyore/bluetooth-enabled 2>/dev/null)" != 0 ]; then
+  ( i=0; while ! [ -d /sys/class/net/wlan0 ] && [ "$i" -lt 120 ]; do sleep 1; i=$((i+1)); done
+    if [ -d /sys/class/net/wlan0 ]; then cyore-bluetooth start; else echo "[bt] Wi-Fi stack (wlan0) not up after 120 s, Bluetooth not started"; fi
+  ) >> /var/log/cyore-bluetooth.log 2>&1 &
+fi
+# SD card / USB disks -> /mnt/sd, /mnt/usb/* (own loop: insert and remove while running)
+( cyore-storage >> /var/log/cyore-storage.log 2>&1 ) &
+# MediaTek accdet headset/jack driver, so cyore-core sees plug/unplug (evdev "mt63xx-accdet Headset")
+[ -f /vendor/lib/modules/mt6357-accdet.ko ] && ! grep -q "^mt6357_accdet " /proc/modules && insmod /vendor/lib/modules/mt6357-accdet.ko >> /var/log/cyore-audio.log 2>&1
+cyore-audio >> /var/log/cyore-audio.log 2>&1   # speaker amps on (sound plays via /etc/asound.conf)
+# sound server for Firefox and other apps (PulseAudio system daemon on the safe 44.1 kHz plug; never blocks
+# boot).  `keep` restarts the server or its parec|aplay bridge whenever one is gone, so sound stays available.
+( cyore-sound keep >> /var/log/cyore-sound.log 2>&1 ) &
+
+if [ -z "$SAFE" ]; then
+# Rust core (own restart loop, outside the session so a UI/X crash never stops it).  There is no
+# second implementation in this image: if the core is not usable the session rescues (padui), and
+# if it crashes 3 times in a row cyore-rescue hands the panel to padui.
+RT_DEVICE=$(cyore-runtime CYORE_DEVICE); RT_INPUT=$(cyore-runtime CYORE_INPUT); RT_SHADOW=$(cyore-runtime CYORE_SHADOW)
+if [ "$RT_DEVICE" = rust ] || [ "$RT_INPUT" = rust ] || [ "$RT_SHADOW" = 1 ]; then
+  CORE_ARGS=""; [ "$RT_SHADOW" = 1 ] && CORE_ARGS="--shadow"
+  [ "$RT_DEVICE" = rust ] && CORE_ARGS="$CORE_ARGS --device"; [ "$RT_INPUT" = rust ] && CORE_ARGS="$CORE_ARGS --input"
+  klog "starting cyore-core ($CORE_ARGS) device=$RT_DEVICE input=$RT_INPUT"
+  ( cyore-supervise core --on-fallback "cyore-rescue cyore-core exited 3 times within 10 s" -- cyore-core $CORE_ARGS >> /var/log/cyore-core.log 2>&1 ) &
+fi
+
+# graphical session with automatic restart
+( while true; do cyore-session >> /var/log/cyore-session.log 2>&1; klog "session exited, restarting in 3 s"; sleep 3; done ) &
+
+fi  # SAFE
+
+# Kernel/VM/CPU/eMMC tuning for a smoother UI, browser and audio.  The MTK cpufreq driver keeps one
+# governor per policy, so the schedutil knobs live under policyN/schedutil (the global path is tried
+# too for other kernels).  cyore-core switches the governor on screen off/on, which resets them.
+for d in /sys/devices/system/cpu/cpufreq/schedutil /sys/devices/system/cpu/cpufreq/policy*/schedutil; do
+  [ -w "$d/up_rate_limit_us" ] && echo 500 > "$d/up_rate_limit_us" 2>/dev/null
+  [ -w "$d/down_rate_limit_us" ] && echo 20000 > "$d/down_rate_limit_us" 2>/dev/null
+done
+[ -w /sys/block/mmcblk0/queue/scheduler ] && echo none > /sys/block/mmcblk0/queue/scheduler 2>/dev/null
+[ -w /proc/sys/vm/vfs_cache_pressure ] && echo 50 > /proc/sys/vm/vfs_cache_pressure 2>/dev/null
+[ -w /proc/sys/vm/dirty_background_ratio ] && echo 5 > /proc/sys/vm/dirty_background_ratio 2>/dev/null
+[ -w /proc/sys/vm/dirty_ratio ] && echo 15 > /proc/sys/vm/dirty_ratio 2>/dev/null
+[ -w /proc/sys/vm/swappiness ] && echo 10 > /proc/sys/vm/swappiness 2>/dev/null
+
+klog "cyore-init finished starting services"
+# main loop: log size caps (card M9.1).  Init itself is the keeper, no extra daemon.
+while true; do sleep "${CYORE_LOGCAP_INTERVAL:-300}"; cyore-logcap; done

@@ -6,7 +6,7 @@ Owner request 2026-11-10. Users expect VPN, proxy and private DNS; none exists, 
 
 ## What changes
 
-- `walpad-vpn` script: up/down/status/import for WireGuard (wireguard-go over TUN, wg, wg-quick style) and OpenVPN; configs in /var/lib/walpad/vpn (0700).
+- `cyore-vpn` script: up/down/status/import for WireGuard (wireguard-go over TUN, wg, wg-quick style) and OpenVPN; configs in /var/lib/cyore/vpn (0700).
 - Kill switch with legacy iptables (drop traffic outside the tunnel), DNS override of resolv.conf while connected.
 - Shell: Settings > Network > VPN screen (import from Files, toggle, status), DNS server field, HTTP proxy field (exported to launched apps).
 - Core command `vpn {on,off}`, status field `status.vpn`.

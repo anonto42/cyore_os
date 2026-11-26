@@ -3,14 +3,14 @@
 # Run ON the tablet as root (busybox sh), e.g.:   ssh root@<ip> sh -s < scripts/device/measure_fbmirror.sh
 #   or copy it over and run it.  Takes about 2 x DURATION + 10 s (default 130 s).  Leave the tablet untouched
 #   (no touch, no keys, nothing moving on screen) while it runs.
-# It switches the screen with the device daemon (echo "screen off" > /run/walpad/devd.cmd) and always switches it
+# It switches the screen with the device daemon (echo "screen off" > /run/cyore/devd.cmd) and always switches it
 # back on at the end.  Nothing else is changed.  It prints measured numbers only; it never decides PASS/FAIL.
 # Env: DURATION=60 (seconds per phase), FBMIRROR_PID=<pid> (override pidof), SKIP_SCREEN=1 (do not touch the
 # screen, measure the current state twice; for testing the script off the tablet).
 DURATION=${DURATION:-60}
 SKIP_SCREEN=${SKIP_SCREEN:-0}
-CMD=/run/walpad/devd.cmd
-STATUS=/run/walpad/status.json
+CMD=/run/cyore/devd.cmd
+STATUS=/run/cyore/status.json
 THRESH10=50   # 5.0 % of one core, in tenths of a percent
 
 PID=${FBMIRROR_PID:-$(pidof fbmirror 2>/dev/null | awk '{print $1}')}

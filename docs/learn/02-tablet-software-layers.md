@@ -8,30 +8,30 @@ Your WalPad 8G is a standalone Linux tablet. Here is how its software is stacked
 
 ```text
 +---------------------------------------------------+
-| 4. Apps (Browser, Terminal, Files, Kali, Code)    |  <- /etc/walpad/apps.json
+| 4. Apps (Browser, Terminal, Files, Kali, Code)    |  <- /etc/cyore/apps.json
 +---------------------------------------------------+
-| 3. Display & Touch UI                             |  <- Xvfb + fbmirror + openbox + walpad-shell
+| 3. Display & Touch UI                             |  <- Xvfb + fbmirror + openbox + cyore-shell
 +---------------------------------------------------+
-| 2. Main OS (Alpine Linux 3.24 + walpad-core)      |  <- Runs on userdata (p44)
+| 2. Main OS (Alpine Linux 3.24 + cyore-core)      |  <- Runs on userdata (p44)
 +---------------------------------------------------+
 | 1. Linux Kernel (4.19.127) & Hardware (MT6765)    |  <- Booted from boot_a
 +---------------------------------------------------+
 ```
 
 1. **Kernel & Hardware:** The Linux `4.19.127` kernel talks directly to the MediaTek MT6765 hardware (screen, touch, Wi-Fi, audio, storage, modem).
-2. **Main OS (Alpine Linux 3.24):** A lightweight Linux system stored on `userdata`. It runs `walpad-core`, the background daemon that manages hardware and apps.
+2. **Main OS (Alpine Linux 3.24):** A lightweight Linux system stored on `userdata`. It runs `cyore-core`, the background daemon that manages hardware and apps.
 3. **Display & Touch UI:**
    - `Xvfb` creates a `1280x1280` virtual screen.
    - `fbmirror` copies it to the real screen (`/dev/fb0`).
    - `openbox` manages app windows.
-   - `walpad-shell` draws the touch launcher, dock, on-screen keyboard, mouse pad, and navigation gestures.
-4. **Apps:** Configured in `/etc/walpad/apps.json`:
+   - `cyore-shell` draws the touch launcher, dock, on-screen keyboard, mouse pad, and navigation gestures.
+4. **Apps:** Configured in `/etc/cyore/apps.json`:
    - `browser` (`firefox-esr`)
    - `terminal` (`st` running `tmux` on Alpine)
    - `files` (`pcmanfm`)
-   - `kali` (`st` running `/usr/local/sbin/walpad-kali shell`)
+   - `kali` (`st` running `/usr/local/sbin/cyore-kali shell`)
    - `code` (`lite-xl`)
-   - `scanner` (`st` running `walpad-scan` / ClamAV)
+   - `scanner` (`st` running `cyore-scan` / ClamAV)
 
 ---
 

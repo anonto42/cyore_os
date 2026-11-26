@@ -3,8 +3,8 @@
 
   shadow_diff.sh PYTHON_LOG [PYTHON_LOG...] --core CORE_LOG [--tz-offset-min N]
 
-PYTHON_LOG: walpad-devd / walpad-keys logs (`HH:MM:SS msg`, or HH:MM:SS.mmm if patched).
-CORE_LOG:   walpad-core --shadow stderr (`<epoch_ms> WOULD ...`).
+PYTHON_LOG: cyore-devd / cyore-keys logs (`HH:MM:SS msg`, or HH:MM:SS.mmm if patched).
+CORE_LOG:   cyore-core --shadow stderr (`<epoch_ms> WOULD ...`).
 Comparable events (the only ones Python logs): orientation, cover, action, low-battery, critical.
 Everything else Rust would do (backlight, pointer, powermenu, struts) is only counted.
 Window: +-300 ms with millisecond logs, -300..+1300 ms around the second otherwise.

@@ -2,7 +2,7 @@
 
 ## Why
 
-Owner request 2026-11-10: make WalPad a complete tablet. Android/iPadOS users expect Back, Home and Recents; today the dock has Home/Keyboard/Close and the Apps panel lists active apps without a switcher.
+Owner request 2026-11-10: make Cyore a complete tablet. Android/iPadOS users expect Back, Home and Recents; today the dock has Home/Keyboard/Close and the Apps panel lists active apps without a switcher.
 
 ## What changes
 
@@ -21,7 +21,7 @@ No flashing, no kernel modules, no reboot. Gesture code must not steal touches f
 
 ## Verification
 
-On the tablet: open Browser, Terminal and Files, swipe up and hold from the bottom edge, check three cards; tap one; swipe one away and confirm the process exits (`ssh walpad pidof st`).
+On the tablet: open Browser, Terminal and Files, swipe up and hold from the bottom edge, check three cards; tap one; swipe one away and confirm the process exits (`ssh cyore pidof st`).
 
 ## Open questions
 

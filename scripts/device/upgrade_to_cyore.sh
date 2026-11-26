@@ -1,0 +1,87 @@
+#!/bin/sh
+# One-time switch of a tablet that still runs the old "walpad" names to Cyore, over SSH, without
+# flashing (owner request 2026-11-26).  Run on the host after scripts/build_rust.sh.
+#   scripts/device/upgrade_to_cyore.sh [--host IP] [--dry-run]
+#
+# On the tablet (every remote call has a timeout; nothing of the old system is deleted):
+#   1. /etc/walpad -> /etc/cyore and /var/lib/walpad -> /var/lib/cyore (saved settings: Wi-Fi,
+#      hotspot, volume, switches).  cyore-init would do the same on boot; doing it first keeps the
+#      tablet's own files from being shadowed by the defaults in step 2.
+#   2. config/rootfs is copied over /, except that a file that already exists in /etc/cyore is kept
+#      (the tablet's settings win over the shipped defaults).
+#   3. The Rust binaries become release /usr/local/lib/cyore/<git sha> (current -> it) with the
+#      /usr/local/bin links, the same layout scripts/build_rootfs.sh and scripts/deploy.sh use.
+#      fbmirror is rebuilt (it reads /run/cyore/...).
+#   4. The old init is kept as /sbin/walpad-init.old; /sbin/walpad-init (what the frozen boot ramdisk
+#      starts) becomes a link to cyore-init.
+# It does not reboot.  Afterwards: reboot, then `ssh root@IP cyore-ctl-rs status`.
+# Rollback (the old scripts and binaries are still on the tablet):
+#   ssh root@IP 'mv -f /sbin/walpad-init.old /sbin/walpad-init; mv /etc/cyore /etc/walpad; mv /var/lib/cyore /var/lib/walpad; sync'
+#   then reboot.
+set -eu
+cd "$(dirname "$0")/../.."
+
+HOST="" DRY=0
+while [ $# -gt 0 ]; do
+  case $1 in
+    --host) HOST=$2; shift ;;
+    --dry-run) DRY=1 ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    *) echo "unknown option $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+B=build/rust/aarch64
+for n in cyore-core cyore-shell cyore-ctl; do
+  [ -f "$B/$n" ] || { echo "missing $B/$n: run scripts/build_rust.sh first" >&2; exit 1; }
+done
+for t in padui dmlinear; do [ -x "tools/$t/$t" ] || bash "tools/$t/build.sh" >&2; done
+bash tools/fbmirror/build.sh >&2
+
+SHA=$(git rev-parse --short HEAD); git diff --quiet HEAD -- 2>/dev/null || SHA="$SHA-dirty"
+W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+R=$W/root
+cp -a config/rootfs "$R"
+rm -f "$R/sbin/walpad-init"                         # made on the tablet, after the old init is kept
+find "$R" -name __pycache__ -type d -prune -exec rm -rf {} +
+for t in dmlinear padui fbmirror; do install -D -m 755 "tools/$t/$t" "$R/usr/local/bin/$t"; done
+REL=usr/local/lib/cyore/$SHA
+mkdir -p "$R/$REL" "$R/usr/local/bin"
+for n in cyore-core cyore-shell cyore-ctl cyore-btbridge cyore-gnss; do
+  [ -f "$B/$n" ] || continue
+  install -m 755 "$B/$n" "$R/$REL/$n"
+  link=$n; [ "$n" = cyore-ctl ] && link=cyore-ctl-rs
+  ln -sfn "../lib/cyore/current/$n" "$R/usr/local/bin/$link"
+done
+ln -sfn "$SHA" "$R/usr/local/lib/cyore/current"
+[ -f scripts/cyore-usbmode ] && install -m 755 scripts/cyore-usbmode "$R/usr/local/sbin/cyore-usbmode"
+chmod 755 "$R/sbin/cyore-init" "$R"/usr/local/sbin/* "$R"/usr/local/bin/*
+tar -C "$W" --owner=0 --group=0 --numeric-owner -czf "$W/up.tgz" root   # root-owned on the tablet
+SUM=$(sha256sum "$W/up.tgz" | cut -d' ' -f1)
+echo "release $SHA: $(tar -tzf "$W/up.tgz" | wc -l) entries, sha256 $SUM"
+[ $DRY -eq 1 ] && { echo "(dry run: nothing sent)"; exit 0; }
+
+[ -n "$HOST" ] || HOST=$(bash scripts/wifi_find.sh --ip-only) || { echo "no tablet found; use --host" >&2; exit 1; }
+SSH_OPTS="-o ConnectTimeout=8 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o BatchMode=yes ${CYORE_SSH_EXTRA:-}"
+rsh() { ssh $SSH_OPTS "root@$HOST" "$1"; }
+
+rsh "timeout 10 rm -rf /tmp/cyore-up && mkdir -p /tmp/cyore-up"
+ssh $SSH_OPTS "root@$HOST" "timeout 120 cat > /tmp/cyore-up/up.tgz" < "$W/up.tgz"
+got=$(rsh "timeout 30 sha256sum /tmp/cyore-up/up.tgz" | cut -d' ' -f1)
+[ "$got" = "$SUM" ] || { echo "HASH MISMATCH: nothing changed on the tablet" >&2; exit 1; }
+rsh "timeout 120 sh -euc '
+  cd /tmp/cyore-up && tar -xzf up.tgz
+  S=/tmp/cyore-up/root
+  for d in /etc /var/lib; do
+    if [ -d \$d/walpad ] && [ ! -L \$d/walpad ] && [ ! -e \$d/cyore ]; then mv \$d/walpad \$d/cyore; echo \"moved \$d/walpad -> \$d/cyore\"; fi
+  done
+  mkdir -p /etc/cyore /var/lib/cyore
+  cp -an \$S/etc/cyore/. /etc/cyore/ && rm -rf \$S/etc/cyore
+  if [ -f /sbin/walpad-init ] && [ ! -L /sbin/walpad-init ]; then mv /sbin/walpad-init /sbin/walpad-init.old; echo \"old init kept: /sbin/walpad-init.old\"; fi
+  cp -a \$S/. /
+  ln -sfn cyore-init /sbin/walpad-init
+  [ -x /sbin/cyore-init ] && [ -x /usr/local/lib/cyore/current/cyore-core ]
+  sync; rm -rf /tmp/cyore-up
+  echo \"installed release $SHA: reboot to start Cyore\"
+'"

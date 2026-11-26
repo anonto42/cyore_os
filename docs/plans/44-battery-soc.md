@@ -25,7 +25,7 @@ Sources (searched 2026-11-11):
   figures are estimates: AOSP BatteryService commits mirrored by e/OS; arXiv 1711.03651
 The rate limits and constants below are engineering choices for this tablet, not taken from a standard.
 
-## Design (crates/walpad-core/src/logic/soc.rs)
+## Design (crates/cyore-core/src/logic/soc.rs)
 
 - `V_ocv = V -/+ |I| * R_int` (sign from the charge state, not from the sensor sign); R_int from the
   gauge `ptim_resist_get` (milliohm) when 50..800, else 0.2 ohm. Filtered with a 180 s EMA, mapped
@@ -34,7 +34,7 @@ The rate limits and constants below are engineering choices for this tablet, not
   value with a 30 min time constant, at most 12 points per hour.
 - Shown percent: one point per 60 s at most; never rises while discharging, never falls while charging;
   `Full` forces 100; charging never shows 100 before `Full`. A working gauge (0..100) would win.
-- Boot: seeded from `/var/lib/walpad/battery.json` (`{percent, saved_unix}`, written at most every 5
+- Boot: seeded from `/var/lib/cyore/battery.json` (`{percent, saved_unix}`, written at most every 5
   min when the value changed and on the power-off/reboot path) when it is within 25 points of the
   rested voltage; otherwise the voltage wins. Garbage, out of range, future or older than 7 days
   is ignored (an unset clock accepts it).
@@ -43,7 +43,7 @@ The rate limits and constants below are engineering choices for this tablet, not
   currents outside 20 mA..4 A are ignored; needs 2 min of data, else "calculating..."; hidden above
   72 h). Time to full = remaining / smoothed charge current with a taper (above 80 % at half the
   current). Both are estimates: UI shows "~", rounded to 5 min.
-- Capacity: `battery_mah` in `/etc/walpad/devd.json` (read the mAh printed on the battery label and set
+- Capacity: `battery_mah` in `/etc/cyore/devd.json` (read the mAh printed on the battery label and set
   `"battery_mah": 4000` in that file; there is no UI or ctl setting for it), else `charge_full` when >= 1500 mAh,
   else 3000 mAh.
 

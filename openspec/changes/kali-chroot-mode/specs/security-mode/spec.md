@@ -14,8 +14,8 @@ The system SHALL refuse to unpack a Kali rootfs whose SHA-256 does not match the
 ### Requirement: Mount handling
 The system SHALL bind-mount /dev, /dev/pts, /proc, /sys, /tmp and storage under /mnt for the chroot and SHALL unmount them in reverse order on exit or on request.
 
-#### Scenario: walpad-kali umount runs
-- **WHEN** walpad-kali umount runs
+#### Scenario: cyore-kali umount runs
+- **WHEN** cyore-kali umount runs
 - **THEN** none of the chroot paths remain in /proc/mounts and the host /dev is intact
 
 ### Requirement: Terminal and X11 tools

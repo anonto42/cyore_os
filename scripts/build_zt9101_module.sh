@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build zt9101_ztopmac_usb.ko (ZT9101 USB Wi-Fi dongle, station mode) for WalPad's running
+# Build zt9101_ztopmac_usb.ko (ZT9101 USB Wi-Fi dongle, station mode) for Cyore's running
 # kernel -> build/zt9101/zt9101_ztopmac_usb.ko
 #
 # Same header/autoconf.h/asm-offsets overlay recipe as scripts/build_bt_module.sh (read that
@@ -12,7 +12,7 @@
 # Owner request 2026-11-12 (openspec/changes/zt9101-usb-wifi-driver/proposal.md): station mode
 # only. CONFIG_WIFI_MODE=all in the vendor Makefile still compiles ap.o/adhoc.o in (upstream
 # default, not touched here); monitor/injection code this driver also carries is never exercised
-# from WalPad regardless of what the Makefile compiles in.
+# from Cyore regardless of what the Makefile compiles in.
 #
 # Env: KSRC (default tools/kernel-mt6765-4.19), ZSRC (the driver's driver/ dir, default
 #      $ZT9101_SRC or /home/md/Code/zt9101-wifi/dobbsbp/driver), VENDOR_MODULES (default
@@ -117,7 +117,7 @@ REL=$(cat $S/include/config/kernel.release)
 echo "kernel.release=$REL"; [ "$REL" = 4.19.127 ] || { echo "FAIL: release $REL"; exit 1; }
 
 echo "== building zt9101 driver (pass 1: list the symbols it needs; HOST_PLAT left unmatched)"
-MODMK="make -C $Z HOST_PLAT=walpad ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- KSRC=$S USER_EXTRA_CFLAGS=-DCONFIG_LITTLE_ENDIAN modules"
+MODMK="make -C $Z HOST_PLAT=cyore ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- KSRC=$S USER_EXTRA_CFLAGS=-DCONFIG_LITTLE_ENDIAN modules"
 $MODMK > $W/pass1.log 2>&1 || { tail -60 $W/pass1.log; exit 1; }
 MOD=$(find $Z -maxdepth 1 -name '*.o' ! -name '*.mod.o' | head -1)
 echo "module object: $MOD"

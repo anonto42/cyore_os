@@ -1,0 +1,96 @@
+#!/bin/sh
+# cyore-gps: bring up the MediaTek GNSS stack (CONNSYS GPS) with the stock vendor pieces.
+#   cyore-gps start   load gps_drv.ko (needs wmt_drv from cyore-wifi), create the device nodes,
+#                      mount the VNDK APEX (32-bit libcurl & co for mnld), start mnld, then
+#                      cyore-gnss (takes the Android GNSS HAL's place on mnld's sockets and
+#                      publishes /run/cyore/gnss.json and the NMEA pty /run/cyore/nmea)
+#   cyore-gps stop    stop cyore-gnss (it tells mnld to stop), then mnld (the kernel module
+#                      stays: never rmmod CONNSYS modules)
+#   cyore-gps status
+# Called by cyore-core (GPS switch) with a timeout; prints key=value lines (state=on|off|failed,
+# reason, mnld, gnssd) and exits 0 when the requested state was reached.  Protocol and evidence:
+# docs/plans/43-gnss.md.  Nothing here writes to a partition.
+# Test hook: CYORE_GPS_ROOT prefixes every file path; CYORE_GPS_MNLD_PATTERN overrides the
+# pgrep pattern that finds mnld.
+R=${CYORE_GPS_ROOT:-}
+SYS=$R/system/system
+LINKER=$SYS/bin/bootstrap/linker
+SHIM=/usr/local/lib/libwpdprops32.so
+RUN=$R/run/cyore
+LDIR=$RUN/android-bin
+APEX=$RUN/apex/vndk
+GNSS_PID=$RUN/gnss.pid
+GNSS_JSON=$RUN/gnss.json
+LOG=$R/var/log/cyore-mnld.log
+GLOG=$R/var/log/cyore-gnss.log
+MPAT=${CYORE_GPS_MNLD_PATTERN:-^$LDIR/mnld /vendor/bin/mnld}
+say() { echo "[gps] $*"; echo "CYORE-GPS: $*" > $R/dev/kmsg 2>/dev/null; }
+fail() { say "$*"; echo state=failed; echo "reason=$*"; exit 1; }
+running() { pgrep -f "$MPAT" >/dev/null 2>&1; }
+gnss_alive() {
+  p=$(cat "$GNSS_PID" 2>/dev/null) || return 1
+  [ -n "$p" ] && kill -0 "$p" 2>/dev/null || return 1
+  case $(cat "$R/proc/$p/comm" 2>/dev/null) in cyore-gnss*|"") return 0;; *) return 1;; esac
+}
+stop_gnss() {
+  if gnss_alive; then
+    p=$(cat "$GNSS_PID"); kill "$p" 2>/dev/null     # SIGTERM: it sends stop to mnld and exits
+    i=0; while kill -0 "$p" 2>/dev/null && [ $i -lt 30 ]; do sleep 0.1 2>/dev/null || sleep 1; i=$((i+1)); done
+    kill -9 "$p" 2>/dev/null
+  fi
+  rm -f "$GNSS_PID"
+}
+
+mount_vndk() {
+  mountpoint -q $APEX && return 0
+  mkdir -p $APEX $RUN/apex/tmp
+  ( cd $RUN/apex/tmp && [ -f apex_payload.img ] || timeout 60 unzip -o -q $SYS/apex/com.android.vndk.current.apex apex_payload.img ) || return 1
+  mount -o loop,ro $RUN/apex/tmp/apex_payload.img $APEX
+}
+
+nodes() {
+  for c in stpgps gpsemi gpsfwlog; do
+    n=$(ls $R/sys/class/$c 2>/dev/null | head -1); [ -n "$n" ] || continue
+    d=$(cat $R/sys/class/$c/$n/dev) || continue
+    [ -e $R/dev/$n ] || mknod $R/dev/$n c "${d%%:*}" "${d##*:}"
+  done
+}
+
+state_json() { sed -n 's/.*"state":"\([a-z]*\)".*/\1/p' "$GNSS_JSON" 2>/dev/null | head -n 1; }
+
+case ${1:-status} in
+  start)
+    [ -x "$LINKER" ] || fail "bootstrap linker missing: /system not mounted"
+    grep -q "^wmt_drv " $R/proc/modules || fail "turn Wi-Fi on first: the GPS shares its radio chip (wmt_drv not loaded)"
+    grep -q "^gps_drv " $R/proc/modules || insmod /vendor/lib/modules/gps_drv.ko || fail "cannot load gps_drv"
+    nodes
+    mount_vndk || fail "cannot mount the VNDK apex"
+    mkdir -p $R/data/vendor/gps $R/dev/socket $LDIR "${LOG%/*}"
+    ln -sfn "$LINKER" "$LDIR/mnld"
+    running || ( export LD_LIBRARY_PATH=$SYS/lib/bootstrap:/vendor/lib:$APEX/lib:$SYS/lib LD_PRELOAD=$SHIM
+      setsid "$LDIR/mnld" /vendor/bin/mnld >> "$LOG" 2>&1 < /dev/null & )
+    sleep 2; running || fail "mnld did not start"
+    say "mnld running"
+    command -v cyore-gnss >/dev/null 2>&1 || fail "cyore-gnss is not installed"
+    if ! gnss_alive; then
+      rm -f "$GNSS_JSON"
+      setsid cyore-gnss >> "$GLOG" 2>&1 < /dev/null &
+      echo $! > "$GNSS_PID"
+      i=0; while [ ! -s "$GNSS_JSON" ] && [ $i -lt 30 ]; do sleep 0.2 2>/dev/null || sleep 1; i=$((i+1)); done
+      gnss_alive || fail "cyore-gnss did not start (see /var/log/cyore-gnss.log)"
+    fi
+    say "cyore-gnss running"
+    echo state=on ;;
+  stop)
+    stop_gnss
+    for p in $(pgrep -f "$MPAT"); do kill "$p"; done
+    say "mnld stopped"; echo state=off ;;
+  status)
+    printf 'mnld=%s\n' "$(running && echo running || echo stopped)"
+    printf 'gnssd=%s\n' "$(gnss_alive && echo running || echo stopped)"
+    printf 'gps_drv=%s\n' "$(grep -q '^gps_drv ' $R/proc/modules && echo loaded || echo absent)"
+    if running && gnss_alive; then
+      echo state=on; s=$(state_json); [ -n "$s" ] && echo "fix_state=$s"
+    else echo state=off; fi ;;
+  *) echo "usage: $0 start|stop|status" >&2; exit 2 ;;
+esac

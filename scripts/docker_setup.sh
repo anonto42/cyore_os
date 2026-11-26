@@ -8,11 +8,11 @@ IP=${WPD_IP:-}
 
 tar -C "$ROOT/scripts" -cf - docker_boot.sh vps_boot.sh \
     | ssh -F /dev/null -o BatchMode=yes "root@$IP" '
-        mkdir -p /tmp/walpad-docker-setup
-        tar -C /tmp/walpad-docker-setup -xf -
-        cp /tmp/walpad-docker-setup/docker_boot.sh /mnt/vps/opt/walpad/docker_boot.sh
-        cp /tmp/walpad-docker-setup/vps_boot.sh /mnt/sd/vps/boot.sh
-        chmod 755 /mnt/vps/opt/walpad/docker_boot.sh
+        mkdir -p /tmp/cyore-docker-setup
+        tar -C /tmp/cyore-docker-setup -xf -
+        cp /tmp/cyore-docker-setup/docker_boot.sh /mnt/vps/opt/cyore/docker_boot.sh
+        cp /tmp/cyore-docker-setup/vps_boot.sh /mnt/sd/vps/boot.sh
+        chmod 755 /mnt/vps/opt/cyore/docker_boot.sh
         chmod 755 /mnt/sd/vps/boot.sh
     '
 
@@ -36,16 +36,16 @@ ssh -F /dev/null -o BatchMode=yes "root@$IP" '
 }
 EOF
     if ! awk '\''$1 == "devices" && $4 == 1 { found=1 } END { exit !found }'\'' /proc/cgroups; then
-        mkdir -p /mnt/vps/var/lib/walpad
+        mkdir -p /mnt/vps/var/lib/cyore
         echo "BLOCKED: kernel lacks CONFIG_CGROUP_DEVICE; Docker packages and configuration are installed." \
-            | tee /mnt/vps/var/lib/walpad/docker-blocked
+            | tee /mnt/vps/var/lib/cyore/docker-blocked
         echo "Next device-side stage: build and safely boot a compatible kernel."
         exit 78
     fi
-    sh /mnt/vps/opt/walpad/docker_boot.sh
+    sh /mnt/vps/opt/cyore/docker_boot.sh
     chroot /mnt/vps /usr/bin/docker info
     chroot /mnt/vps /usr/bin/docker run --rm --network=host --ipc=host \
-        --cgroupns=host alpine:3.22 echo WALPAD_DOCKER_OK
+        --cgroupns=host alpine:3.22 echo CYORE_DOCKER_OK
 '
 rc=$?
 set -e

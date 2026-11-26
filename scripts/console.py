@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-console.py — talk to the WalPad-Server root shell over /dev/ttyACM0.
+console.py — talk to the Cyore-Server root shell over /dev/ttyACM0.
 
 The tablet's server Linux exposes a busybox root shell ('/ #') on ttyACM0.
 This tool opens that console during a 2008 window.
@@ -40,7 +40,7 @@ def detect_server():
 
 
 def wait_for_server(timeout=180):
-    print("Waiting for WalPad-Server window...")
+    print("Waiting for Cyore-Server window...")
     t0 = time.time()
     while time.time() - t0 < timeout:
         if detect_server():
@@ -91,7 +91,7 @@ def interactive():
     except Exception as e:
         print("open %s failed: %s" % (PORT, e))
         return 1
-    print("=== WalPad-Server console on %s. Ctrl-] to exit. ===" % PORT)
+    print("=== Cyore-Server console on %s. Ctrl-] to exit. ===" % PORT)
     old = termios.tcgetattr(sys.stdin.fileno())
     tty.setraw(sys.stdin.fileno())
     try:

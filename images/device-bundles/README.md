@@ -1,7 +1,7 @@
-# WalPad OS Device Bundles
+# Cyore OS Device Bundles
 
 ## Purpose
-A **Device Bundle** contains all hardware-specific assets required to boot and run WalPad OS on a specific hardware platform:
+A **Device Bundle** contains all hardware-specific assets required to boot and run Cyore OS on a specific hardware platform:
 - Target Linux kernel (`boot.img` or `zImage` / `Image.gz`)
 - Device Tree Blobs (`.dtb`) and Device Tree Overlays (`.dtbo`)
 - Proprietary firmware files and Wi-Fi/BT calibration records
@@ -16,7 +16,7 @@ device-bundle/
 ├── boot/             # Kernel binary and bootloader configuration
 ├── devicetree/       # Compiled DTB and overlays
 ├── firmware/         # Vendor firmware blobs
-└── overlays/         # Rootfs file injections (e.g. /etc/walpad/device.toml)
+└── overlays/         # Rootfs file injections (e.g. /etc/cyore/device.toml)
 ```
 
 ## Creating a New Device Bundle

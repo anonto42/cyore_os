@@ -1,8 +1,8 @@
 /* fbmirror - copy a (rotated) part of an Xvfb screen (XWD file from `Xvfb -fbdir DIR`) to the MediaTek fb0.
  * The X screen is 1280x1280; the visible area is 800x1280 (rotation 0/180) or 1280x800 (90/270), rotated onto
- * the native 800x1280 panel.  Rotation comes from /run/walpad/orientation (written by walpad-devd).
+ * the native 800x1280 panel.  Rotation comes from /run/cyore/orientation (written by cyore-devd).
  * Freestanding aarch64 Linux, raw syscalls.  Only writes (and pans) when the picture changed.
- *   fbmirror /run/walpad/xfb/Xvfb_screen0
+ *   fbmirror /run/cyore/xfb/Xvfb_screen0
  * Panel: fb0 800x1280 BGRA, 3 pages; present with sysfs pan "0,1280" then "0,0"; wake once with blank 1->0. */
 typedef unsigned long u64; typedef long i64; typedef unsigned int u32; typedef unsigned char u8;
 #define W 800
@@ -32,7 +32,7 @@ static long sc6(long n, long a, long b, long c, long d, long e, long f) {
 void *memcpy(void *d, const void *s, unsigned long n) { u8 *a = d; const u8 *b = s; while (n--) { *a++ = *b++; __asm__ volatile(""); } return d; }
 void *memset(void *d, int c, unsigned long n) { u8 *a = d; while (n--) { *a++ = (u8)c; __asm__ volatile(""); } return d; }
 static int read_ori(void) {
-    char b[8]; long fd = sc3(SYS_openat, AT_FDCWD, "/run/walpad/orientation", 0);
+    char b[8]; long fd = sc3(SYS_openat, AT_FDCWD, "/run/cyore/orientation", 0);
     if (fd < 0) return 0;
     long r = sc3(SYS_read, fd, b, 7); sc3(SYS_close, fd, 0, 0);
     if (r <= 0) return 0;
@@ -42,7 +42,7 @@ static int read_ori(void) {
 /* 1 = status.json is fresh and says "screen":"off"; 0 = anything else (missing, stale, unparsable: keep copying) */
 static int read_screen_off(void) {
     char b[2048]; u64 st[18];   /* aarch64 struct stat is 128 bytes; st_mtime.tv_sec is at byte 88 */
-    long fd = sc3(SYS_openat, AT_FDCWD, "/run/walpad/status.json", 0);
+    long fd = sc3(SYS_openat, AT_FDCWD, "/run/cyore/status.json", 0);
     if (fd < 0) return 0;
     long r = -1;
     if (sc3(SYS_fstat, fd, st, 0) == 0) r = sc3(SYS_read, fd, b, sizeof b);
@@ -54,12 +54,12 @@ static int read_screen_off(void) {
 }
 static int slen(const char *s) { int n = 0; while (s[n]) n++; return n; }
 static void write_file(const char *p, const char *s) { long fd = sc3(SYS_openat, AT_FDCWD, p, 1); if (fd < 0) return; sc3(SYS_write, fd, s, slen(s)); sc3(SYS_close, fd, 0, 0); }
-/* Wake FIFO: walpad-core writes a byte on every touch/key batch; waiting on it (ppoll) instead of a
+/* Wake FIFO: cyore-core writes a byte on every touch/key batch; waiting on it (ppoll) instead of a
  * plain sleep ends the idle back-off at once, so the first reaction to a touch is not delayed. */
 static long wakefd = -1;
 static void wake_open(void) {
-    sc6(SYS_mknodat, AT_FDCWD, (long)"/run/walpad/fbwake", 0010000 | 0600, 0, 0, 0);   /* S_IFIFO; EEXIST ok */
-    wakefd = sc3(SYS_openat, AT_FDCWD, "/run/walpad/fbwake", 02 | 04000);              /* O_RDWR|O_NONBLOCK */
+    sc6(SYS_mknodat, AT_FDCWD, (long)"/run/cyore/fbwake", 0010000 | 0600, 0, 0, 0);   /* S_IFIFO; EEXIST ok */
+    wakefd = sc3(SYS_openat, AT_FDCWD, "/run/cyore/fbwake", 02 | 04000);              /* O_RDWR|O_NONBLOCK */
 }
 /* Sleep up to ms; returns 1 when woken by the FIFO (drained), 0 on timeout or without a FIFO. */
 static int wait_ms(long ms) {
@@ -88,7 +88,7 @@ static long map(const char *path, long len, int prot, int flags, int oflag) {
 
 int cmain(long *sp) {
     long argc = sp[0]; char **argv = (char **)(sp + 1);
-    const char *xfile = argc > 1 ? argv[1] : "/run/walpad/xfb/Xvfb_screen0";
+    const char *xfile = argc > 1 ? argv[1] : "/run/cyore/xfb/Xvfb_screen0";
     long fbm = map("/dev/fb0", (long)PAGE_BYTES * 3, 3, 1, 2);
     if (fbm < 0 && fbm > -4096) { say("fbmirror: cannot map /dev/fb0\n"); return 2; }
     u32 *fb = (u32 *)fbm;

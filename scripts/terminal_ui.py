@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Touch-controlled framebuffer terminal for the WalPad."""
+"""Touch-controlled framebuffer terminal for the Cyore."""
 import argparse, fcntl, gzip, mmap, os, pty, select, struct, subprocess, time
 
 WIDTH, HEIGHT, STRIDE = 800, 1280, 3200
@@ -116,7 +116,7 @@ def main():
         frame[:PAGE]=bytes((BG[2],BG[1],BG[0],255))*(WIDTH*HEIGHT)
         sw,sh=(WIDTH,HEIGHT) if ROT in (0,180) else (HEIGHT,WIDTH); rows=max(1,(sh-330)//24)
         txt(frame,ft,'TOUCH TERMINAL',18,18,GREEN)
-        txt(frame,ft,'root@walpad  interactive shell',18,52,DIM)
+        txt(frame,ft,'root@cyore  interactive shell',18,52,DIM)
         for i,s in enumerate(output[-rows:]):txt(frame,ft,s[:sw//14],18,95+i*24,DIM)
         box(frame,12,sh-325,sw-24,2,ACCENT); txt(frame,ft,'$ '+line,20,sh-305,GREEN)
         box(frame, sw-190, sh-330, 170, 30, ACCENT); txt(frame,ft,'ENTER',sw-165,sh-324,FG)

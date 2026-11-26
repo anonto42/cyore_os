@@ -20,8 +20,8 @@ content there.
 
 ## Conditional: Scopes
 
-- `crates/walpad-core`: `.agents/shared/scopes/core.md`
-- `crates/walpad-shell`, `crates/walpad-ui`: `.agents/shared/scopes/shell.md`
+- `crates/cyore-core`: `.agents/shared/scopes/core.md`
+- `crates/cyore-shell`, `crates/cyore-ui`: `.agents/shared/scopes/shell.md`
 - `scripts/build_rootfs.sh`, `config/rootfs*`, device scripts: `.agents/shared/scopes/rootfs.md`
 
 ## Conditional: Memory

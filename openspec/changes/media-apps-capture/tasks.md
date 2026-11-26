@@ -7,7 +7,7 @@
 - [x] 1b.1 `launch` with `args.path`: proto validation, `resolve_open_path` (roots, `..`, symlink, option injection, missing file), apps `open`/`open_args`, replace-on-reopen
 - [x] 1b.2 mpv config (`root/.config/mpv`: mpv.conf, input.conf, scripts/touch.lua) with large OSC and tap / double-tap gestures
 - [x] 1b.3 Photo viewer gpicview in the image (apps.json, build_rootfs.sh); catalogue alternatives imv, ristretto, gthumb declare `open`
-- [x] 1b.4 `walpad-thumb` (bounded, one job at a time, cache, 100 MB limit) with fake-tool tests
+- [x] 1b.4 `cyore-thumb` (bounded, one job at a time, cache, 100 MB limit) with fake-tool tests
 - [x] 1b.5 Media screen (Home tile, Apps panel tool): Photos/Videos grids, Music/Recent lists, background scan and thumbnails, recent list; shell tests and goldens
 - [x] 1b.6 File associations through defaults.json roles and the generated mimeapps.list (PCManFM single tap, Firefox downloads via GIO)
 - [x] 1b.7 Hardware limits documented (docs/plans/41-media.md)

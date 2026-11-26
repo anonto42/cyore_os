@@ -1,10 +1,10 @@
-# walpad-pkg against a fake apk (change app-catalogue-manager).  Sourced by run.sh: uses its ok/bad/eq
+# cyore-pkg against a fake apk (change app-catalogue-manager).  Sourced by run.sh: uses its ok/bad/eq
 # helpers and $T, never touches a real package database.
-PK=$PWD/config/rootfs/usr/local/sbin/walpad-pkg
-CATJ=$PWD/config/rootfs/etc/walpad/catalogue.json
-sh -n "$PK" && ok "syntax walpad-pkg" || bad "syntax walpad-pkg" error ok
-P=$T/pkg; mkdir -p "$P/root/etc/walpad" "$P/bin"
-cp "$CATJ" "$P/root/etc/walpad/catalogue.json"
+PK=$PWD/config/rootfs/usr/local/sbin/cyore-pkg
+CATJ=$PWD/config/rootfs/etc/cyore/catalogue.json
+sh -n "$PK" && ok "syntax cyore-pkg" || bad "syntax cyore-pkg" error ok
+P=$T/pkg; mkdir -p "$P/root/etc/cyore" "$P/bin"
+cp "$CATJ" "$P/root/etc/cyore/catalogue.json"
 : > "$P/db"
 cat > "$P/bin/apk" <<'FAKEAPK'
 #!/bin/sh
@@ -36,7 +36,7 @@ esac
 exit 0
 FAKEAPK
 chmod +x "$P/bin/apk"
-pk() { FAKE_APK_DIR=$P WALPAD_PKG_ROOT=$P/root WALPAD_PKG_APK=$P/bin/apk WALPAD_PKG_RESERVE_KB=${RESERVE:-0} WALPAD_PKG_TIMEOUT=${TMO:-20} TMPDIR=$T sh "$PK" "$@" 2>/dev/null; }
+pk() { FAKE_APK_DIR=$P CYORE_PKG_ROOT=$P/root CYORE_PKG_APK=$P/bin/apk CYORE_PKG_RESERVE_KB=${RESERVE:-0} CYORE_PKG_TIMEOUT=${TMO:-20} TMPDIR=$T sh "$PK" "$@" 2>/dev/null; }
 calls() { cat "$P/calls" 2>/dev/null; }
 reset_pkg() { : > "$P/calls"; : > "$P/db"; rm -f "$P/offline" "$P/addfail" "$P/hang" "$P"/rdeps.*; }
 

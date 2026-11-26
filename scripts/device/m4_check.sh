@@ -1,11 +1,11 @@
 #!/bin/sh
-# M4.4: run ON the tablet with walpad-core running (any runtime mode).
+# M4.4: run ON the tablet with cyore-core running (any runtime mode).
 #   printf '%s\n' 'YOUR-PASSPHRASE' | ssh root@<ip> sh -s -- 'SSID' < scripts/device/m4_check.sh   (passphrase on stdin)
 # Simpler: log in and run:  sh m4_check.sh 'SSID'   then type the passphrase when asked.
 # Joins a NEW test network, checks the result, then forgets it.  One PASS/FAIL line per check.
 SSID=$1
 [ -n "$SSID" ] || { echo "usage: m4_check.sh SSID   (passphrase read from stdin)"; exit 2; }
-CTL=walpad-ctl-rs
+CTL=cyore-ctl-rs
 FAIL=0
 ok()  { echo "PASS $1"; }
 bad() { echo "FAIL $1${2:+ ($2)}"; FAIL=$((FAIL+1)); }
@@ -22,14 +22,14 @@ if grep -q "^connected" /tmp/m4-connect.txt; then ok "connect"; else bad "connec
 # the passphrase must not be visible in any process command line, now or during the join
 if grep -l -F -- "$PASS" /proc/[0-9]*/cmdline 2>/dev/null | grep -v "/proc/$$/" | grep -q .; then bad "passphrase not in any argv" "found in /proc/*/cmdline"; else ok "passphrase not in any argv"; fi
 # nor in core/session logs
-if grep -q -F -- "$PASS" /var/log/walpad-core.log /var/log/walpad-wifi.log 2>/dev/null; then bad "passphrase not in logs"; else ok "passphrase not in logs"; fi
+if grep -q -F -- "$PASS" /var/log/cyore-core.log /var/log/cyore-wifi.log 2>/dev/null; then bad "passphrase not in logs"; else ok "passphrase not in logs"; fi
 [ "$(stat -c %a $CONF 2>/dev/null)" = 600 ] && ok "config mode 600" || bad "config mode 600" "$(stat -c %a $CONF 2>/dev/null)"
 AFTER=$(grep -c '^network=' $CONF 2>/dev/null)
 [ "$AFTER" -gt "$BEFORE" ] 2>/dev/null && ok "network saved ($BEFORE -> $AFTER)" || bad "network saved" "$BEFORE -> $AFTER"
 # every other saved network must be enabled again (not left [DISABLED]), so they auto-connect later
 wpa_cli -p /run/wpa_supplicant -i wlan0 list_networks 2>/dev/null | grep -q DISABLED && bad "other networks still enabled" "a saved network is [DISABLED]" || ok "other networks still enabled"
 sleep 5
-state=$(cat /run/walpad/wifi-state 2>/dev/null); case $state in "COMPLETED "[0-9]*) ok "wifi-state ($state)";; *) bad "wifi-state" "$state";; esac
+state=$(cat /run/cyore/wifi-state 2>/dev/null); case $state in "COMPLETED "[0-9]*) ok "wifi-state ($state)";; *) bad "wifi-state" "$state";; esac
 ping -c2 -W3 1.1.1.1 >/dev/null 2>&1 && ok "internet reachable" || bad "internet reachable"
 
 # forget the test network again

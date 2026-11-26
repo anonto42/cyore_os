@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# link_host.sh — configure the HOST side of the WalPad-Server USB network.
+# link_host.sh — configure the HOST side of the Cyore-Server USB network.
 #
 # The tablet's server ramdisk brings up:
 #   usb0    = 192.168.42.1/24   (CDC-ECM,  host iface enp10s0f3u1i4)

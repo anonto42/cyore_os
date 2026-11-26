@@ -29,7 +29,7 @@ TARGETS = {
     "0003": "BROM",
     "2000": "preloader",
     "2001": "preloader",
-    "2008": "WalPad-Server",
+    "2008": "Cyore-Server",
     "20ff": "preloader",
 }
 

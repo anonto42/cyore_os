@@ -21,7 +21,7 @@ bordered page).
 
 ## What changed
 
-- `Painter::page_surface` (`crates/walpad-ui/src/components.rs`) no longer strokes `PAGE_BORDER`
+- `Painter::page_surface` (`crates/cyore-ui/src/components.rs`) no longer strokes `PAGE_BORDER`
   around the scrollable content area; it keeps the `PAGE_SURFACE` fill (black 45 % over the
   wallpaper). The `PAGE_BORDER` token is removed (nothing else used it).
 - `Painter::card` no longer strokes `CARD_BORDER`; it keeps the `SURFACE` fill (black 55 %) and the
@@ -48,7 +48,7 @@ Not every outline was removed; each use was judged on its own merits per the tas
   "a focused input field" as a keep-case.
 - The dock/keyboard/mouse-pad/window-bar chrome strips (`dock.rs`, `mousepad.rs`, `wmbar.rs`) keep
   their direct `CARD_BORDER` strokes: separate override-redirect OS-chrome windows, out of scope
-  for this pass (scope guard: touch only `walpad-ui`/screen-rendering code, not window-manager
+  for this pass (scope guard: touch only `cyore-ui`/screen-rendering code, not window-manager
   chrome) and not part of the "scroll UI" the owner was pointing at.
 
 ## Spacing and typography audit
@@ -65,9 +65,9 @@ border removal above, which already reaches every screen.
 
 ## Verification
 
-- `UPDATE_SNAPSHOTS=1 scripts/rust.sh test -p walpad-shell` and `-p walpad-ui`: all tests pass; 99
+- `UPDATE_SNAPSHOTS=1 scripts/rust.sh test -p cyore-shell` and `-p cyore-ui`: all tests pass; 99
   shell goldens regenerated (every screen that uses `card`/`row_group`/`page_surface`) plus the
-  `walpad-ui` component-harness goldens.
+  `cyore-ui` component-harness goldens.
 - Personally viewed (before/after) and confirmed no overlap/regression, text stays readable, and
   the page reads flatter/more deliberate: `settings_list`, `device_portrait`, `quick_settings_portrait`,
   `bluetooth_devices_portrait`, `mobile_registered_data_on`, `home_portrait`, `media_music_portrait`,

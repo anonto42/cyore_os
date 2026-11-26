@@ -1,4 +1,4 @@
--- WalPad touch gestures for mpv (owner request 2026-11-11, change media-apps-capture).
+-- Cyore touch gestures for mpv (owner request 2026-11-11, change media-apps-capture).
 --   one tap                  play / pause (after the double-tap window)
 --   double tap, left third   seek -10 s
 --   double tap, right third  seek +10 s

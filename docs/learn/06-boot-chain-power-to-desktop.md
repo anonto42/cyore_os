@@ -15,14 +15,14 @@ Power Button
    ▼
 3. init-os (Ramdisk)
    │  Mounts userdata (/dev/mmcblk0p44)
-   │  Switches root (chroot) into Alpine and runs /sbin/walpad-init
+   │  Switches root (chroot) into Alpine and runs /sbin/cyore-init
    ▼
-4. /sbin/walpad-init (Alpine)
+4. /sbin/cyore-init (Alpine)
    │  Starts system services (storage, audio, Wi-Fi, SSH, etc.)
-   │  Starts walpad-core (device & app daemon)
+   │  Starts cyore-core (device & app daemon)
    ▼
 5. Graphical Session
-   │  Xvfb (1280x1280) + fbmirror (/dev/fb0) + openbox + walpad-shell
+   │  Xvfb (1280x1280) + fbmirror (/dev/fb0) + openbox + cyore-shell
    ▼
 Touch UI Ready!
 ```
@@ -37,7 +37,7 @@ Touch UI Ready!
 2. **Rescue / Recovery Path:**
    - If the UI ever fails to start, `tools/padui` provides a rescue UI, and USB recovery exposes `192.168.42.1` / `192.168.43.1`.
 3. **No Reflashing Needed for Normal Updates:**
-   - Because the OS lives on `userdata` as normal files, updates to Rust binaries (`walpad-core`, `walpad-shell`) or scripts can be deployed over SSH without touching `boot_a`.
+   - Because the OS lives on `userdata` as normal files, updates to Rust binaries (`cyore-core`, `cyore-shell`) or scripts can be deployed over SSH without touching `boot_a`.
 
 ---
 

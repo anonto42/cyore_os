@@ -23,18 +23,18 @@ mount_controller freezer freezer
 mount_controller schedtune schedtune
 
 # Moby/runc require the devices controller to enforce the OCI device allowlist.
-# The stock WalPad kernel was built without CONFIG_CGROUP_DEVICE.  Do not leave
+# The stock Cyore kernel was built without CONFIG_CGROUP_DEVICE.  Do not leave
 # a doomed dockerd running at every boot; a compatible kernel must be installed
 # before this script can safely continue.
 if ! awk '$1 == "devices" && $4 == 1 { found=1 } END { exit !found }' /proc/cgroups; then
-    mkdir -p "$ROOT/var/lib/walpad"
+    mkdir -p "$ROOT/var/lib/cyore"
     printf '%s\n' 'BLOCKED: kernel lacks CONFIG_CGROUP_DEVICE; Docker was not started.' \
-        >"$ROOT/var/lib/walpad/docker-blocked"
+        >"$ROOT/var/lib/cyore/docker-blocked"
     printf '%s\n' 'Docker blocked: devices cgroup controller is unavailable.' >>"$LOG"
     exit 78
 fi
 
-rm -f "$ROOT/var/lib/walpad/docker-blocked"
+rm -f "$ROOT/var/lib/cyore/docker-blocked"
 
 mkdir -p "$ROOT/etc/docker" "$ROOT/var/lib/docker" "$ROOT/var/log" "$ROOT/run"
 [ -f "$ROOT/etc/docker/daemon.json" ] || exit 1

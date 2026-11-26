@@ -7,14 +7,14 @@
   (`scripts/deploy.sh` does this and verifies hashes and the live files).
 - `speaker-test`/raw `hw:0,0` at 48 kHz or default buffers hangs the tablet (hardware watchdog
   reboots it after minutes, sometimes not at all: then hold power 15 s).
-- Sound (owner request 2026-11-10): Firefox/apps play through a system-wide PulseAudio (`walpad-sound`,
+- Sound (owner request 2026-11-10): Firefox/apps play through a system-wide PulseAudio (`cyore-sound`,
   `/etc/pulse/*`, socket /run/pulse/native) whose only sink is `hw:0,0` at 44.1 kHz (system.pa).
   Never add `pulseaudio-alsa`/`alsa-plugins-pulse` (they redirect ALSA `default` into pulse: a loop). Volume is
-  software (`walpad-volume`, owned by walpad-core); the codec PGA gain is only the no-pulse fallback. Idle pulse
-  suspends the card after 10 s, so `aplay`/`walpad-volume test` still work then.
+  software (`cyore-volume`, owned by cyore-core); the codec PGA gain is only the no-pulse fallback. Idle pulse
+  suspends the card after 10 s, so `aplay`/`cyore-volume test` still work then.
 - Kernel threads have the boot ramdisk as root (chroot boot): firmware for request_firmware must be
-  bind-mounted under `/proc/2/root` (done in walpad-init).
-- `/dev` is a bind of the ramdisk's: `/dev/pts` must be mounted in the chroot (walpad-init).
+  bind-mounted under `/proc/2/root` (done in cyore-init).
+- `/dev` is a bind of the ramdisk's: `/dev/pts` must be mounted in the chroot (cyore-init).
 - Zombies of an earlier core are reparented to the ramdisk PID 1, which never reaps: process
   checks must skip state Z.
 - openbox ignores the position of managed dock-type windows: strips (dock, keyboard, mouse pad)
@@ -35,7 +35,7 @@
   first 8 KB. Never append build.prop lines to it: the chip id behind them is invisible, wmt_launcher
   never serves, no Wi-Fi/Bluetooth. Modem/GPS use `/tmp/wpd-props32`, the camera `/tmp/wpd-props64`.
   Opening `/dev/stpbt` (Bluetooth) before wmt_launcher serves also wedges CONNSYS: Bluetooth starts
-  only once `wlan0` exists (walpad-init).
+  only once `wlan0` exists (cyore-init).
 - Never extract a tar built on the PC onto the tablet as root without `--no-same-owner`/ownership
   forced: PC uid 1000 owned `/` and `/root`, dropbear then refused the key (no SSH). Recovery that
   worked: read-only mtk dump, fix inodes on a copy with debugfs, `jr` replay, write back only the
@@ -55,7 +55,7 @@
   SysV IPC). Fix: sink on `device=hw:0,0` with rate/format/fragments in system.pa; plain plug in asound.conf.
 - Audio lost after fb0 blank / screen off (2026-11-15): writing `4` to `/sys/class/graphics/fb0/blank`
   triggers PMIC analog power-down, which resets the MT6357 audio codec and turns off all mixer switches.
-  Never blank fb0 for power saving. Also, WalPad speaker routing requires BOTH `Speaker_Amp_Switch On`
+  Never blank fb0 for power saving. Also, Cyore speaker routing requires BOTH `Speaker_Amp_Switch On`
   (enables internal DAC power) AND `Ext_Speaker_Amp_Switch On` (AW87519 external amplifier). The `parec | aplay`
   bridge latency must be >=100ms with buffer >=8192 frames; 20ms starved `aplay` during high-CPU video playback.
 - Panel colours (2026-11-11): /dev/fb0 reads a pixel's bytes as R,G,B (not B,G,R): solid red written as BGRA
@@ -79,7 +79,7 @@
   matching vermagic/CRCs, monitor-mode functions present, loads cleanly). Two ways to actually run it
   were tried and both are dead ends:
   - Boot-time preload (insmod before wmt_drv/wmt_chrdev_wifi exist): safe, but wlan_drv_gen4m needs
-    those two loaded first; walpad-wifi's own insmod_once calls for them run back-to-back with no
+    those two loaded first; cyore-wifi's own insmod_once calls for them run back-to-back with no
     usable gap to win the race from a separate script without touching CONNSYS (forbidden).
   - Live hot-swap on an already-running chip (even with the correct `echo 0`/`echo 1` to /dev/wmtWifi
     power-off/on, mtk_wcn_wmt_func_off/on): watchdog-reset the tablet (self-recovered, no lasting
@@ -92,7 +92,7 @@
   Conclusion: monitor mode is not usable on this tablet's current boot chain. Don't re-attempt the
   boot-race or live-swap approaches; they're confirmed dead ends. Revisit only if the owner explicitly
   wants to disable verified boot.
-- ZT9101 USB Wi-Fi dongle on WalPad itself (2026-11-12, `openspec/changes/zt9101-usb-wifi-driver/`):
+- ZT9101 USB Wi-Fi dongle on Cyore itself (2026-11-12, `openspec/changes/zt9101-usb-wifi-driver/`):
   station mode, monitor mode AND injection all confirmed working via a custom-built
   `zt9101_ztopmac_usb.ko` (`scripts/build_zt9101_module.sh`) -- unlike the onboard CONNSYS chip above,
   this one is NOT a dead end. Traps hit along the way, reusable for any future out-of-tree USB driver
@@ -117,10 +117,10 @@
     explicitly and narrowly (see `scripts/bt/merge_symvers.py`'s optional expected-mismatch arg), don't
     loosen the check generally.
   - This chip ships in a fake-CD-ROM mode (`2310:1a2b`) until mode-switched to Wi-Fi mode (`2310:9086`);
-    on WalPad, `usb-storage` auto-binds the fake CD on enumeration same as on a PC (same trap as "USB
+    on Cyore, `usb-storage` auto-binds the fake CD on enumeration same as on a PC (same trap as "USB
     driver-CD dongles" above) -- unbind it (`echo IFACE > /sys/bus/usb/drivers/usb-storage/unbind`)
     BEFORE running `usb_modeswitch`, or the switch can hang. The host PC's own known-good
-    `/etc/usb_modeswitch.d/2310:1a2b` config (`StandardEject=1`) works unchanged on WalPad.
+    `/etc/usb_modeswitch.d/2310:1a2b` config (`StandardEject=1`) works unchanged on Cyore.
   - The dongle showed real USB enumeration instability directly on the bare OTG port (repeated
     connect/reset/disconnect within ~200ms, several times) before ever settling -- looked like a
     power-delivery limit, not a software bug. It did eventually enumerate and stay stable on retries
@@ -135,7 +135,7 @@
     `wlan0`/`p2p0` -- those names are already owned by the onboard CONNSYS chip, which stays up the
     whole time; this driver defaults to `wlan0` in its sample config and would collide.
   - For any aircrack-ng-suite work on this device, install `aircrack-ng` inside the already-provisioned
-    `walpad-kali` chroot (`openspec/changes/kali-chroot-mode/`, `/usr/local/sbin/walpad-kali mount` then
+    `cyore-kali` chroot (`openspec/changes/kali-chroot-mode/`, `/usr/local/sbin/cyore-kali mount` then
     `run`), not via `apk add` into the base Alpine rootfs -- the chroot shares the host kernel so it
     sees the dongle's netdev directly, and this keeps the security-testing tool stack out of the base
     image.
@@ -143,7 +143,7 @@
   do NOT assume `set_hp_impedance_ctl` is NULL just because `Audio HP ImpeDance Setting` (numid 20)
   reads 0 -- in `mtk-soc-codec-6357.c`, registration (`init_afe_ops`/`set_codec_ops` in
   `mt6765-sound.c`) is unconditional and matches this board's `r1_defconfig` exactly. The real cause:
-  `walpad-audio` turns `Audio_Amp_L_Switch`/`Audio_Amp_R_Switch` On at boot and never back off, which
+  `cyore-audio` turns `Audio_Amp_L_Switch`/`Audio_Amp_R_Switch` On at boot and never back off, which
   keeps `mAudio_Ana_DevicePower[HEADSETL/R]` (so `GetDLStatus()`) permanently true, which trips
   `OpenHeadPhoneImpedanceSetting()`'s very first guard (`if (GetDLStatus()) return false;`) on every
   read, so `detect_impedance()` never runs. `hp_impedance` also has zero downstream consumers in this
@@ -166,8 +166,8 @@
   number") and busybox ash ("invalid number '--'"); write `kill -TERM "-$PGID"`. A wrong form silently
   kills only the loop and leaves parec/aplay running.
 - Host X tests (2026-11-26): killed test runs leave `/tmp/.X<n>-lock` files of dead Xvfb servers; a later
-  Xvfb on that display refuses to start, so walpad-core/walpad-shell X tests fail with "Connection
+  Xvfb on that display refuses to start, so cyore-core/cyore-shell X tests fail with "Connection
   refused"/"Permission denied" only in full runs. Delete locks whose pid is dead, then rerun.
-- Hotspot state (2026-11-26): `walpad-hotspot status` only knows APs it started (state file in /run),
-  so an access point started by anything else is invisible to walpad-core; `walpad-hotspot guard`
-  (run by walpad-init) finds hostapd via /proc instead.
+- Hotspot state (2026-11-26): `cyore-hotspot status` only knows APs it started (state file in /run),
+  so an access point started by anything else is invisible to cyore-core; `cyore-hotspot guard`
+  (run by cyore-init) finds hostapd via /proc instead.

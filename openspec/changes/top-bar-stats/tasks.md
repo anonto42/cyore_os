@@ -1,7 +1,7 @@
 ## 1. Core and contract
-- [x] 1.1 walpad-proto: `StatsStatus`, `StatsItems`, `stats_config`; CONTRACTS.md
-- [x] 1.2 walpad-core `stats` module: cpu/meminfo/net parsers, 2 s sampler, persisted switches
-- [x] 1.3 Parser unit tests and IPC tests; walpad-ctl `stats`
+- [x] 1.1 cyore-proto: `StatsStatus`, `StatsItems`, `stats_config`; CONTRACTS.md
+- [x] 1.2 cyore-core `stats` module: cpu/meminfo/net parsers, 2 s sampler, persisted switches
+- [x] 1.3 Parser unit tests and IPC tests; cyore-ctl `stats`
 
 ## 2. Shell
 - [x] 2.1 Header layout (pure, never overlaps the clock or the pill), render, redraw rules

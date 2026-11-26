@@ -1,7 +1,7 @@
 # device-portability Specification
 
 ## Purpose
-Enables WalPad OS to execute across diverse tablet and embedded hardware platforms through modular device profiles, hardware abstraction traits, hardware auto-detection, and tier compatibility classification.
+Enables Cyore OS to execute across diverse tablet and embedded hardware platforms through modular device profiles, hardware abstraction traits, hardware auto-detection, and tier compatibility classification.
 
 ## Requirements
 
@@ -24,12 +24,12 @@ The system SHALL classify hardware capabilities as Supported, Unsupported, or Un
 - **THEN** the query returns `Capability::Unsupported` or `None` and does not crash or interrupt OS services
 
 ### Requirement: Hardware auto-detection
-The system SHALL provide a device detection utility (`walpad-device-detect`) that discovers system CPU architecture, devicetree compatibility, input devices, display backlight, power supplies, network interfaces, and audio cards.
+The system SHALL provide a device detection utility (`cyore-device-detect`) that discovers system CPU architecture, devicetree compatibility, input devices, display backlight, power supplies, network interfaces, and audio cards.
 
 #### Scenario: Human-readable hardware audit
-- **WHEN** `walpad-device-detect` is executed with default arguments
+- **WHEN** `cyore-device-detect` is executed with default arguments
 - **THEN** it inspects system nodes, matches known profiles, and outputs a formatted hardware report displaying architecture, detected components, and the assigned compatibility tier
 
 #### Scenario: Machine-readable JSON output
-- **WHEN** `walpad-device-detect` is executed with `--json`
+- **WHEN** `cyore-device-detect` is executed with `--json`
 - **THEN** it outputs a valid JSON document containing system architecture, SoC strings, detected peripherals, matched profile, and capability status

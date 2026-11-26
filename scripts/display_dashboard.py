@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render WalPad VPS status directly to the stock MediaTek framebuffer."""
+"""Render Cyore VPS status directly to the stock MediaTek framebuffer."""
 
 import argparse
 import fcntl
@@ -208,7 +208,7 @@ def status_lines():
     # that filesystem is mounted as / rather than /mnt/vps.
     storage = command(["sh", "-c", "df -h / 2>/dev/null | awk 'NR==2 {print $4 \" free / \" $2}'"])
     uptime = command(["sh", "-c", "awk '{printf \"%.1f hours\", $1/3600}' /proc/uptime"])
-    services = command(["sh", "-c", "/opt/walpad/services status 2>/dev/null | tr '\n' ' '"])
+    services = command(["sh", "-c", "/opt/cyore/services status 2>/dev/null | tr '\n' ' '"])
     return ip, wifi, capacity, charging, temperature, storage, uptime, services
 
 
@@ -236,7 +236,7 @@ def orientation(sensor):
 _display_initialized = False
 def commit_display():
     """Tell mtkfb to present the newly written shared framebuffer pages."""
-    if os.path.exists("/run/walpad-screen-off"):
+    if os.path.exists("/run/cyore-screen-off"):
         return
     global _display_initialized
     try:

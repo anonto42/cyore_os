@@ -73,7 +73,7 @@ local style = require "core.style"
 -- }
 
 
------------------------------- WalPad: Bengali-capable fonts -------------------
+------------------------------ Cyore: Bengali-capable fonts -------------------
 -- owner request 2026-11-12: Bengali text was unreadable (tofu boxes) because
 -- the bundled FiraSans/JetBrainsMono fonts have no Bengali glyphs, and this
 -- lite-xl build has no renderer-level font-fallback API (checked: no

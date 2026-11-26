@@ -35,7 +35,7 @@ paths (`mtk_init_monitor_role`, `mtk_uninit_monitor_role`, `mtk_cfg80211_set_mon
 
 ## Out of scope
 
-Loading the module on the device, `walpad-wifi`/`stack_up` changes, any device state change.
+Loading the module on the device, `cyore-wifi`/`stack_up` changes, any device state change.
 Build-only; the owner tests and loads it personally.
 
 ## Device risk

@@ -6,10 +6,10 @@ Owner request 2026-11-10. Apps, alarms, downloads and the battery have no way to
 
 ## What changes
 
-- The shell runs a session D-Bus (dbus-daemon --session started by walpad-session) and implements org.freedesktop.Notifications with zbus (pure Rust): Notify, CloseNotification, GetCapabilities, GetServerInformation, NotificationClosed, ActionInvoked.
+- The shell runs a session D-Bus (dbus-daemon --session started by cyore-session) and implements org.freedesktop.Notifications with zbus (pure Rust): Notify, CloseNotification, GetCapabilities, GetServerInformation, NotificationClosed, ActionInvoked.
 - Heads-up banner (5 s), notification shade opened by pulling down on the header, grouping per app, swipe to dismiss, Clear all.
-- Do Not Disturb toggle in Quick Settings (state in /var/lib/walpad/dnd); per-app mute list; urgency critical bypasses DND.
-- `walpad-ctl notify <app> <title> <body>` for scripts and the core.
+- Do Not Disturb toggle in Quick Settings (state in /var/lib/cyore/dnd); per-app mute list; urgency critical bypasses DND.
+- `cyore-ctl notify <app> <title> <body>` for scripts and the core.
 
 ## Out of scope
 
@@ -21,4 +21,4 @@ No flashing or reboot. A new long-running D-Bus session process; bounded queue (
 
 ## Verification
 
-`ssh walpad 'notify-send Hello World'` shows a banner; open the shade; tap it; enable DND and repeat.
+`ssh cyore 'notify-send Hello World'` shows a banner; open the shade; tap it; enable DND and repeat.

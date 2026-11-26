@@ -70,7 +70,7 @@ Installing on top of the package set this project **already ships** (not a blank
 that is what is real on the device) changes the picture at install time, but not at runtime:
 
 ```
-$ WALPAD_NO_PYTHON=1 WALPAD_PRINT_PKGS=1 scripts/build_rootfs.sh   # the shipped package list
+$ CYORE_NO_PYTHON=1 CYORE_PRINT_PKGS=1 scripts/build_rootfs.sh   # the shipped package list
 $ apk add --root /out/base <that package list>                     # 321 packages installed
 $ apk add --root /out/base geany        # on top of the shipped set
 (1/1) Installing geany (2.1-r0)
@@ -108,11 +108,11 @@ turn out to misbehave on-device later and the owner wants to switch.
 - `scripts/build_rootfs.sh`: `lite-xl` added to `GUI_PKGS` (ships in both the Python and
   no-Python images; it has nothing to do with the Python runtime, so the no-Python filter needed
   no change).
-- `config/rootfs/etc/walpad/apps.json` and `config/rootfs-nopython/files/etc/walpad/apps.json`:
+- `config/rootfs/etc/cyore/apps.json` and `config/rootfs-nopython/files/etc/cyore/apps.json`:
   new app `{"id": "code", "name": "Code", "icon": "code", "exec": ["lite-xl"], "env":
   {"SDL_VIDEO_X11_WMCLASS": "lite-xl"}, "single_instance": true, "wm_class": "lite-xl", "touch":
   "scroll", "open": true, "open_args": ["{path}"]}`.
-- `crates/walpad-ui/src/icons.rs`: new `Icon::Code` (`</>`, 24 px grid, 2 px stroke, matching the
+- `crates/cyore-ui/src/icons.rs`: new `Icon::Code` (`</>`, 24 px grid, 2 px stroke, matching the
   file's existing vector style), icon id `"code"` (alias `"editor"`).
 
 ## `open_args`: why not the default `["--", "{path}"]`
@@ -146,15 +146,15 @@ in scope if straightforward, but this change was made from an isolated agent wor
 `build/ssh/config` (it is generated locally, per the owner's own machine/DHCP lease, not checked
 into the repo) and no network path to the tablet. Rather than fabricate that check, it is left
 for the owner (or a future agent with device access) to run:
-`ssh -F build/ssh/config walpad 'timeout 10 cat /etc/apk/repositories'` and
-`timeout 20 ssh -F build/ssh/config walpad 'apk update 2>&1 | tail -5'` — read-only, no install.
+`ssh -F build/ssh/config cyore 'timeout 10 cat /etc/apk/repositories'` and
+`timeout 20 ssh -F build/ssh/config cyore 'apk update 2>&1 | tail -5'` — read-only, no install.
 
 **Not verified** (needs a rebuilt image, flashed to the device — the owner's step, with explicit
 approval, not done here):
 - The real `WM_CLASS` Lite XL reports once actually running under this X server (the env override
   is expected to work per the SDL2 source, but has not been read back with `xprop` on-device).
   `"lite-xl"` is used in `apps.json`'s `wm_class` as the expected value; `class_matches()`
-  (`crates/walpad-core/src/xbridge.rs`) does a case-insensitive exact-or-substring match, so a
+  (`crates/cyore-core/src/xbridge.rs`) does a case-insensitive exact-or-substring match, so a
   near-miss (e.g. `"SDL_App"` if the env var is somehow not honoured) would still need a
   one-line `apps.json` fix, not a code change.
 - Real touch behaviour in Lite XL's editor view. No SDL2 app has been touch-tested on this device
@@ -167,7 +167,7 @@ approval, not done here):
 
 ## On-device verification steps (for the owner, after a rebuild + flash)
 
-1. `ssh -F build/ssh/config walpad 'xprop -root' ` or open the app and check the shell's own
+1. `ssh -F build/ssh/config cyore 'xprop -root' ` or open the app and check the shell's own
    window list / Recents to read the real `WM_CLASS`.
 2. Launch Code from the Apps panel, drag a finger in the editor view, and compare with how
    pcmanfm/Files behaves (tap = click/cursor placement, drag = scroll, hold = selection) to see

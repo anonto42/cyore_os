@@ -18,7 +18,7 @@ if [ ! -f "$VPS/use-internal-userdata" ]; then
     fi
     if [ ! -f "$VPS/rootfs.formatted" ]; then
         echo "Formatting VPS disk as ext4..."
-        mke2fs -F -L walpad-vps -m 1 "$VPS/rootfs.ext4"
+        mke2fs -F -L cyore-vps -m 1 "$VPS/rootfs.ext4"
         touch "$VPS/rootfs.formatted"
     fi
 fi
@@ -30,20 +30,20 @@ if [ ! -f "$ROOT/etc/alpine-release" ]; then
     tar -xzf "$ALPINE_TAR" -C "$ROOT"
 fi
 
-mkdir -p "$ROOT/opt/walpad" "$ROOT/etc/apk"
+mkdir -p "$ROOT/opt/cyore" "$ROOT/etc/apk"
 cat > "$ROOT/etc/apk/repositories" <<'EOF'
 https://dl-cdn.alpinelinux.org/alpine/v3.24/main
 https://dl-cdn.alpinelinux.org/alpine/v3.24/community
 EOF
 cp /etc/resolv.conf "$ROOT/etc/resolv.conf"
 
-cat > "$ROOT/opt/walpad/start.sh" <<'EOF'
+cat > "$ROOT/opt/cyore/start.sh" <<'EOF'
 #!/bin/sh
 # Add persistent application startup commands below. Use absolute paths.
 # Example: /usr/bin/python3 /srv/app/server.py >>/var/log/app.log 2>&1 &
 exit 0
 EOF
-chmod 755 "$ROOT/opt/walpad/start.sh"
+chmod 755 "$ROOT/opt/cyore/start.sh"
 
 echo "Installing the Alpine VPS baseline..."
 chroot "$ROOT" /sbin/apk update

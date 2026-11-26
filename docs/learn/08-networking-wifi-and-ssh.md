@@ -33,15 +33,15 @@ ss -tulnp               # Show open listening ports (TCP/UDP)
 
 When your tablet is on the same Wi-Fi network as your PC, you can control it from your PC's terminal (much faster than typing on-screen!).
 
-In this repo, SSH is pre-configured in `build/ssh/config` under the host name **`walpad`**:
+In this repo, SSH is pre-configured in `build/ssh/config` under the host name **`cyore`**:
 
 ```sh
-ssh -F build/ssh/config walpad
+ssh -F build/ssh/config cyore
 ```
 
 Once connected over SSH, you are in the same **Alpine Linux** environment as the tablet's normal **Terminal** app. You can also enter Kali from SSH with:
 ```sh
-walpad-kali shell
+cyore-kali shell
 ```
 
 ---

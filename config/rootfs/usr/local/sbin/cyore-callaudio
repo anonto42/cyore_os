@@ -1,0 +1,126 @@
+#!/bin/sh
+# cyore-callaudio: EXPERIMENTAL voice-call audio routing (owner request 2026-11-11, `phone-dialer`).
+#
+#   cyore-callaudio start [speaker|earpiece]   route the call audio (idempotent; also switches route)
+#   cyore-callaudio stop                       back to the normal playback state
+#   cyore-callaudio status                     print the controls this script knows and their values
+#   cyore-callaudio controls                   list the codec mixer controls that may matter for calls
+#
+# SCOPE.  This script ONLY flips codec mixer controls through `amixer -c 0 cset` (every call bounded
+# by `timeout 3`; a control that does not exist is skipped, never guessed).  It never opens a PCM,
+# never runs aplay/arecord/speaker-test, never touches the modem.  The legacy mt-soc driver HANGS the
+# tablet at wrong PCM parameters, so voice PCMs (Voice_MD1_Playback, hw:0,2) are NOT used here.
+#
+# STATUS.  UNVERIFIED on the device: no call has been placed yet, and on a MediaTek phone the speech
+# path is a hardware loop between the modem (MD1) and the codec, which normally the vendor audio HAL
+# sets up with more than mixer switches (speech mode, PCM bridge, gains).  Whether flipping these
+# switches is enough is the open experiment, see docs/rust/CONTRACTS.md (phone) and
+# docs/plans/40-tablet-feature-plan.md 4.10.  The UI marks call audio as experimental for that reason.
+#
+# Test hook: CYORE_CALLAUDIO_ROOT prefixes /dev/snd and /run (tests/shell/callaudio.sh).
+R=${CYORE_CALLAUDIO_ROOT:-}
+STATE=$R/run/cyore/callaudio
+CARD=0
+
+have_card() { [ -e "$R/dev/snd/controlC$CARD" ]; }
+
+# does a control exist?  (listing is cached per run)
+LIST=
+list() { [ -n "$LIST" ] || LIST=$(timeout 3 amixer -c "$CARD" controls 2>/dev/null); printf '%s\n' "$LIST"; }
+exists() { list | grep -q "name='$1'"; }
+
+# set a control when it exists; say so when it does not
+set_ctl() {
+  if exists "$1"; then
+    timeout 3 amixer -c "$CARD" -q cset name="$1" "$2" 2>/dev/null \
+      && echo "cyore-callaudio: $1 = $2" \
+      || echo "cyore-callaudio: could not set $1"
+  else
+    echo "cyore-callaudio: no control $1 (skipped)"
+  fi
+}
+
+speaker_path() {
+  # the same switches cyore-audio uses for normal playback
+  set_ctl Speaker_Amp_Switch "$1"
+  set_ctl Ext_Speaker_Amp_Switch "$1"
+  set_ctl Audio_Amp_L_Switch "$1"
+  set_ctl Audio_Amp_R_Switch "$1"
+}
+
+earpiece_path() {
+  # handset / receiver amplifier of the MT6357 codec
+  set_ctl Voice_Amp_Switch "$1"
+  set_ctl Handset_Amp_Switch "$1"
+  if [ "$1" = "On" ]; then
+    set_ctl Receiver_Speaker_Switch 1
+    set_ctl Handset_PGA_GAIN 8
+  else
+    set_ctl Receiver_Speaker_Switch 0
+  fi
+}
+
+speech_bridge() {
+  set_ctl Speech_MD_Active "$1"
+  if [ "$1" = "On" ]; then
+    set_ctl Speech_DL_Mute Off
+    set_ctl Speech_UL_Mute Off
+    set_ctl Speech_Mic_Mute Off
+    set_ctl Audio_ADC_1_Switch On
+    set_ctl Audio_ADC_2_Switch On
+    set_ctl Audio_Preamp1_Switch On
+    set_ctl Audio_Preamp2_Switch On
+  fi
+}
+
+cmd=${1:-}
+case "$cmd" in
+  start)
+    route=${2:-earpiece}
+    case "$route" in speaker | earpiece) ;; *) echo "cyore-callaudio: route must be speaker or earpiece"; exit 2 ;; esac
+    have_card || { echo "cyore-callaudio: no sound card"; exit 0; }
+    speech_bridge On
+    if [ "$route" = speaker ]; then
+      earpiece_path Off
+      speaker_path On
+      set_ctl Lineout_PGAL_GAIN 8
+      set_ctl Lineout_PGAR_GAIN 8
+    else
+      speaker_path Off
+      earpiece_path On
+    fi
+    mkdir -p "$(dirname "$STATE")" 2>/dev/null
+    echo "$route" > "$STATE" 2>/dev/null
+    echo "cyore-callaudio: call audio routed to $route"
+    ;;
+  stop)
+    have_card || { echo "cyore-callaudio: no sound card"; exit 0; }
+    speech_bridge Off
+    earpiece_path Off
+    speaker_path On
+    rm -f "$STATE" 2>/dev/null
+    echo "cyore-callaudio: back to normal playback"
+    ;;
+  status)
+    have_card || { echo "cyore-callaudio: no sound card"; exit 0; }
+    echo "route: $(cat "$STATE" 2>/dev/null || echo none)"
+    for c in Speaker_Amp_Switch Ext_Speaker_Amp_Switch Audio_Amp_L_Switch Audio_Amp_R_Switch \
+             Voice_Amp_Switch Handset_Amp_Switch Lineout_PGAL_GAIN Lineout_PGAR_GAIN; do
+      if exists "$c"; then
+        v=$(timeout 3 amixer -c "$CARD" cget name="$c" 2>/dev/null | sed -n 's/^ *: values=//p' | head -n 1)
+        echo "$c = ${v:-?}"
+      else
+        echo "$c = (no such control)"
+      fi
+    done
+    ;;
+  controls)
+    have_card || { echo "cyore-callaudio: no sound card"; exit 0; }
+    list | grep -i -E "voice|speech|md|modem|amp|mic|handset|headset|lineout|pga" || echo "(none matched)"
+    ;;
+  *)
+    echo "usage: cyore-callaudio start [speaker|earpiece] | stop | status | controls" >&2
+    exit 2
+    ;;
+esac
+exit 0
