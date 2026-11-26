@@ -219,3 +219,9 @@
   towards `/proc/loadavg`, so the 1-minute load average on this kernel never falls below 11.0 even when
   idle. CPU profile logic's `idle_loadavg_max` must therefore use a threshold above 11 (default 14.0,
   i.e. baseline + 3.0 of real CPU work), otherwise the system will never enter the Idle profile.
+- Shell interpolation of IPC/kernel data (2026-11-26, code review): two spots built a command with
+  `sh -c "timeout Ns prog $arg"` from data that was not (storage_mount/unmount's IPC `dev`) or only
+  loosely (drivers.toml `up`/`down` templates filled with a kernel uevent's DEVNAME) validated.
+  Fixed by execing `timeout` directly with an argv array instead of a shell string in both places;
+  storage_mount/unmount's `dev` is also now validated (1-32 ASCII alphanumeric). Any future
+  Command::new("sh").arg("-c", ...) built from IPC or device/kernel-sourced text is the same bug.
