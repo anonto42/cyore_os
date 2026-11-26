@@ -38,7 +38,10 @@ impl Drop for Xvfb {
 }
 fn xvfb() -> Option<Xvfb> {
     let turn = X_TURN.lock().unwrap_or_else(|e| e.into_inner());
-    let n = 900 + (std::process::id() % 40) * 8 + NEXT.fetch_add(1, Ordering::SeqCst) % 8;
+    let mut n = 900 + (std::process::id() % 40) * 8 + NEXT.fetch_add(1, Ordering::SeqCst) % 8;
+    if n == 1024 || n == 1025 {
+        n += 2;
+    }
     let sock = PathBuf::from(format!("/tmp/.X11-unix/X{n}"));
     let _ = std::fs::remove_file(&sock);
     let c = Command::new("Xvfb")

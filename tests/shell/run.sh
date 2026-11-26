@@ -487,10 +487,10 @@ fake_pid 105 tmux 104        # the app's own child: found by the descendant walk
 fake_pid 106 fish 105        # a grandchild: still within the 6-generation bound
 fake_pid 200 cyore-core 1    # never in session_pids: not named, not passed, not a descendant
 OUT=$(slp "$CG" enter 104); rc=$?
-eq "sleep: enter freezes the named processes + the given pid + its descendants" "$rc/$OUT" "0/cyore-sleep: froze 7 processes"
+eq "sleep: enter freezes launched app + descendants, never display/session daemons" "$rc/$OUT" "0/cyore-sleep: froze 3 processes"
 FOUND=$(tr '\n' ' ' < "$CG/cyore-ui/cgroup.procs")
-for pid in 100 101 102 103 104 105 106; do case " $FOUND " in *" $pid "*) ;; *) bad "sleep: pid $pid frozen" "$FOUND" "contains $pid" ;; esac; done
-case " $FOUND " in *" 200 "*) bad "sleep: cyore-core never frozen" "$FOUND" "without 200" ;; esac
+for pid in 104 105 106; do case " $FOUND " in *" $pid "*) ;; *) bad "sleep: pid $pid frozen" "$FOUND" "contains $pid" ;; esac; done
+for pid in 100 101 102 103 200; do case " $FOUND " in *" $pid "*) bad "sleep: pid $pid never frozen" "$FOUND" "without $pid" ;; esac; done
 eq "sleep: freezer.state is FROZEN" "$(cat "$CG/cyore-ui/freezer.state")" FROZEN
 eq "sleep: status reports FROZEN" "$(slp "$CG" status)" state=FROZEN
 OUT=$(slp "$CG" wake); eq "sleep: wake thaws" "$OUT" "cyore-sleep: thawed"

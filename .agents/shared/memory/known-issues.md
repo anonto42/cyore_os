@@ -198,6 +198,13 @@
   for the rest of that boot no matter what is fixed inside the chroot (config/boot/init-os
   `start_padui`'s `while true` loop; there is no code path to cancel it short of a reboot) --
   fixing the cause only pays off on the *next* boot.
+- Freezer cgroup must never freeze Xvfb, fbmirror, openbox, or cyore-shell (2026-11-26):
+  Freezing Xvfb causes cyore-core (an active X11 client that queries focus, windows, and ping) to
+  deadlock synchronously in `unix_wait_for_peer` waiting for an X reply that never comes, wedging the
+  main event loop and making the power key completely unresponsive. Freezing fbmirror (/dev/fb0)
+  causes uninterruptible D-state driver locks against MediaTek fb0. The session daemons already idle
+  at 0.0% CPU when the backlight is off and fbmirror pauses on `screen: off`; `cyore-sleep` therefore
+  only freezes user-launched app trees passed via arguments, keeping the display stack live.
 - Freezer cgroup needs its own tmpfs first (2026-11-26): `/sys/fs/cgroup` on this image is plain
   read-only sysfs, not a tmpfs some init system already mounted -- `mkdir` into it fails outright
   ("No such file or directory"). Mount `mount -t tmpfs tmpfs /sys/fs/cgroup` first, then

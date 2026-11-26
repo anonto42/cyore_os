@@ -5,12 +5,17 @@
 # and an incoming call all still work.
 #
 # Uses the freezer cgroup (v1). Not mounted by default on this kernel, confirmed working when
-# mounted on demand. `enter` freezes exactly: Xvfb, fbmirror, openbox, cyore-shell (found by name,
-# since cyore-session/cyore-supervise, not this script, started them); any PID passed as an
-# argument (the apps cyore-core has launched: it already tracks their PIDs, so this script never
-# has to guess which other processes on the device are "apps"); and, from all of those, every
-# descendant (a terminal app's own shell and whatever runs in it), found by walking /proc a bounded
-# number of times.  The core, dropbear and every vendor daemon are never in this set.
+# mounted on demand. `enter` freezes launched applications passed as arguments (tracked by
+# cyore-core) and all their descendants (terminal shells, browser worker processes, etc.), found by
+# walking /proc a bounded number of times.
+#
+# IMPORTANT: Xvfb, fbmirror, openbox, cyore-shell and cyore-core are NEVER frozen:
+# - Xvfb: cyore-core is an active X client. Freezing Xvfb causes cyore-core to deadlock in
+#   unix_wait_for_peer waiting for X replies, wedging the event loop and preventing wake-up.
+# - fbmirror: maps /dev/fb0 and already pauses copying on screen off (gate.paused); freezing it
+#   causes uninterruptible D-state kernel lockups against the MTK display driver.
+# - openbox & cyore-shell: event-driven clients idling at 0% CPU when screen is off; freezing them
+#   prevents lock-screen rendering and shell IPC.
 #
 # Test hooks: CYORE_SLEEP_ROOT prefixes every real path, CYORE_SLEEP_CGROUP overrides the cgroup
 # mount point, CYORE_SLEEP_PROC overrides /proc.
@@ -18,7 +23,7 @@ R=${CYORE_SLEEP_ROOT:-}
 CG=${CYORE_SLEEP_CGROUP:-$R/sys/fs/cgroup/freezer}
 GRP=$CG/cyore-ui
 PROC=${CYORE_SLEEP_PROC:-$R/proc}
-SESSION_NAMES="Xvfb fbmirror openbox cyore-shell"
+SESSION_NAMES=""
 
 mount_cgroup() {
   [ -f "$CG/cgroup.procs" ] && return 0
