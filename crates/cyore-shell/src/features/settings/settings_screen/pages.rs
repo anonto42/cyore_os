@@ -146,7 +146,7 @@ fn system_rows(c: &Ctx) -> Vec<Row> {
         .sys
         .storage
         .map(|(t, f)| format!("{} free of {}", fmt_bytes(f), fmt_bytes(t)));
-    vec![
+    let mut rows = vec![
         Row::Info(
             "Cyore OS".into(),
             env!("CARGO_PKG_VERSION").into(),
@@ -162,5 +162,58 @@ fn system_rows(c: &Ctx) -> Vec<Row> {
         info("Storage", opt(disk)),
         info("Memory", opt(mem)),
         info("Uptime", opt(c.sys.uptime_s.map(fmt_uptime))),
-    ]
+    ];
+
+    let sd_mounted = c.sys.removable_mounts.iter().any(|m| m == "/mnt/sd");
+    let (sd_val, sd_tone) = if sd_mounted {
+        ("Mounted at /mnt/sd".to_string(), Tone::Info)
+    } else if c.sys.sd_card_present {
+        ("Inserted (not mounted)".to_string(), Tone::Warning)
+    } else {
+        ("Not inserted".to_string(), Tone::Info)
+    };
+    rows.push(Row::Info("MicroSD card".into(), sd_val, sd_tone));
+    if sd_mounted {
+        rows.push(Row::Action {
+            label: "Unmount MicroSD card",
+            target: Target::StorageUnmountSd,
+            danger: false,
+        });
+    } else if c.sys.sd_card_present {
+        rows.push(Row::Action {
+            label: "Mount MicroSD card",
+            target: Target::StorageMountSd,
+            danger: false,
+        });
+    }
+
+    let usb_mounts: Vec<&String> = c
+        .sys
+        .removable_mounts
+        .iter()
+        .filter(|m| m.starts_with("/mnt/usb/"))
+        .collect();
+    if !usb_mounts.is_empty() {
+        for mp in &usb_mounts {
+            let name = mp.strip_prefix("/mnt/usb/").unwrap_or(mp);
+            rows.push(Row::Info(
+                format!("USB disk ({name})"),
+                format!("Mounted at {mp}"),
+                Tone::Info,
+            ));
+        }
+        rows.push(Row::Action {
+            label: "Unmount all USB disks",
+            target: Target::StorageUnmountAll,
+            danger: false,
+        });
+    } else {
+        rows.push(Row::Action {
+            label: "Scan & mount removable media",
+            target: Target::StorageMountAll,
+            danger: false,
+        });
+    }
+
+    rows
 }

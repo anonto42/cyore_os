@@ -1718,6 +1718,10 @@ fn settings_all_pages_configurable_controls_and_manual_network() {
         vec![Cmd::Setting("charge_current_ma", json!(2000))]
     );
     assert_eq!(
+        tap(&mut app, Target::StayAwakeChargingToggle).cmds,
+        vec![Cmd::Setting("stay_awake_while_charging", json!(true))]
+    );
+    assert_eq!(
         tap(&mut app, Target::PowerDimCycle).cmds,
         vec![Cmd::Setting("dim_after_s", json!(0))]
     );
@@ -1808,6 +1812,32 @@ fn settings_all_pages_configurable_controls_and_manual_network() {
         vec![Cmd::Setting("theme", json!("dark"))]
     );
     assert_eq!(cyore_ui::tokens::theme(), cyore_ui::tokens::ThemeMode::Dark);
+
+    // Storage mount actions on System page
+    go(&mut app, Tab::Settings);
+    tap(&mut app, Target::Page(Page::System));
+    assert_eq!(
+        tap(&mut app, Target::StorageMountAll).cmds,
+        vec![Cmd::StorageMount(None)]
+    );
+
+    app.model.sys.sd_card_present = true;
+    render(&mut app);
+    assert_eq!(
+        tap(&mut app, Target::StorageMountSd).cmds,
+        vec![Cmd::StorageMount(Some("mmcblk1".into()))]
+    );
+
+    app.model.sys.removable_mounts = vec!["/mnt/sd".into(), "/mnt/usb/sda1".into()];
+    render(&mut app);
+    assert_eq!(
+        tap(&mut app, Target::StorageUnmountSd).cmds,
+        vec![Cmd::StorageUnmount(Some("mmcblk1".into()))]
+    );
+    assert_eq!(
+        tap(&mut app, Target::StorageUnmountAll).cmds,
+        vec![Cmd::StorageUnmount(None)]
+    );
 }
 
 #[test]

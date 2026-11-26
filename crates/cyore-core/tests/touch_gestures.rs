@@ -28,6 +28,8 @@ impl Drop for Xvfb {
     }
 }
 fn xvfb(n: u32) -> Option<Xvfb> {
+    let sock = PathBuf::from(format!("/tmp/.X11-unix/X{n}"));
+    let _ = std::fs::remove_file(&sock);
     let child = Command::new("Xvfb")
         .args([
             &format!(":{n}"),
@@ -42,11 +44,11 @@ fn xvfb(n: u32) -> Option<Xvfb> {
         .stderr(Stdio::null())
         .spawn()
         .ok()?;
-    let sock = PathBuf::from(format!("/tmp/.X11-unix/X{n}"));
     let t = Instant::now();
     while !sock.exists() && t.elapsed() < Duration::from_secs(5) {
         std::thread::sleep(Duration::from_millis(30));
     }
+    std::thread::sleep(Duration::from_millis(50));
     sock.exists().then_some(Xvfb(child, sock))
 }
 

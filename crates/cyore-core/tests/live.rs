@@ -162,17 +162,20 @@ fn flags_decide_which_subsystem_acts() {
     );
 }
 
-struct Xvfb(Child);
+struct Xvfb(Child, PathBuf);
 impl Drop for Xvfb {
     fn drop(&mut self) {
         let _ = self.0.kill();
         let _ = self.0.wait();
+        let _ = std::fs::remove_file(&self.1);
     }
 }
 
 #[test]
 fn touch_drives_the_x_pointer_in_every_orientation() {
     let n = 30 + std::process::id() % 30;
+    let sock = PathBuf::from(format!("/tmp/.X11-unix/X{n}"));
+    let _ = std::fs::remove_file(&sock);
     let Ok(child) = Command::new("Xvfb")
         .args([
             &format!(":{n}"),
@@ -190,9 +193,9 @@ fn touch_drives_the_x_pointer_in_every_orientation() {
         eprintln!("Xvfb not available: skipping");
         return;
     };
-    let _x = Xvfb(child);
-    let sock = PathBuf::from(format!("/tmp/.X11-unix/X{n}"));
+    let _x = Xvfb(child, sock.clone());
     wait_for("Xvfb socket", || sock.exists());
+    std::thread::sleep(Duration::from_millis(50));
     let probe = XBridge::connect(&sock).unwrap();
 
     // panel point (100,200) calibrates to (99,199); then the contract rotation table applies

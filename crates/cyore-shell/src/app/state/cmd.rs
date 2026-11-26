@@ -11,6 +11,7 @@ pub enum Cmd {
     SetVolume(u8),
     Mute(bool),
     TestTone,
+    VolumeRestart,
     JackForce(Option<cyore_proto::JackKind>),
     RotateToggle,
     /// Toggle / show / hide the shell's system keyboard. Handled by the shell loop itself; the
@@ -27,6 +28,10 @@ pub enum Cmd {
     ScreenOff,
     /// Toggle Sleep (owner request 2026-11-26): same as a short power-key press.
     Sleep,
+    /// Mount removable storage (`cyore-storage mount [dev]`).
+    StorageMount(Option<String>),
+    /// Unmount removable storage (`cyore-storage unmount [dev]`).
+    StorageUnmount(Option<String>),
     /// The Back control (dock button): the core sends Alt+Left or Esc to the focused window.
     Back,
     Launch(String),

@@ -127,6 +127,10 @@ impl App {
                 );
                 out.cmd(Cmd::Setting("charge_current_ma", json!(next)));
             }
+            Target::StayAwakeChargingToggle if interactive => out.cmd(Cmd::Setting(
+                "stay_awake_while_charging",
+                json!(!self.model.devd.stay_awake_while_charging),
+            )),
             Target::TouchGesturesToggle if interactive => out.cmd(Cmd::Setting(
                 "touch_gestures",
                 json!(!self.model.devd.touch_gestures),
@@ -208,6 +212,22 @@ impl App {
             Target::RestartShell if interactive => {
                 out.cmd(Cmd::RestartShell);
                 self.toast("Restarting the shell", Tone::Info);
+            }
+            Target::StorageMountSd if interactive => {
+                out.cmd(Cmd::StorageMount(Some("mmcblk1".into())));
+                self.toast("Mounting MicroSD card", Tone::Info);
+            }
+            Target::StorageUnmountSd if interactive => {
+                out.cmd(Cmd::StorageUnmount(Some("mmcblk1".into())));
+                self.toast("Unmounting MicroSD card", Tone::Info);
+            }
+            Target::StorageMountAll if interactive => {
+                out.cmd(Cmd::StorageMount(None));
+                self.toast("Mounting removable storage", Tone::Info);
+            }
+            Target::StorageUnmountAll if interactive => {
+                out.cmd(Cmd::StorageUnmount(None));
+                self.toast("Unmounting removable storage", Tone::Info);
             }
             Target::Reboot => {
                 self.model.overlay = Some(Overlay::PowerConfirm {

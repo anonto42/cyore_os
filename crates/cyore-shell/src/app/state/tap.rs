@@ -114,6 +114,10 @@ impl App {
                 out.cmd(Cmd::Mute(!volume_ui::muted(&self.model)))
             }
             Target::TestTone if interactive => out.cmd(Cmd::TestTone),
+            Target::AudioRestart if interactive => {
+                out.cmd(Cmd::VolumeRestart);
+                self.toast("Restarting audio service", cyore_ui::components::Tone::Info);
+            }
             Target::JackHeadphones if interactive => {
                 let forced = self.model.status.as_ref().and_then(|s| s.jack.forced);
                 let next = if forced.is_some() {

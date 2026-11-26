@@ -21,6 +21,8 @@ pub struct SysInfo {
     pub hostname: Option<String>,
     pub logs: Vec<String>,
     pub gestures: Vec<(String, String)>,
+    pub removable_mounts: Vec<String>,
+    pub sd_card_present: bool,
 }
 
 pub fn gather(root: &Root) -> SysInfo {
@@ -46,6 +48,8 @@ pub fn gather(root: &Root) -> SysInfo {
         hostname,
         logs: sysinfo::tail_lines(root, "/var/log/cyore-core.log", 200),
         gestures: read_gestures(root),
+        removable_mounts: cyore_hw::usb::removable_mounts(root),
+        sd_card_present: root.p("/sys/class/block/mmcblk1").exists(),
     }
 }
 

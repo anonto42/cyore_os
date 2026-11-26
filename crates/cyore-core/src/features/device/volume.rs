@@ -134,6 +134,30 @@ impl Volume {
         Ok(true)
     }
 
+    /// `volume_restart`: restart PulseAudio, bridge, and codec routing via `cyore-volume restart`.
+    pub fn restart(&mut self, _now: Instant) -> Result<bool, String> {
+        let mut cmd = Command::new(&self.script);
+        cmd.arg("restart")
+            .env_clear()
+            .env("PATH", PATH)
+            .env("HOME", "/root")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        if let Some(b) = &self.base {
+            cmd.env("CYORE_VOLUME_ROOT", b);
+        }
+        {
+            use std::os::unix::process::CommandExt;
+            cmd.process_group(0);
+        }
+        cmd.spawn().map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => "cyore-volume is not installed".to_string(),
+            _ => format!("cannot run cyore-volume: {e}"),
+        })?;
+        Ok(true)
+    }
+
     fn touch(&mut self, now: Instant) {
         self.pending = true;
         self.save_at = Some(now + SAVE_DELAY);

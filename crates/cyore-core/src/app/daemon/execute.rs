@@ -66,9 +66,33 @@ impl Daemon {
                 Ok(false) => Err((ErrorCode::Busy, "the test tone is still playing".into())),
                 Err(m) => Err((ErrorCode::Internal, m)),
             },
+            Command::VolumeRestart => match self.volume.restart(Instant::now()) {
+                Ok(_) => Ok(json!({"restarting": true})),
+                Err(m) => Err((ErrorCode::Internal, m)),
+            },
             Command::JackForce { route } => {
                 let st = self.jack.set_force(route);
                 Ok(json!(st))
+            }
+            Command::StorageMount { dev } => {
+                let arg = dev.as_deref().unwrap_or("");
+                let cmd = if arg.is_empty() {
+                    "cyore-storage mount".to_string()
+                } else {
+                    format!("cyore-storage mount {arg}")
+                };
+                self.spawn_simple("sh", &["-c", &format!("timeout 10s {cmd}")]);
+                Ok(json!({"mounting": true}))
+            }
+            Command::StorageUnmount { dev } => {
+                let arg = dev.as_deref().unwrap_or("");
+                let cmd = if arg.is_empty() {
+                    "cyore-storage unmount".to_string()
+                } else {
+                    format!("cyore-storage unmount {arg}")
+                };
+                self.spawn_simple("sh", &["-c", &format!("timeout 10s {cmd}")]);
+                Ok(json!({"unmounting": true}))
             }
             Command::Rotate { mode } => {
                 let a = self.brain.rotation.command(mode);

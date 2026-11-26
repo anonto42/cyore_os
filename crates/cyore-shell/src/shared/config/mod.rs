@@ -25,6 +25,7 @@ pub struct DevdSettings {
     pub charge_mode: String,
     pub charge_limit_pct: u32,
     pub charge_current_ma: u32,
+    pub stay_awake_while_charging: bool,
 }
 
 impl Default for DevdSettings {
@@ -51,6 +52,7 @@ impl Default for DevdSettings {
             charge_mode: "smart".into(),
             charge_limit_pct: 85,
             charge_current_ma: 1500,
+            stay_awake_while_charging: false,
         }
     }
 }
@@ -102,6 +104,7 @@ pub fn read_devd(root: &Root) -> DevdSettings {
         charge_mode: s("charge_mode", &d.charge_mode),
         charge_limit_pct: u("charge_limit_pct", d.charge_limit_pct),
         charge_current_ma: u("charge_current_ma", d.charge_current_ma),
+        stay_awake_while_charging: b("stay_awake_while_charging", d.stay_awake_while_charging),
     }
 }
 

@@ -59,7 +59,10 @@ pub const COMMAND_NAMES: &[&str] = &[
     "volume_delta",
     "mute",
     "volume_test",
+    "volume_restart",
     "jack_force",
+    "storage_mount",
+    "storage_unmount",
     "lock_set",
     "lock_remove",
     "unlock",
@@ -109,6 +112,7 @@ pub(super) const NO_ARG_COMMANDS: &[&str] = &[
     "screenshot",
     "mobile_info",
     "volume_test",
+    "volume_restart",
     "lock_now",
     "pkg_catalogue",
     "vpn_confirm",
@@ -167,6 +171,7 @@ pub const ALLOWED_SETTINGS: &[&str] = &[
     "charge_mode",
     "charge_limit_pct",
     "charge_current_ma",
+    "stay_awake_while_charging",
 ];
 
 /// Safe hardware volume-button actions selectable in Settings > Input (`keys.json`).

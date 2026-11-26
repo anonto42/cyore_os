@@ -425,6 +425,8 @@ fn sys(telnet_open: bool) -> SysInfo {
             ("Volume down · hold".into(), "Home".into()),
             ("Both buttons".into(), "Rotate toggle".into()),
         ],
+        removable_mounts: Vec::new(),
+        sd_card_present: false,
     }
 }
 

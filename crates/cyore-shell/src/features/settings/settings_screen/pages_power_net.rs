@@ -63,6 +63,11 @@ pub(super) fn power_rows(c: &Ctx) -> Vec<Row> {
             format!("{} mA", c.devd.charge_current_ma),
             Target::ChargeCurrentCycle,
         ),
+        Row::Toggle(
+            "Stay awake while charging",
+            c.devd.stay_awake_while_charging,
+            Target::StayAwakeChargingToggle,
+        ),
         Row::Choice(
             "Screen dims after".into(),
             secs(c.devd.dim_after_s),
@@ -95,7 +100,7 @@ pub(super) fn power_rows(c: &Ctx) -> Vec<Row> {
         ),
         Row::Info(
             "Power button · tap".into(),
-            "Screen off / on".into(),
+            "Sleep / wake".into(),
             Tone::Info,
         ),
         Row::Info(

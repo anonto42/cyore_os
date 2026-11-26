@@ -186,6 +186,11 @@ pub fn sound_rows(m: &Model) -> Vec<Row> {
             jack.forced == Some(cyore_proto::JackKind::HeadsetWithMic),
             Target::JackHeadsetMic,
         ),
+        Row::Action {
+            label: "Restart audio service",
+            target: Target::AudioRestart,
+            danger: false,
+        },
     ]
 }
 

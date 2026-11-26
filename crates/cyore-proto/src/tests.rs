@@ -154,6 +154,24 @@ fn close_app_and_pinned_apps_are_validated() {
 }
 
 #[test]
+fn setting_stay_awake_while_charging() {
+    assert!(req(
+        r#"{"v":1,"id":1,"cmd":"set_setting","args":{"key":"stay_awake_while_charging","value":true}}"#
+    )
+    .is_ok());
+    assert!(req(
+        r#"{"v":1,"id":1,"cmd":"set_setting","args":{"key":"stay_awake_while_charging","value":false}}"#
+    )
+    .is_ok());
+    assert_eq!(
+        code(req(
+            r#"{"v":1,"id":1,"cmd":"set_setting","args":{"key":"stay_awake_while_charging","value":1}}"#
+        )),
+        ErrorCode::InvalidArgs
+    );
+}
+
+#[test]
 fn unknown_fields_ignored() {
     assert!(req(r#"{"v":1,"id":1,"cmd":"get_status","extra":5}"#).is_ok());
 }

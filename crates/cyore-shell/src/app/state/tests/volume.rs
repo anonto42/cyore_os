@@ -31,6 +31,10 @@ fn requests_use_the_volume_protocol() {
     );
     assert_eq!(Cmd::Mute(true).request(), ("mute", json!({"on": true})));
     assert_eq!(Cmd::TestTone.request(), ("volume_test", Value::Null));
+    assert_eq!(
+        Cmd::VolumeRestart.request(),
+        ("volume_restart", Value::Null)
+    );
 }
 
 #[test]
@@ -175,6 +179,10 @@ fn settings_sound_page_has_slider_mute_test_tone_and_output() {
         settings_screen::Row::Toggle("Mute", false, Target::MuteToggle)
     ));
     assert_eq!(tap(&mut app, Target::TestTone).cmds, vec![Cmd::TestTone]);
+    assert_eq!(
+        tap(&mut app, Target::AudioRestart).cmds,
+        vec![Cmd::VolumeRestart]
+    );
     assert_eq!(
         tap(&mut app, Target::MuteToggle).cmds,
         vec![Cmd::Mute(true)]

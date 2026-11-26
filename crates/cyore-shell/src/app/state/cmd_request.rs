@@ -12,6 +12,7 @@ impl Cmd {
             Cmd::SetVolume(v) => ("volume_set", json!({"percent": v})),
             Cmd::Mute(on) => ("mute", json!({"on": on})),
             Cmd::TestTone => ("volume_test", Value::Null),
+            Cmd::VolumeRestart => ("volume_restart", Value::Null),
             Cmd::JackForce(route) => ("jack_force", json!({"route": route})),
             Cmd::RotateToggle => ("rotate", json!({"mode": "toggle"})),
             Cmd::KeyboardToggle => ("keyboard", json!({"mode": "toggle"})),
@@ -23,6 +24,8 @@ impl Cmd {
             Cmd::ClipboardShow => ("clipboard", json!({"mode": "show"})),
             Cmd::ScreenOff => ("screen", json!({"mode": "off"})),
             Cmd::Sleep => ("sleep", Value::Null),
+            Cmd::StorageMount(dev) => ("storage_mount", json!({"dev": dev})),
+            Cmd::StorageUnmount(dev) => ("storage_unmount", json!({"dev": dev})),
             Cmd::Back => ("back", Value::Null),
             Cmd::Launch(id) => ("launch", json!({"app": id})),
             Cmd::LaunchFile { app, path } => {

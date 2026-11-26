@@ -22,7 +22,10 @@ impl Command {
             // nothing to insert
         } else if !raw.args.is_null() {
             obj.insert("args".into(), raw.args.clone());
-        } else if matches!(raw.cmd.as_str(), "set_brightness" | "layout" | "jack_force") {
+        } else if matches!(
+            raw.cmd.as_str(),
+            "set_brightness" | "layout" | "jack_force" | "storage_mount" | "storage_unmount"
+        ) {
             obj.insert("args".into(), Value::Object(Default::default()));
         }
         let cmd: Command = serde_json::from_value(Value::Object(obj))

@@ -271,6 +271,8 @@ pub enum Command {
     },
     /// Play the 1 s test tone through the default sink (`cyore-volume test`, bounded).
     VolumeTest,
+    /// Restart the audio service and pulse bridge (`cyore-volume restart`).
+    VolumeRestart,
     /// Headphone jack route / mic source override (owner request 2026-11-12, change
     /// `headphone-mic-jack`). `None` clears the override (back to speaker + built-in mic): this
     /// kernel build has no live jack detection, so this is the only way to switch route until a
@@ -278,6 +280,16 @@ pub enum Command {
     JackForce {
         #[serde(default)]
         route: Option<JackKind>,
+    },
+    /// Mount removable storage (`cyore-storage mount [dev]`, or all attached).
+    StorageMount {
+        #[serde(default)]
+        dev: Option<String>,
+    },
+    /// Unmount removable storage (`cyore-storage unmount [dev]`, or all attached).
+    StorageUnmount {
+        #[serde(default)]
+        dev: Option<String>,
     },
     /// Set or change the screen lock (owner request 2026-11-10, `lock-screen`). `current` is the
     /// present secret and is required when a lock is already set. Secrets are never logged, never
