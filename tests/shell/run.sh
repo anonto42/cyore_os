@@ -430,8 +430,68 @@ b=$(grep -n 'retry-requested' config/rootfs/sbin/cyore-init | head -n 1 | cut -d
 [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] && ok "init starts the retry-watcher after the session loop" || bad "init retry-watcher order" "$a $b" "session < watcher"
 grep -q 'rm -rf /run/cyore/rescue.d' config/rootfs/sbin/cyore-init && grep -q 'rm -f /run/cyore/fallback-core /run/cyore/fallback-shell' config/rootfs/sbin/cyore-init && ok "retry-watcher clears the rescue and fallback markers" || bad "retry-watcher clears markers" missing present
 grep -q 'pkill -x cyore-session' config/rootfs/sbin/cyore-init && ok "retry-watcher kills cyore-session by exact name, never a wildcard" || bad "retry-watcher pkill" missing "pkill -x cyore-session"
+grep -q 'mount -t cgroup -o freezer none /sys/fs/cgroup/freezer' config/rootfs/sbin/cyore-init && ok "init mounts the freezer cgroup at boot" || bad "init mounts the freezer cgroup" missing present
 grep -q 'WALPAD' tools/padui/padui.c && bad "padui: no WALPAD branding left" present absent || ok "padui: no WALPAD branding left"
 eq "no fake daemons left at the end" "$(ps -eo comm | grep -cx 'hostapd\|udhcpd')" 0
+
+# ===== cyore-sleep enter/wake/status (owner request 2026-11-26): fake /proc and cgroup =====
+SLP=$S/cyore-sleep
+sh -n "$SLP" && ok "syntax cyore-sleep" || bad "syntax cyore-sleep" error ok
+SL=$T/sleep; mkdir -p "$SL/proc" "$SL/cg_missing" "$SL/bin"
+fake_pid() { # pid comm ppid
+  mkdir -p "$SL/proc/$1"; echo "$2" > "$SL/proc/$1/comm"; printf 'Name:\t%s\nPPid:\t%s\n' "$2" "$3" > "$SL/proc/$1/status"
+}
+slp() { cg=$1; shift; PATH=$SL/bin:$PATH CYORE_SLEEP_PROC=$SL/proc CYORE_SLEEP_CGROUP=$cg sh "$SLP" "$@" 2>&1; }
+
+# a fake mount/mountpoint, so this does not depend on whether the test happens to run as root
+# (the real freezer mount was confirmed working on the device 2026-11-26, see known-issues.md;
+# mount/mountpoint are faked here the same way other device scripts' tests fake ip/iptables/hostapd)
+printf '#!/bin/sh\nexit 1\n' > "$SL/bin/mountpoint"; chmod +x "$SL/bin/mountpoint"
+printf '#!/bin/sh\necho "mount $*" >> "%s/mount.log"\nexit 1\n' "$SL" > "$SL/bin/mount"; chmod +x "$SL/bin/mount"
+
+# no cgroup.procs and the fake mount always fails: "not available", nothing left behind
+OUT=$(slp "$SL/cg_missing/freezer" enter); rc=$?
+eq "sleep: no freezer cgroup -> not available" "$rc/$OUT" "1/cyore-sleep: freezer cgroup not available"
+eq "sleep: status before any cgroup exists" "$(slp "$SL/cg_missing/freezer" status)" "state=unsupported"
+
+# mounts fresh on first use: /sys/fs/cgroup itself is read-only sysfs on the real device (confirmed
+# 2026-11-26: mkdir into it failed outright), so mounting a tmpfs there first, then the freezer
+# subsystem into a directory of that, is required -- not just the freezer mount alone.
+CGBASE=$SL/cg_fresh; mkdir -p "$CGBASE"; chmod 555 "$CGBASE"
+printf '#!/bin/sh\necho "mount $*" >> "%s/mount.log"\ncase "$*" in\n  "-t tmpfs tmpfs %s") chmod 755 "%s" ;;\n  "-t cgroup -o freezer none %s/freezer") mkdir -p "%s/freezer" 2>/dev/null; : > "%s/freezer/cgroup.procs"; echo THAWED > "%s/freezer/freezer.state" ;;\nesac\n' \
+  "$SL" "$CGBASE" "$CGBASE" "$CGBASE" "$CGBASE" "$CGBASE" "$CGBASE" > "$SL/bin/mount"
+rm -f "$SL/mount.log"
+OUT=$(slp "$CGBASE/freezer" enter 2>&1); rc=$?
+eq "sleep: mounts the read-only cgroup base before the freezer subsystem" \
+  "$(grep -c '^mount -t tmpfs tmpfs' "$SL/mount.log") $(grep -c '^mount -t cgroup -o freezer' "$SL/mount.log")" "1 1"
+a=$(grep -n '^mount -t tmpfs' "$SL/mount.log" | cut -d: -f1); b=$(grep -n '^mount -t cgroup' "$SL/mount.log" | cut -d: -f1)
+[ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] && ok "sleep: the tmpfs mount happens before the freezer mount" || bad "sleep: mount order" "$a $b" "tmpfs < freezer"
+eq "sleep: enter succeeds once the on-demand mount works" "$rc" 0
+printf '#!/bin/sh\nexit 1\n' > "$SL/bin/mount"; chmod +x "$SL/bin/mount"  # back to always-fails for the rest
+
+# "already mounted": pre-create cgroup.procs so mount_cgroup's own check short-circuits (the real
+# mount syscall itself was confirmed working, on the real device, 2026-11-26 -- see known-issues.md)
+CG=$SL/cg_mounted/freezer; mkdir -p "$CG"; : > "$CG/cgroup.procs"
+fake_pid 100 Xvfb 1
+fake_pid 101 fbmirror 1
+fake_pid 102 openbox 1
+fake_pid 103 cyore-shell 1
+fake_pid 104 st 103          # an app cyore-core launched: its pid is passed as an argument
+fake_pid 105 tmux 104        # the app's own child: found by the descendant walk, not by name
+fake_pid 106 fish 105        # a grandchild: still within the 6-generation bound
+fake_pid 200 cyore-core 1    # never in session_pids: not named, not passed, not a descendant
+OUT=$(slp "$CG" enter 104); rc=$?
+eq "sleep: enter freezes the named processes + the given pid + its descendants" "$rc/$OUT" "0/cyore-sleep: froze 7 processes"
+FOUND=$(tr '\n' ' ' < "$CG/cyore-ui/cgroup.procs")
+for pid in 100 101 102 103 104 105 106; do case " $FOUND " in *" $pid "*) ;; *) bad "sleep: pid $pid frozen" "$FOUND" "contains $pid" ;; esac; done
+case " $FOUND " in *" 200 "*) bad "sleep: cyore-core never frozen" "$FOUND" "without 200" ;; esac
+eq "sleep: freezer.state is FROZEN" "$(cat "$CG/cyore-ui/freezer.state")" FROZEN
+eq "sleep: status reports FROZEN" "$(slp "$CG" status)" state=FROZEN
+OUT=$(slp "$CG" wake); eq "sleep: wake thaws" "$OUT" "cyore-sleep: thawed"
+eq "sleep: freezer.state is THAWED" "$(cat "$CG/cyore-ui/freezer.state")" THAWED
+eq "sleep: waking an already-thawed session is a no-op, not an error" "$(slp "$CG" wake)" "cyore-sleep: thawed"
+rm -f "$CG/cyore-ui/freezer.state"
+eq "sleep: wake with nothing to thaw says so and exits 0" "$(slp "$CG" wake)/$?" "cyore-sleep: not frozen/0"
 
 # ===== cyore-modem data on|off|status (owner request 2026-11-10): fake AT channel on a pty =====
 MS=$S/cyore-modem

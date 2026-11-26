@@ -31,6 +31,13 @@ ip link set lo up 2>/dev/null
 mkdir -p /dev/pts
 mountpoint -q /dev/pts || mount -t devpts devpts /dev/pts -o gid=5,mode=620,ptmxmode=666 2>/dev/null || klog "could not mount /dev/pts"
 [ -c /dev/ptmx ] || ln -sf pts/ptmx /dev/ptmx
+# Sleep (owner request 2026-11-26): /sys/fs/cgroup is plain read-only sysfs here (confirmed on the
+# device: mkdir into it fails outright), so it needs its own tmpfs before the freezer subsystem can
+# be mounted into a directory of that.  Doing it once here just saves the first Sleep the cost;
+# cyore-sleep also tries both steps on its own if this was skipped or failed.
+mountpoint -q /sys/fs/cgroup || mount -t tmpfs tmpfs /sys/fs/cgroup 2>/dev/null
+mkdir -p /sys/fs/cgroup/freezer
+mountpoint -q /sys/fs/cgroup/freezer || mount -t cgroup -o freezer none /sys/fs/cgroup/freezer 2>/dev/null || klog "could not mount the freezer cgroup"
 # Safe mode (card M9.2): Volume Down held at start.  It is decided FIRST (the key is only held for a few seconds
 # after power-on); SSH and Wi-Fi still start below; the core and the graphical session are skipped and show the rescue UI (padui, from the rootfs) instead.  The
 # marker /run/walpad-ok tells the ramdisk the session is "healthy", so its 150 s fallback does not

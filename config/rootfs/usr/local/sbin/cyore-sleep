@@ -1,0 +1,97 @@
+#!/bin/sh
+# cyore-sleep enter [pid...] | wake | status   freeze/thaw the graphical session (owner request
+# 2026-11-26, change sleep-mode-cpu-profiles): Screen off plus every app and the session itself
+# paused, while the core, networking, dropbear and this script keep running, so the power key, SSH
+# and an incoming call all still work.
+#
+# Uses the freezer cgroup (v1). Not mounted by default on this kernel, confirmed working when
+# mounted on demand. `enter` freezes exactly: Xvfb, fbmirror, openbox, cyore-shell (found by name,
+# since cyore-session/cyore-supervise, not this script, started them); any PID passed as an
+# argument (the apps cyore-core has launched: it already tracks their PIDs, so this script never
+# has to guess which other processes on the device are "apps"); and, from all of those, every
+# descendant (a terminal app's own shell and whatever runs in it), found by walking /proc a bounded
+# number of times.  The core, dropbear and every vendor daemon are never in this set.
+#
+# Test hooks: CYORE_SLEEP_ROOT prefixes every real path, CYORE_SLEEP_CGROUP overrides the cgroup
+# mount point, CYORE_SLEEP_PROC overrides /proc.
+R=${CYORE_SLEEP_ROOT:-}
+CG=${CYORE_SLEEP_CGROUP:-$R/sys/fs/cgroup/freezer}
+GRP=$CG/cyore-ui
+PROC=${CYORE_SLEEP_PROC:-$R/proc}
+SESSION_NAMES="Xvfb fbmirror openbox cyore-shell"
+
+mount_cgroup() {
+  [ -f "$CG/cgroup.procs" ] && return 0
+  # /sys/fs/cgroup itself is plain sysfs here (no init system mounts a tmpfs on it first, unlike
+  # most distributions): mkdir into it fails outright, confirmed live on the device 2026-11-26.
+  # Give it its own tmpfs first, the standard way to bring up cgroups by hand, then mount the
+  # freezer subsystem into a directory of that.
+  CGBASE=${CG%/*}
+  mountpoint -q "$CGBASE" 2>/dev/null || mount -t tmpfs tmpfs "$CGBASE" 2>/dev/null
+  mkdir -p "$CG" 2>/dev/null
+  mount -t cgroup -o freezer none "$CG" 2>/dev/null
+  [ -f "$CG/cgroup.procs" ]
+}
+
+# every pid in SESSION_NAMES plus every pid given as an argument, plus (bounded to 6 generations,
+# so a pathological tree can never loop forever) every descendant of all of those
+session_pids() {
+  found=""
+  for d in "$PROC"/[0-9]*; do
+    pid=${d##*/}
+    comm=$(cat "$d/comm" 2>/dev/null) || continue
+    for name in $SESSION_NAMES; do [ "$comm" = "$name" ] && { found="$found $pid"; break; }; done
+  done
+  for pid in "$@"; do
+    [ -d "$PROC/$pid" ] && case " $found " in *" $pid "*) ;; *) found="$found $pid" ;; esac
+  done
+  i=0
+  while [ $i -lt 6 ]; do
+    i=$((i + 1))
+    grown=0
+    for d in "$PROC"/[0-9]*; do
+      pid=${d##*/}
+      case " $found " in *" $pid "*) continue ;; esac
+      ppid=$(sed -n 's/^PPid:[[:space:]]*//p' "$d/status" 2>/dev/null)
+      case " $found " in *" $ppid "*) found="$found $pid"; grown=1 ;; esac
+    done
+    [ $grown = 1 ] || break
+  done
+  echo "$found"
+}
+
+do_enter() {
+  shift
+  mount_cgroup || { echo "cyore-sleep: freezer cgroup not available"; exit 1; }
+  mkdir -p "$GRP" 2>/dev/null
+  # cgroup.procs is an "add a member" file, not a "set the value" file: each write adds one pid
+  # to the cgroup's membership and the kernel ignores truncation on it either way; >> here so a
+  # plain regular file (a test fixture, never the real thing) also accumulates the same way.
+  n=0
+  for pid in $(session_pids "$@"); do
+    echo "$pid" >> "$GRP/cgroup.procs" 2>/dev/null && n=$((n + 1))
+  done
+  echo FROZEN > "$GRP/freezer.state" 2>/dev/null
+  echo "cyore-sleep: froze $n processes"
+}
+
+do_wake() {
+  [ -f "$GRP/freezer.state" ] || { echo "cyore-sleep: not frozen"; exit 0; }
+  echo THAWED > "$GRP/freezer.state" 2>/dev/null
+  echo "cyore-sleep: thawed"
+}
+
+do_status() {
+  if [ -f "$GRP/freezer.state" ]; then
+    echo "state=$(cat "$GRP/freezer.state" 2>/dev/null || echo unknown)"
+  else
+    echo "state=unsupported"
+  fi
+}
+
+case ${1:-} in
+  enter) do_enter "$@" ;;
+  wake) do_wake ;;
+  status) do_status ;;
+  *) echo "usage: cyore-sleep enter [pid...]|wake|status" >&2; exit 2 ;;
+esac

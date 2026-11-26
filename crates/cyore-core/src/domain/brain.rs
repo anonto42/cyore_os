@@ -1,7 +1,7 @@
 //! The decision engine shared by shadow mode (effects are printed) and live mode (effects are
 //! executed). Pure: time and sensor readings are passed in; nothing here touches the system.
 use crate::logic::{
-    battery, gesture, key_gestures as kg, power_key as pk, rotation, screen_timeout as st,
+    battery, cpu, gesture, key_gestures as kg, power_key as pk, rotation, screen_timeout as st,
     touch_map as tm, Ms,
 };
 use cyore_hw::battery::RawBattery;
@@ -30,6 +30,8 @@ pub struct Brain {
     gest: gesture::Gestures,
     pub guard: battery::Guard,
     pub batt_cfg: battery::Cfg,
+    pub cpu: cpu::Cpu,
+    last_screen_on: bool,
     last_g: Option<Ms>,
     last_b: Option<Ms>,
     last_gest: Ms,
@@ -57,6 +59,8 @@ impl Brain {
             touch: tm::TouchMap::new(tcfg),
             guard: battery::Guard::default(),
             batt_cfg: cfg(devd),
+            cpu: cpu::Cpu::new(cfg(devd), now),
+            last_screen_on: true,
             last_g: None,
             last_b: None,
             last_gest: now,
@@ -69,6 +73,7 @@ impl Brain {
         self.screen.set_cfg(cfg(devd));
         self.rotation.set_cfg(cfg(devd));
         self.batt_cfg = cfg(devd);
+        self.cpu.set_cfg(cfg(devd));
         self.guard.invalidate_charger();
         self.gestures.set_cfg(cfg(keys));
         let tcfg: tm::Cfg = cfg(touch);
@@ -128,10 +133,16 @@ impl Brain {
         for x in a {
             match x {
                 pk::Act::ToggleScreen => {
+                    // entering Sleep: we were on, this press turns the screen off. Waking from it:
+                    // we were off (or dim), this press turns it back on. Only the power key emits
+                    // this; the idle timeout and an IPC `screen` command call `screen()` directly
+                    // and never go through here, so they never enter or leave Sleep on their own.
+                    let was_on = self.screen.state() != ScreenState::Off;
                     Self::screen_effects(self.screen.screen(ScreenMode::Toggle, now), out);
                     if self.screen.state() == ScreenState::Off {
                         out.push(Effect::LockNow);
                     }
+                    out.push(Effect::Sleep(was_on));
                 }
                 pk::Act::WakeScreen => {
                     Self::screen_effects(self.screen.screen(ScreenMode::On, now), out)
@@ -158,6 +169,9 @@ impl Brain {
         probe: &mut dyn FnMut(i32, i32) -> gesture::Mode,
     ) -> Vec<Effect> {
         let mut out = Vec::new();
+        if self.cpu.on_activity(now) {
+            out.push(Effect::CpuProfile(self.cpu.profile()));
+        }
         match role {
             Role::Hall if ev.kind == EV_SW => {
                 let closed = ev.value != 0;
@@ -218,6 +232,7 @@ impl Brain {
         now: Ms,
         gsensor: &mut dyn FnMut() -> Option<(i32, i32, i32)>,
         batt: &mut dyn FnMut() -> RawBattery,
+        loadavg: &mut dyn FnMut() -> Option<f64>,
     ) -> Vec<Effect> {
         let mut out = Vec::new();
         let a = self
@@ -234,6 +249,25 @@ impl Brain {
             Self::actions(self.gestures.tick(now), &mut out);
         }
         Self::screen_effects(self.screen.tick(now), &mut out);
+        // CPU profile: reacts to whatever turned the screen on/off here (the power key, the idle
+        // timeout, the cover, an IPC `screen` command, Sleep -- whichever it was, this notices it
+        // within one tick). A fling in progress counts as activity so it is not capped mid-swipe.
+        let screen_on = self.screen.state() != ScreenState::Off;
+        if screen_on != self.last_screen_on {
+            self.last_screen_on = screen_on;
+            if self.cpu.on_screen(screen_on, now) {
+                out.push(Effect::CpuProfile(self.cpu.profile()));
+            }
+        } else if screen_on {
+            let changed = if self.gest.active() {
+                self.cpu.on_activity(now)
+            } else {
+                self.cpu.tick(now, loadavg())
+            };
+            if changed {
+                out.push(Effect::CpuProfile(self.cpu.profile()));
+            }
+        }
         if self
             .last_g
             .is_none_or(|t| now.saturating_sub(t) >= GSENSOR_EVERY)

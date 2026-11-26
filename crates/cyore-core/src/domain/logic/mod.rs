@@ -2,6 +2,7 @@
 //! Modules take monotonic milliseconds (`Ms`) as a parameter and return actions.
 
 pub mod battery;
+pub mod cpu;
 pub mod gesture;
 pub mod jack;
 pub mod key_gestures;

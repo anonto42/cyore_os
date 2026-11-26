@@ -13,7 +13,7 @@ fn brain() -> Brain {
     Brain::new("", "", "", Some(120), 0)
 }
 fn tick(b: &mut Brain, now: Ms) -> Vec<Effect> {
-    b.tick(now, &mut || None, &mut RawBattery::default)
+    b.tick(now, &mut || None, &mut RawBattery::default, &mut || None)
 }
 
 #[test]
@@ -76,4 +76,51 @@ fn a_short_power_press_that_turns_the_screen_off_locks_and_waking_does_not() {
     fx.extend(tick(&mut b, 5200));
     assert_ne!(b.screen.state(), ScreenState::Off);
     assert!(!fx.contains(&Effect::LockNow), "{fx:?}");
+}
+
+#[test]
+fn a_short_power_press_enters_sleep_and_the_next_one_wakes() {
+    let mut b = brain();
+    b.on_event(Role::Key, &key(KEY_POWER, 1), 1000);
+    let fx = b.on_event(Role::Key, &key(KEY_POWER, 0), 1100);
+    assert!(fx.contains(&Effect::Sleep(true)), "{fx:?}");
+    assert!(!fx.contains(&Effect::Sleep(false)), "{fx:?}");
+
+    b.on_event(Role::Key, &key(KEY_POWER, 1), 2000);
+    let fx = b.on_event(Role::Key, &key(KEY_POWER, 0), 2100);
+    assert!(fx.contains(&Effect::Sleep(false)), "{fx:?}");
+    assert!(!fx.contains(&Effect::Sleep(true)), "{fx:?}");
+}
+
+#[test]
+fn the_idle_screen_off_timeout_never_emits_sleep() {
+    let mut b = brain();
+    b.screen.set_cfg(crate::logic::screen_timeout::Cfg {
+        off_after_s: 1,
+        dim_after_s: 0,
+        ..Default::default()
+    });
+    let fx = tick(&mut b, 1_100);
+    assert_eq!(b.screen.state(), ScreenState::Off);
+    assert!(
+        !fx.iter().any(|e| matches!(e, Effect::Sleep(_))),
+        "the idle timeout must only ever turn the screen off, never enter Sleep: {fx:?}"
+    );
+}
+
+#[test]
+fn a_dim_screen_also_enters_sleep_not_wakes() {
+    // pressing power while merely dim (not fully On) must still be read as "was awake": entering
+    // Sleep, not waking from it.
+    let mut b = brain();
+    b.screen.set_cfg(crate::logic::screen_timeout::Cfg {
+        dim_after_s: 1,
+        off_after_s: 0,
+        ..Default::default()
+    });
+    tick(&mut b, 1_100);
+    assert_eq!(b.screen.state(), ScreenState::Dim);
+    b.on_event(Role::Key, &key(KEY_POWER, 1), 2000);
+    let fx = b.on_event(Role::Key, &key(KEY_POWER, 0), 2100);
+    assert!(fx.contains(&Effect::Sleep(true)), "{fx:?}");
 }

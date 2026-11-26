@@ -198,3 +198,10 @@
   for the rest of that boot no matter what is fixed inside the chroot (config/boot/init-os
   `start_padui`'s `while true` loop; there is no code path to cancel it short of a reboot) --
   fixing the cause only pays off on the *next* boot.
+- Freezer cgroup needs its own tmpfs first (2026-11-26): `/sys/fs/cgroup` on this image is plain
+  read-only sysfs, not a tmpfs some init system already mounted -- `mkdir` into it fails outright
+  ("No such file or directory"). Mount `mount -t tmpfs tmpfs /sys/fs/cgroup` first, then
+  `mount -t cgroup -o freezer none /sys/fs/cgroup/freezer`; the freezer mount alone is not enough.
+  Confirmed on the device: with the tmpfs step, the freezer cgroup mounts and freezing/thawing the
+  session (Xvfb, fbmirror, openbox, cyore-shell) works cleanly and the core's own IPC keeps
+  answering throughout (cyore-core, dropbear and every vendor daemon are never frozen).

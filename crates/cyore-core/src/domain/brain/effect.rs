@@ -1,4 +1,4 @@
-use crate::logic::{key_gestures as kg, touch_map as tm};
+use crate::logic::{cpu, key_gestures as kg, touch_map as tm};
 use cyore_proto::ShellInput;
 use std::fmt;
 
@@ -24,6 +24,13 @@ pub enum Effect {
     Cover(bool),
     LowBattery(bool),
     CriticalPoweroff(u32),
+    /// The CPU profile changed (owner request 2026-11-26): applied to cpu online/offline state,
+    /// the little cluster's frequency cap, and the governor.
+    CpuProfile(cpu::Profile),
+    /// A short power-key press turned the screen on<->off (owner request 2026-11-26): `true`
+    /// enters Sleep, `false` wakes from it. Only the power key emits this; the idle screen-off
+    /// timeout, the lid and an IPC `screen` command never enter Sleep on their own.
+    Sleep(bool),
     // input subsystem
     /// Pointer motion and button 1 (what the touch bridge always did).
     Pointer(tm::Act),
@@ -67,6 +74,9 @@ impl fmt::Display for Effect {
             Effect::Cover(c) => write!(f, "WOULD cover {}", if *c { "closed" } else { "open" }),
             Effect::LowBattery(l) => write!(f, "WOULD low-battery {l}"),
             Effect::CriticalPoweroff(mv) => write!(f, "WOULD poweroff (critical battery {mv} mV)"),
+            // no Python daemon ever had a CPU profile or Sleep: nothing to compare in shadow mode
+            Effect::CpuProfile(_) => Ok(()),
+            Effect::Sleep(_) => Ok(()),
             Effect::ShellKey(k) => write!(f, "WOULD shell-key {k:?}"),
             Effect::Pointer(tm::Act::Move(x, y)) => write!(f, "WOULD pointer move {x} {y}"),
             Effect::Pointer(tm::Act::Press) => write!(f, "WOULD pointer press"),

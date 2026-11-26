@@ -65,7 +65,8 @@ impl Daemon {
         let root = self.root.clone();
         let mut g = || read_gsensor(&root);
         let mut b = || read_battery(&root);
-        fx.extend(self.brain.tick(now, &mut g, &mut b));
+        let mut la = || cyore_hw::sysfs::loadavg_1m(&root);
+        fx.extend(self.brain.tick(now, &mut g, &mut b, &mut la));
         self.apply(fx, false);
         self.x_maintain();
     }

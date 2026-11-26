@@ -34,7 +34,9 @@ impl Shadow {
         gsensor: &mut dyn FnMut() -> Option<(i32, i32, i32)>,
         batt: &mut dyn FnMut() -> RawBattery,
     ) -> Vec<String> {
-        lines(self.brain.tick(now, gsensor, batt))
+        // no Python daemon ever had a CPU profile, so its effect is always an empty line
+        // regardless of load: shadow mode never needs a real loadavg reading.
+        lines(self.brain.tick(now, gsensor, batt, &mut || None))
     }
 }
 

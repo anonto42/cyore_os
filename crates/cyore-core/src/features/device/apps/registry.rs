@@ -166,6 +166,13 @@ impl Apps {
             .any(|k| self.children.get(k).is_some_and(|c| c.closing.is_none()))
     }
 
+    /// Every launched app's own pid (Sleep, owner request 2026-11-26: these are the processes
+    /// `cyore-sleep enter` needs to be told about, since it has no way of knowing which other
+    /// processes on the device are "an app" -- the core already does).
+    pub fn running_pids(&self) -> Vec<u32> {
+        self.children.values().map(|k| k.child.id()).collect()
+    }
+
     /// How many copies of an app may run at once (at least 1).
     pub fn max_instances(&self, id: &str) -> u32 {
         self.def(id).map(|d| d.max_instances.max(1)).unwrap_or(1)

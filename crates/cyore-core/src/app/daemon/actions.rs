@@ -1,7 +1,7 @@
 //! Brain effect execution, key-gesture actions, and display wake for `Daemon`.
 
 use crate::brain::Effect;
-use crate::logic::{key_gestures::Action, touch_map as tm};
+use crate::logic::{cpu, key_gestures::Action, touch_map as tm};
 use cyore_hw::sysfs;
 use cyore_proto::{encode_line, parse_devd_line, Event, KeyboardMode, ShellInput, Topic};
 use std::io::Write;
@@ -132,13 +132,8 @@ impl Daemon {
                     if let Err(err) = sysfs::write_backlight(&self.root, v) {
                         eprintln!("cyore-core: backlight write failed: {err}");
                     }
-                    // Screen off → powersave governor; screen on → restore schedutil.
-                    // Best-effort: ignore if the kernel has no cpufreq or the path is read-only.
-                    let gov = if v == 0 { "powersave" } else { "schedutil" };
-                    let n = sysfs::write_cpufreq_governor(&self.root, gov);
-                    if n > 0 {
-                        eprintln!("cyore-core: cpufreq governor → {gov} ({n} policies)");
-                    }
+                    // the CPU profile (Effect::CpuProfile, always pushed alongside a screen-state
+                    // change) owns the governor now; this used to set it directly from brightness
                 }
                 Effect::Orientation(o) => {
                     if let Err(err) =
@@ -176,6 +171,8 @@ impl Daemon {
                     eprintln!("cyore-core: CRITICAL battery {mv} mV: safe power-off");
                     self.halt("poweroff");
                 }
+                Effect::CpuProfile(p) => self.apply_cpu_profile(p),
+                Effect::Sleep(entering) => self.apply_sleep(entering),
                 Effect::Pointer(tm::Act::Move(x, y)) => {
                     self.x_try(|b| b.pointer_move(x, y));
                 }
@@ -209,5 +206,80 @@ impl Daemon {
         ) {
             let _ = rustix::io::write(&fd, &[1u8]);
         }
+    }
+
+    /// Apply a CPU profile: bring the wanted cores online before taking any offline (never a
+    /// moment with fewer online cores than either state alone would have), cap or restore the
+    /// little cluster's frequency, then set the governor. Every write is best-effort and read back;
+    /// a core or a cap that did not take is logged, never retried in a way that could block.
+    /// cpu0 is never offlined here either: `write_cpu_online` itself already refuses it.
+    pub(super) fn apply_cpu_profile(&self, profile: cpu::Profile) {
+        let policies = sysfs::cpu_policies(&self.root);
+        if policies.is_empty() {
+            return; // no cpufreq support on this kernel/root: nothing to do, never guessed
+        }
+        let d = cpu::desired(profile, &policies, self.brain.cpu.idle_max_khz());
+        for cpu in &d.online {
+            if sysfs::write_cpu_online(&self.root, *cpu, true).is_ok()
+                && sysfs::read_cpu_online(&self.root, *cpu) != Some(true)
+            {
+                eprintln!("cyore-core: cpu{cpu} did not come online");
+            }
+        }
+        for cpu in &d.offline {
+            if sysfs::write_cpu_online(&self.root, *cpu, false).is_ok()
+                && sysfs::read_cpu_online(&self.root, *cpu) != Some(false)
+            {
+                eprintln!("cyore-core: cpu{cpu} did not go offline");
+            }
+        }
+        if let Some((policy, khz)) = &d.cap {
+            if sysfs::write_policy_max_khz(&self.root, policy, *khz).is_err() {
+                eprintln!("cyore-core: {policy} frequency cap to {khz} kHz failed");
+            }
+        }
+        for policy in &d.uncap {
+            if let Some(max) = policies
+                .iter()
+                .find(|p| &p.name == policy)
+                .and_then(|p| p.max_khz)
+            {
+                let _ = sysfs::write_policy_max_khz(&self.root, policy, max);
+            }
+        }
+        sysfs::write_cpufreq_governor(&self.root, d.governor);
+    }
+
+    /// A short power-key press entering or leaving Sleep (owner request 2026-11-26). The screen
+    /// itself and the CPU profile are already on their way via the other effects this same press
+    /// produced; this just freezes or thaws the session. Fire-and-forget (`spawn_simple`), the
+    /// same way the jack route is applied: `cyore-sleep` is quick and bounded, and nothing here
+    /// currently shows the owner whether it is frozen (a status/UI follow-up).
+    ///
+    /// Not yet checked (see proposal.md): music playing (the core has no such signal yet) and
+    /// keep-awake-while-charging (no setting yet exists for it). Only the hotspot and an active
+    /// call are checked; either one falls back to the plain Screen off the Backlight effect
+    /// already applied, by simply not also running `cyore-sleep enter`.
+    pub(super) fn apply_sleep(&mut self, entering: bool) {
+        if !entering {
+            self.spawn_simple("cyore-sleep", &["wake"]);
+            return;
+        }
+        if self.hotspot.status().state == cyore_proto::HotspotState::On {
+            eprintln!("cyore-core: sleep skipped (hotspot is on): screen off only");
+            return;
+        }
+        let call = self.modem.phone().status(Instant::now()).call;
+        if !matches!(
+            call,
+            cyore_proto::CallState::Idle | cyore_proto::CallState::Ended
+        ) {
+            eprintln!("cyore-core: sleep skipped (a call is active): screen off only");
+            return;
+        }
+        let mut args: Vec<String> = vec!["enter".into()];
+        args.extend(self.apps.running_pids().iter().map(u32::to_string));
+        let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+        self.spawn_simple("cyore-sleep", &refs);
     }
 }
