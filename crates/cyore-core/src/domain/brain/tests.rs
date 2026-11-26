@@ -109,6 +109,32 @@ fn the_idle_screen_off_timeout_never_emits_sleep() {
 }
 
 #[test]
+fn any_wake_also_wakes_from_sleep_not_only_the_power_key() {
+    // owner report 2026-11-26: a touch (or a key) turning the screen back off->on must also wake
+    // Sleep, the same as a power-key press does -- otherwise the backlight would come back on
+    // over a session that is still frozen. Safe either way: cyore-sleep wake no-ops when nothing
+    // was actually frozen (a plain idle screen-off, not Sleep).
+    let mut b = brain();
+    b.screen.set_cfg(crate::logic::screen_timeout::Cfg {
+        off_after_s: 1,
+        dim_after_s: 0,
+        ..Default::default()
+    });
+    tick(&mut b, 1_100);
+    assert_eq!(b.screen.state(), ScreenState::Off);
+    let fx = b.on_event(Role::Key, &key(KEY_VOLUMEDOWN, 1), 1_200);
+    assert!(fx.contains(&Effect::Sleep(false)), "{fx:?}");
+    assert_eq!(b.screen.state(), ScreenState::On);
+
+    // once already on, the same key does not spuriously wake from Sleep again
+    let fx = b.on_event(Role::Key, &key(KEY_VOLUMEDOWN, 0), 1_300);
+    assert!(
+        !fx.iter().any(|e| matches!(e, Effect::Sleep(_))),
+        "no wake happened this time: {fx:?}"
+    );
+}
+
+#[test]
 fn a_dim_screen_also_enters_sleep_not_wakes() {
     // pressing power while merely dim (not fully On) must still be read as "was awake": entering
     // Sleep, not waking from it.

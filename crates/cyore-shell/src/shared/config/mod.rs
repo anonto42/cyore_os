@@ -11,6 +11,7 @@ pub struct DevdSettings {
     pub dim_level: u32,
     pub off_after_s: u32,
     pub lid_off: bool,
+    pub tap_to_wake: bool,
     pub low_batt_mv: u32,
     pub critical_batt_mv: u32,
     pub touch_gestures: bool,
@@ -38,6 +39,7 @@ impl Default for DevdSettings {
             dim_level: 20,
             off_after_s: 240,
             lid_off: true,
+            tap_to_wake: true,
             low_batt_mv: 3550,
             critical_batt_mv: 3350,
             touch_gestures: true,
@@ -88,6 +90,7 @@ pub fn read_devd(root: &Root) -> DevdSettings {
         dim_level: u("dim_level", d.dim_level),
         off_after_s: u("off_after_s", d.off_after_s),
         lid_off: b("lid_off", d.lid_off),
+        tap_to_wake: b("tap_to_wake", d.tap_to_wake),
         low_batt_mv: u("low_batt_mv", d.low_batt_mv),
         critical_batt_mv: u("critical_batt_mv", d.critical_batt_mv),
         touch_gestures: tv["gestures"]["enabled"]

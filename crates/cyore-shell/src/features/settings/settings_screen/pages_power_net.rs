@@ -88,6 +88,7 @@ pub(super) fn power_rows(c: &Ctx) -> Vec<Row> {
             c.devd.lid_off,
             Target::LidToggle,
         ),
+        Row::Toggle("Tap to wake", c.devd.tap_to_wake, Target::TapToWakeToggle),
         Row::Choice(
             "Low battery below".into(),
             format!("{} mV", c.devd.low_batt_mv),

@@ -141,6 +141,7 @@ pub const ALLOWED_SETTINGS: &[&str] = &[
     "dim_level",
     "off_after_s",
     "lid_off",
+    "tap_to_wake",
     "low_batt_mv",
     "critical_batt_mv",
     "clock_24h",

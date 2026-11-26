@@ -14,8 +14,8 @@ pub(super) fn validate_setting(key: &str, v: &Value) -> Result<(), String> {
             }
             _ => Err("value must be a list of at most 8 app ids".into()),
         },
-        "auto_rotate" | "rotate_flip" | "lid_off" | "clock_24h" | "touch_gestures"
-        | "multitouch" | "stay_awake_while_charging" => v
+        "auto_rotate" | "rotate_flip" | "lid_off" | "tap_to_wake" | "clock_24h"
+        | "touch_gestures" | "multitouch" | "stay_awake_while_charging" => v
             .is_boolean()
             .then_some(())
             .ok_or_else(|| "value must be a boolean".to_string()),

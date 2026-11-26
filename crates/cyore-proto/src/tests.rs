@@ -172,6 +172,20 @@ fn setting_stay_awake_while_charging() {
 }
 
 #[test]
+fn setting_tap_to_wake() {
+    assert!(req(
+        r#"{"v":1,"id":1,"cmd":"set_setting","args":{"key":"tap_to_wake","value":false}}"#
+    )
+    .is_ok());
+    assert_eq!(
+        code(req(
+            r#"{"v":1,"id":1,"cmd":"set_setting","args":{"key":"tap_to_wake","value":"no"}}"#
+        )),
+        ErrorCode::InvalidArgs
+    );
+}
+
+#[test]
 fn storage_mount_dev_is_a_plain_device_name_never_shell_text() {
     // omitted/null dev: every attached device
     assert!(req(r#"{"v":1,"id":1,"cmd":"storage_mount","args":{}}"#).is_ok());

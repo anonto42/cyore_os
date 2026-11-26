@@ -106,6 +106,7 @@ pub enum Target {
     Dim(usize),
     Off(usize),
     LidToggle,
+    TapToWakeToggle,
     ThemeToggle,
     Wallpaper(usize),
     WallpaperPathEdit,

@@ -1225,6 +1225,11 @@ fn device_tab_controls_send_the_right_commands() {
         vec![Cmd::Setting("lid_off", json!(false))],
         "lid_off defaults to on, so the toggle turns it off"
     );
+    assert_eq!(
+        tap(&mut app, Target::TapToWakeToggle).cmds,
+        vec![Cmd::Setting("tap_to_wake", json!(false))],
+        "tap_to_wake defaults to on, so the toggle turns it off"
+    );
     // the brightness slider works here too (it lives in the scrolled content)
     let (_, cy) = centre(&app, Target::Slider);
     let track = app.slider_rect().unwrap().inset(SP_4);

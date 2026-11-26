@@ -39,6 +39,10 @@ impl App {
             Target::LidToggle if interactive => {
                 out.cmd(Cmd::Setting("lid_off", json!(!self.model.devd.lid_off)))
             }
+            Target::TapToWakeToggle if interactive => out.cmd(Cmd::Setting(
+                "tap_to_wake",
+                json!(!self.model.devd.tap_to_wake),
+            )),
             Target::ThemeToggle if interactive => {
                 let next = cyore_ui::tokens::theme().toggle();
                 cyore_ui::tokens::set_theme(next);

@@ -40,6 +40,7 @@ pub fn render(
                 Item::RotationRow(_)
                     | Item::RotateFlipRow
                     | Item::LidRow
+                    | Item::TapToWakeRow
                     | Item::ThemeRow
                     | Item::WallpaperPathRow
                     | Item::Info(..)
@@ -177,6 +178,20 @@ pub fn render(
                 );
                 if toggle.is_some() {
                     hits.push((r, Target::LidToggle));
+                }
+            }
+            Item::TapToWakeRow => {
+                let toggle = p.list_row(
+                    r,
+                    None,
+                    "Tap to wake",
+                    None,
+                    &cyore_ui::components::Accessory::Toggle(d.tap_to_wake),
+                    pr(Target::TapToWakeToggle),
+                    !online,
+                );
+                if toggle.is_some() {
+                    hits.push((r, Target::TapToWakeToggle));
                 }
             }
             Item::ThemeRow => {

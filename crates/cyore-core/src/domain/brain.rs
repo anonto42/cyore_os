@@ -201,6 +201,13 @@ impl Brain {
                     st::Activity::Wakes
                 };
                 let (acts, woke) = self.screen.on_activity(kind, is_key, now);
+                // a touch or key just turned the screen back on: also wake from Sleep if it was
+                // asleep (owner request 2026-11-26; `acts` is only ever non-empty on a real wake,
+                // regardless of whether it was a touch or a key). Safe to push unconditionally:
+                // `cyore-sleep wake` is a no-op when nothing was frozen (plain screen off/dim).
+                if !acts.is_empty() {
+                    out.push(Effect::Sleep(false));
+                }
                 Self::screen_effects(acts, &mut out);
                 if woke {
                     self.gestures.note_wake(now);

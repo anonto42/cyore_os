@@ -82,6 +82,32 @@ fn rule3_activity_wakes_only_when_cover_open_and_swallows_key() {
 }
 
 #[test]
+fn tap_to_wake_off_blocks_touch_but_never_a_key() {
+    let mut sc = Screen::new(
+        Cfg {
+            tap_to_wake: false,
+            ..Cfg::default()
+        },
+        Some(150),
+        0,
+    );
+    sc.screen(ScreenMode::Off, 1);
+    assert!(
+        sc.on_activity(Activity::Wakes, false, 10).0.is_empty(),
+        "tap_to_wake off: a touch must not wake the screen"
+    );
+    assert_eq!(sc.state(), ScreenState::Off);
+    let (acts, swallow) = sc.on_activity(Activity::Wakes, true, 20);
+    assert_eq!(
+        acts,
+        vec![Act::Backlight(150)],
+        "tap_to_wake only ever gates a touch, never a key (the volume buttons)"
+    );
+    assert!(swallow);
+    assert_eq!(sc.state(), ScreenState::On);
+}
+
+#[test]
 fn activity_resets_idle_timer() {
     let mut sc = s();
     sc.on_activity(Activity::Wakes, false, 80_000);

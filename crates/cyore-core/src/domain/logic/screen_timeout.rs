@@ -11,6 +11,11 @@ pub struct Cfg {
     pub off_after_s: u32,
     pub default_brightness: u32,
     pub lid_off: bool,
+    /// Owner request 2026-11-26: a touch while the screen is off wakes it, same as every other
+    /// touch device; off makes the power key the only way to wake it (matching the
+    /// "tap to wake" toggle on other phones). Never affects a key wake (the volume buttons):
+    /// only a touchscreen tap is what this turns off.
+    pub tap_to_wake: bool,
 }
 impl Default for Cfg {
     fn default() -> Self {
@@ -20,6 +25,7 @@ impl Default for Cfg {
             off_after_s: 240,
             default_brightness: 120,
             lid_off: true,
+            tap_to_wake: true,
         }
     }
 }
@@ -179,7 +185,11 @@ impl Screen {
     /// Rule 3. Returns (actions, woke): `woke` means a key press woke the screen and must be swallowed.
     pub fn on_activity(&mut self, a: Activity, is_key: bool, now: Ms) -> (Vec<Act>, bool) {
         self.last_act = now;
-        if a == Activity::Wakes && self.state != ScreenState::On && !self.lid_closed {
+        if a == Activity::Wakes
+            && self.state != ScreenState::On
+            && !self.lid_closed
+            && (is_key || self.cfg.tap_to_wake)
+        {
             let acts = self.screen(ScreenMode::On, now);
             return (acts, is_key);
         }
