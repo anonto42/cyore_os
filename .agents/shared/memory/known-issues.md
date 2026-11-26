@@ -233,3 +233,23 @@
   theme mid-test and fail with a color mismatch. All 286 pass cleanly with
   `cargo test -p cyore-shell --lib` run alone. Treat a color-mismatch failure in these modules as
   this flake before assuming a regression; rerun in isolation to confirm.
+- `Audio_Amp_L/R_Switch` silenced the speaker on every boot/restart (2026-11-26, owner report
+  "sound issue was not solved"): these two ALSA controls are the MT6357 codec's master
+  playback-enable, confirmed against the vendor driver source
+  (`tools/kernel-mt6765-4.19/.../mtk-soc-codec-6357.c`, a comment there documents
+  `GetDLStatus()` reading them as the DAC-active flag) and against a prior, unrelated
+  investigation (`openspec/changes/headphone-impedance-muffled-audio`) that explicitly relied on
+  "boot default: speaker amps on (unchanged behaviour)" as an invariant. `cyore-audio`'s `jack
+  speaker` case (added later, for the headphone-mic-jack feature) set them `Off` and never back
+  `On` -- an incomplete copy of the neighbouring "Off then On to force a transition" pattern used
+  for `Speaker_Amp_Switch`/`Ext_Speaker_Amp_Switch`. Every `cyore-core` start applies this route
+  at startup whenever no headphones are plugged in (`jack.rs`'s initial `pending = true`), so this
+  fired on every boot and every manual core restart -- all the software-side signals (PulseAudio
+  sink state, volume, `paplay` exit code) looked completely healthy throughout, because the break
+  was downstream of all of them, at the codec amp stage. Fixed by completing the Off-then-On
+  bounce for both switches. The existing host test (`tests/shell/jack.sh`) had encoded the bug as
+  correct ("speaker: headset L amp off") -- it was never actually verified against the vendor
+  driver or real hardware, just reflected whatever the script happened to do. This prompted a new
+  Hard Rule in `agent-startup.md`: read back live device state after a hardware-control script
+  change, and never let a fake-hardware test's assertions just mirror whatever the script
+  currently does.

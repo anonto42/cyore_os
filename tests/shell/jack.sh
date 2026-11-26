@@ -66,7 +66,14 @@ echo "$OUT" | grep -q 'jack route=headphone mic=headset' && ok "headphone+headse
 
 # --- jack speaker + builtin mic: back to normal
 OUT=$(run jack speaker builtin)
-echo "$OUT" | grep -q 'Audio_Amp_L_Switch = Off' && ok "speaker: headset L amp off" || bad "speaker: headset L amp off" "$OUT" Off
+# bug fixed 2026-11-26 (owner report: "sound issue was not solved"): Audio_Amp_L/R_Switch is the
+# master playback-enable (GetDLStatus() in the vendor driver); leaving it Off here silenced the
+# speaker on every cyore-core start with no headphones plugged in. It must bounce Off then On,
+# same as the other amps below, and end up On.
+eq "speaker: L amp bounces Off then On" "$(echo "$OUT" | grep -E '^cyore-audio: Audio_Amp_L_Switch' | tr '\n' '|')" "cyore-audio: Audio_Amp_L_Switch = Off|cyore-audio: Audio_Amp_L_Switch = On|"
+eq "speaker: R amp bounces Off then On" "$(echo "$OUT" | grep -E '^cyore-audio: Audio_Amp_R_Switch' | tr '\n' '|')" "cyore-audio: Audio_Amp_R_Switch = Off|cyore-audio: Audio_Amp_R_Switch = On|"
+grep -q "name=Audio_Amp_L_Switch On" "$T_CALLS" && ok "speaker: L amp cset ends on" || bad "speaker: L amp cset ends on" "$(cat "$T_CALLS")" set
+grep -q "name=Audio_Amp_R_Switch On" "$T_CALLS" && ok "speaker: R amp cset ends on" || bad "speaker: R amp cset ends on" "$(cat "$T_CALLS")" set
 echo "$OUT" | grep -q 'Speaker_Amp_Switch = On' && ok "speaker: speaker amp on" || bad "speaker: speaker amp on" "$OUT" On
 echo "$OUT" | grep -q 'Ext_Speaker_Amp_Switch = On' && ok "speaker: ext speaker amp on" || bad "speaker: ext speaker amp on" "$OUT" On
 eq "speaker: amps bounce Off then On (DAC power is applied on a change, as at boot)" "$(echo "$OUT" | grep -E '^cyore-audio: (Ext_)?Speaker_Amp_Switch' | tr '\n' '|')" "cyore-audio: Speaker_Amp_Switch = Off|cyore-audio: Speaker_Amp_Switch = On|cyore-audio: Ext_Speaker_Amp_Switch = Off|cyore-audio: Ext_Speaker_Amp_Switch = On|"
