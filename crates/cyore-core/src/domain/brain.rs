@@ -34,6 +34,10 @@ pub struct Brain {
     pub batt_cfg: battery::Cfg,
     pub cpu: cpu::Cpu,
     last_screen_on: bool,
+    /// Set while Sleep (not just a plain screen off) is in effect. Only the power key may clear
+    /// it; a touch or any other key does nothing at all while it is set (owner decision
+    /// 2026-11-26: Sleep wakes on the power key only, matching the original spec).
+    sleeping: bool,
     last_g: Option<Ms>,
     last_b: Option<Ms>,
     last_gest: Ms,
@@ -63,6 +67,7 @@ impl Brain {
             batt_cfg: cfg(devd),
             cpu: cpu::Cpu::new(cfg(devd), now),
             last_screen_on: true,
+            sleeping: false,
             last_g: None,
             last_b: None,
             last_gest: now,
@@ -138,6 +143,7 @@ impl Brain {
     /// Sleep on their own.
     pub fn toggle_sleep(&mut self, now: Ms, out: &mut Vec<Effect>) {
         let was_on = self.screen.state() != ScreenState::Off;
+        self.sleeping = was_on;
         Self::screen_effects(self.screen.screen(ScreenMode::Toggle, now), out);
         if self.screen.state() == ScreenState::Off {
             out.push(Effect::LockNow);
@@ -193,6 +199,10 @@ impl Brain {
                 let a = self.power.on_key(ev.value, now, self.menu_open);
                 self.power_effects(a, now, &mut out);
             }
+            // Sleep wakes on the power key only (owner decision 2026-11-26): everything else
+            // touch/key-related is swallowed here, before it can reach the touch fallback arm
+            // below (which has no `ev.kind` guard of its own, so it would otherwise still run).
+            Role::Touch | Role::Key if self.sleeping => {}
             Role::Key | Role::Touch if ev.kind == EV_KEY || ev.kind == EV_ABS => {
                 let is_key = role == Role::Key;
                 let kind = if is_key && ev.kind == EV_ABS {
@@ -201,13 +211,6 @@ impl Brain {
                     st::Activity::Wakes
                 };
                 let (acts, woke) = self.screen.on_activity(kind, is_key, now);
-                // a touch or key just turned the screen back on: also wake from Sleep if it was
-                // asleep (owner request 2026-11-26; `acts` is only ever non-empty on a real wake,
-                // regardless of whether it was a touch or a key). Safe to push unconditionally:
-                // `cyore-sleep wake` is a no-op when nothing was frozen (plain screen off/dim).
-                if !acts.is_empty() {
-                    out.push(Effect::Sleep(false));
-                }
                 Self::screen_effects(acts, &mut out);
                 if woke {
                     self.gestures.note_wake(now);

@@ -225,3 +225,11 @@
   Fixed by execing `timeout` directly with an argv array instead of a shell string in both places;
   storage_mount/unmount's `dev` is also now validated (1-32 ASCII alphanumeric). Any future
   Command::new("sh").arg("-c", ...) built from IPC or device/kernel-sourced text is the same bug.
+- cyore-shell lib tests share a process-wide theme global (2026-11-26): several tests
+  (`features::mobile::tests::lines_for_every_state`, `features::mousepad::tests`,
+  `features::phone::phone_ui::tests`) read color constants that depend on `theme()`'s current
+  value; when `cargo test -p cyore-shell --lib` runs as part of the full workspace matrix
+  alongside other crates (as `scripts/check.sh` does), parallel test threads can read the wrong
+  theme mid-test and fail with a color mismatch. All 286 pass cleanly with
+  `cargo test -p cyore-shell --lib` run alone. Treat a color-mismatch failure in these modules as
+  this flake before assuming a regression; rerun in isolation to confirm.

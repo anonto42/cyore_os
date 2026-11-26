@@ -109,11 +109,9 @@ fn the_idle_screen_off_timeout_never_emits_sleep() {
 }
 
 #[test]
-fn any_wake_also_wakes_from_sleep_not_only_the_power_key() {
-    // owner report 2026-11-26: a touch (or a key) turning the screen back off->on must also wake
-    // Sleep, the same as a power-key press does -- otherwise the backlight would come back on
-    // over a session that is still frozen. Safe either way: cyore-sleep wake no-ops when nothing
-    // was actually frozen (a plain idle screen-off, not Sleep).
+fn a_plain_idle_screen_off_wakes_on_a_key_without_touching_sleep() {
+    // A screen off by the idle timeout (not Sleep) is not frozen: a key wakes the backlight as
+    // normal and never emits an Effect::Sleep (there is nothing to thaw).
     let mut b = brain();
     b.screen.set_cfg(crate::logic::screen_timeout::Cfg {
         off_after_s: 1,
@@ -123,15 +121,41 @@ fn any_wake_also_wakes_from_sleep_not_only_the_power_key() {
     tick(&mut b, 1_100);
     assert_eq!(b.screen.state(), ScreenState::Off);
     let fx = b.on_event(Role::Key, &key(KEY_VOLUMEDOWN, 1), 1_200);
+    assert_eq!(b.screen.state(), ScreenState::On);
+    assert!(!fx.iter().any(|e| matches!(e, Effect::Sleep(_))), "{fx:?}");
+}
+
+#[test]
+fn only_the_power_key_wakes_from_sleep_a_touch_or_other_key_does_nothing() {
+    // owner decision 2026-11-26 (reaffirmed): Sleep wakes on the power key only, matching the
+    // original spec. A touch or any other key must leave the screen off and produce no effects
+    // at all while sleeping -- it must not even flip the backlight on over a still-frozen session.
+    let mut b = brain();
+    b.on_event(Role::Key, &key(KEY_POWER, 1), 0);
+    let fx = b.on_event(Role::Key, &key(KEY_POWER, 0), 100);
+    assert!(fx.contains(&Effect::Sleep(true)), "{fx:?}");
+    assert_eq!(b.screen.state(), ScreenState::Off);
+
+    let fx = b.on_event(Role::Touch, &key(0, 1), 200);
+    assert!(
+        fx.is_empty(),
+        "a touch must do nothing while sleeping: {fx:?}"
+    );
+    assert_eq!(b.screen.state(), ScreenState::Off);
+
+    let fx = b.on_event(Role::Key, &key(KEY_VOLUMEDOWN, 1), 300);
+    assert!(
+        fx.iter()
+            .all(|e| !matches!(e, Effect::Backlight(_) | Effect::Sleep(_))),
+        "a non-power key must not wake Sleep either: {fx:?}"
+    );
+    assert_eq!(b.screen.state(), ScreenState::Off);
+
+    // the power key is the only way out
+    b.on_event(Role::Key, &key(KEY_POWER, 1), 400);
+    let fx = b.on_event(Role::Key, &key(KEY_POWER, 0), 500);
     assert!(fx.contains(&Effect::Sleep(false)), "{fx:?}");
     assert_eq!(b.screen.state(), ScreenState::On);
-
-    // once already on, the same key does not spuriously wake from Sleep again
-    let fx = b.on_event(Role::Key, &key(KEY_VOLUMEDOWN, 0), 1_300);
-    assert!(
-        !fx.iter().any(|e| matches!(e, Effect::Sleep(_))),
-        "no wake happened this time: {fx:?}"
-    );
 }
 
 #[test]
