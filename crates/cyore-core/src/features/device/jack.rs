@@ -15,8 +15,15 @@ pub const SCRIPT: &str = "/usr/local/sbin/cyore-audio";
 pub const FILE: &str = "/var/lib/cyore/jack-force";
 const PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 const TIMEOUT: Duration = Duration::from_secs(15);
-/// Live accdet detection is re-read this often (always None on this kernel build; cheap no-op).
+/// Live accdet detection is re-read this often (`mt6357-accdet.ko` is loaded at boot when
+/// present, so this is a real read, not the no-op it once was).
 const DETECT_EVERY: Duration = Duration::from_secs(2);
+/// A real plug/unplug motion and the switch's own mechanical bounce can make the two detection
+/// paths below (the immediate switch event and this periodic poll, both reading the same
+/// underlying hardware) disagree several times in a row before settling (owner report
+/// 2026-11-27: unplugging did not switch back to the speaker automatically). A reading must hold
+/// steady for this long before it is actually applied.
+const DEBOUNCE: Duration = Duration::from_millis(300);
 
 fn parse_kind(s: &str) -> Option<JackKind> {
     match s.trim() {
@@ -48,6 +55,10 @@ pub struct Jack {
     pending: bool,
     next_detect: Instant,
     timeout: Duration,
+    /// Most recently observed raw reading from either detection path, not yet committed to
+    /// `st.detected` until it has held for `DEBOUNCE`.
+    candidate: Option<JackKind>,
+    candidate_since: Instant,
 }
 
 impl Jack {
@@ -70,6 +81,8 @@ impl Jack {
             pending: false,
             next_detect: now,
             timeout: TIMEOUT,
+            candidate: None,
+            candidate_since: now,
         };
         j.recompute();
         // apply once at startup so a core restart re-asserts the saved route
@@ -86,21 +99,28 @@ impl Jack {
         self.st
     }
 
-    /// Live headset event from hardware switch (SW_HEADPHONE_INSERT).
-    pub fn on_headset_event(&mut self, plugged: bool) -> bool {
-        let detected = if plugged {
+    /// Live headset event from hardware switch (SW_HEADPHONE_INSERT). Debounced: see `observe`.
+    pub fn on_headset_event(&mut self, plugged: bool, now: Instant) -> bool {
+        let raw = if plugged {
             Some(JackKind::Headphones)
         } else {
             None
         };
-        if detected != self.st.detected {
-            eprintln!("cyore-core: headset switch event detected={detected:?}");
-            self.st.detected = detected;
-            self.recompute();
-            self.pending = true;
-            return true;
+        self.observe(raw, now)
+    }
+
+    /// Record a raw reading from either detection path. Does not commit it to `st.detected` by
+    /// itself -- `tick` does that once the reading has held for `DEBOUNCE`, so a mechanical bounce
+    /// across a real plug/unplug motion does not apply (and re-apply, and re-apply...) a route
+    /// that never actually settles there.
+    fn observe(&mut self, raw: Option<JackKind>, now: Instant) -> bool {
+        if raw != self.candidate {
+            self.candidate = raw;
+            self.candidate_since = now;
+            true
+        } else {
+            false
         }
-        false
     }
 
     fn recompute(&mut self) {
@@ -173,7 +193,8 @@ impl Jack {
         let _ = r.child.wait();
     }
 
-    /// Poll the child, re-read (future) live detection, start the next job. True on a change.
+    /// Poll the child, re-read live detection, commit a candidate once it has settled, start the
+    /// next job. True on a change.
     pub fn tick(&mut self, now: Instant) -> bool {
         let before = self.st;
         if now >= self.next_detect {
@@ -183,15 +204,18 @@ impl Jack {
                 Some(cyore_hw::jack::JackState::Headphones) => Some(JackKind::Headphones),
                 Some(cyore_hw::jack::JackState::HeadsetWithMic) => Some(JackKind::HeadsetWithMic),
             };
-            if detected != self.st.detected {
-                eprintln!(
-                    "cyore-core: jack detected {:?} -> {:?}",
-                    self.st.detected, detected
-                );
-                self.st.detected = detected;
-                self.recompute();
-                self.pending = true;
-            }
+            self.observe(detected, now);
+        }
+        if self.candidate != self.st.detected
+            && now.saturating_duration_since(self.candidate_since) >= DEBOUNCE
+        {
+            eprintln!(
+                "cyore-core: jack detected {:?} -> {:?}",
+                self.st.detected, self.candidate
+            );
+            self.st.detected = self.candidate;
+            self.recompute();
+            self.pending = true;
         }
         if let Some(r) = self.run.as_mut() {
             match r.child.try_wait() {

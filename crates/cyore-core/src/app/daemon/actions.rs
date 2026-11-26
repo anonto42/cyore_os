@@ -172,7 +172,7 @@ impl Daemon {
                     self.halt("poweroff");
                 }
                 Effect::HeadsetPlug(plugged) => {
-                    self.jack.on_headset_event(plugged);
+                    self.jack.on_headset_event(plugged, Instant::now());
                 }
                 Effect::CpuProfile(p) => self.apply_cpu_profile(p),
                 Effect::Sleep(entering) => self.apply_sleep(entering),
