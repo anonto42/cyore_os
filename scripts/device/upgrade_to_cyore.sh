@@ -79,8 +79,31 @@ rsh "timeout 120 sh -euc '
   mkdir -p /etc/cyore /var/lib/cyore
   cp -an \$S/etc/cyore/. /etc/cyore/ && rm -rf \$S/etc/cyore
   if [ -f /sbin/walpad-init ] && [ ! -L /sbin/walpad-init ]; then mv /sbin/walpad-init /sbin/walpad-init.old; echo \"old init kept: /sbin/walpad-init.old\"; fi
-  cp -a \$S/. /
+  # Install file by file, never a directory-wide cp over the live tree.  The staged tree came from
+  # a local git checkout whose directory permissions are whatever this host happened to give them
+  # (git tracks only a file executable bit, never a directory mode) -- not the permissions this
+  # tablet already has.  A 2026-11-26 run of an earlier version of this script copied the checkout
+  # directory /root (group- and world-writable) onto the live /root, and dropbear then refused every
+  # key login (it checks that the home directory is not writable by anyone else).  mkdir -p below
+  # creates a missing parent directory but never changes the mode of one that already exists, so an
+  # existing directory such as /root, /etc or /root/.ssh can never be touched by this step again.
+  # (cp/chmod/mkdir only, no install -D: this device may be running plain BusyBox, whose install
+  # applet does not reliably support that option.)
+  ( cd \$S && find . -type f ) | while IFS= read -r f; do
+    d=\$(dirname \"/\${f#./}\"); mkdir -p \"\$d\"
+    cp \"\$S/\$f\" \"/\${f#./}\"
+    chmod \"\$(stat -c %a \"\$S/\$f\")\" \"/\${f#./}\"
+  done
+  ( cd \$S && find . -type l ) | while IFS= read -r f; do
+    mkdir -p \"\$(dirname \"/\${f#./}\")\"
+    ln -sfn \"\$(readlink \"\$S/\$f\")\" \"/\${f#./}\"
+  done
   ln -sfn cyore-init /sbin/walpad-init
+  # belt and suspenders: restore the one security-relevant mode this bug broke before, even though
+  # the file-by-file copy above can no longer touch it
+  chmod 700 /root 2>/dev/null
+  [ -d /root/.ssh ] && chmod 700 /root/.ssh 2>/dev/null
+  [ -f /root/.ssh/authorized_keys ] && chmod 600 /root/.ssh/authorized_keys 2>/dev/null
   [ -x /sbin/cyore-init ] && [ -x /usr/local/lib/cyore/current/cyore-core ]
   sync; rm -rf /tmp/cyore-up
   echo \"installed release $SHA: reboot to start Cyore\"

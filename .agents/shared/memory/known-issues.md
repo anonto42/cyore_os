@@ -171,3 +171,16 @@
 - Hotspot state (2026-11-26): `cyore-hotspot status` only knows APs it started (state file in /run),
   so an access point started by anything else is invisible to cyore-core; `cyore-hotspot guard`
   (run by cyore-init) finds hostapd via /proc instead.
+- Device-wide `cp -a` locks out SSH (2026-11-26): `scripts/device/upgrade_to_cyore.sh` ran
+  `cp -a $S/. /` on the tablet, where `$S` was a local git checkout packaged on the dev host. Git
+  tracks a file's executable bit but never a directory's mode, so `config/rootfs/root` on this host
+  was a plain 775 (group/world-writable) directory from checkout. `cp -a` carried that mode onto the
+  live `/root`, and dropbear then refused every pubkey login (it checks the home directory is not
+  writable by anyone else) — SSH access was lost with no code bug on the device itself. Fixed by
+  copying file-by-file (`mkdir -p` + `cp` + `chmod`, matching each file's own mode; `mkdir -p` never
+  touches a directory that already exists) instead of a directory-wide `cp -a`/`tar -x` over a live
+  system, and by reasserting `chmod 700 /root` and `/root/.ssh` defensively either way.
+  Recovery used here: the tablet's own on-screen Terminal app runs as root (HOME=/root, no SSH
+  needed) — `chmod 700 /root; chmod 700 /root/.ssh; chmod 600 /root/.ssh/authorized_keys` from there
+  restores pubkey login at once. The ramdisk's telnet-over-USB (192.168.42.1, scripts/console.py)
+  works even if the touchscreen session itself is unusable.
