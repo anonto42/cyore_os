@@ -42,6 +42,7 @@ pub fn present<C: Connection>(
     cv: &Canvas,
     damage: Rect,
 ) -> Result<(), XError> {
+    let start = std::time::Instant::now();
     let bounds = cv.bounds();
     let x0 = damage.x.max(0).min(bounds.w) as usize;
     let y0 = damage.y.max(0).min(bounds.h) as usize;
@@ -74,7 +75,58 @@ pub fn present<C: Connection>(
     // waking fbmirror, so fast scrolls never present a torn half-frame.
     let _ = conn.get_input_focus().map(|c| c.reply());
     wake_fbmirror();
+    fps::tick(start.elapsed());
     Ok(())
+}
+
+/// Frame-pacing instrumentation (owner audit 2026-11-26: no frame-time number existed anywhere
+/// in this pipeline). Off unless `CYORE_FPS` is set in the environment, so the one atomic load
+/// this costs on every present when disabled is the only overhead.
+mod fps {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::OnceLock;
+    use std::time::{Duration, Instant};
+
+    fn enabled() -> bool {
+        static ON: OnceLock<bool> = OnceLock::new();
+        *ON.get_or_init(|| std::env::var_os("CYORE_FPS").is_some())
+    }
+
+    fn start() -> &'static Instant {
+        static START: OnceLock<Instant> = OnceLock::new();
+        START.get_or_init(Instant::now)
+    }
+
+    const WINDOW_MS: u64 = 2000;
+    static FRAMES: AtomicU64 = AtomicU64::new(0);
+    static BUSY_US: AtomicU64 = AtomicU64::new(0);
+    static WINDOW_START_MS: AtomicU64 = AtomicU64::new(0);
+
+    /// Call once per completed `present()`, with its wall-clock cost.
+    pub fn tick(cost: Duration) {
+        if !enabled() {
+            return;
+        }
+        let now_ms = start().elapsed().as_millis() as u64;
+        let window_start = WINDOW_START_MS.load(Ordering::Relaxed);
+        if window_start == 0 {
+            WINDOW_START_MS.store(now_ms, Ordering::Relaxed);
+            return;
+        }
+        let frames = FRAMES.fetch_add(1, Ordering::Relaxed) + 1;
+        let busy_us =
+            BUSY_US.fetch_add(cost.as_micros() as u64, Ordering::Relaxed) + cost.as_micros() as u64;
+        let elapsed = now_ms.saturating_sub(window_start);
+        if elapsed >= WINDOW_MS {
+            eprintln!(
+                "cyore-shell: {frames} frames presented in {elapsed}ms, avg present {}us",
+                busy_us / frames.max(1)
+            );
+            FRAMES.store(0, Ordering::Relaxed);
+            BUSY_US.store(0, Ordering::Relaxed);
+            WINDOW_START_MS.store(now_ms, Ordering::Relaxed);
+        }
+    }
 }
 
 /// Poke fbmirror's wake FIFO (non-blocking) so UI animations/scrolls present immediately

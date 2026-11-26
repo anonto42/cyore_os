@@ -60,4 +60,26 @@ static long gate_sleep_ms(const fbgate *g) { return g->paused ? GATE_PAUSE_SLEEP
 #define SETTLE_MAX_MS 32   /* enough for a full 4 MB Xvfb PutImage batch without sluggish scrolling */
 static long idle_sleep_ms(long normal, int idle_ticks) { return idle_ticks >= IDLE_AFTER_TICKS && normal < IDLE_SLEEP_MS ? IDLE_SLEEP_MS : normal; }
 
+/* Frame-rate measurement (owner audit 2026-11-26: no frame-time number existed anywhere in this
+ * pipeline; the old "12-25 fps" estimate in docs/plans/52 predates the damage-tracking, double
+ * buffering and settle-delay work below it and was never measured). Pure, host-testable: counts
+ * frames PRESENTED (not every poll) in a window; once the window reaches FPS_LOG_MS, reports the
+ * just-finished window's frames/elapsed and starts a new one. */
+#define FPS_LOG_MS 2000
+typedef struct { long window_start_ms; int frames; int frames_done; long ms_done; } fpstat;
+/* Call once per presented frame with the current monotonic ms. Returns 1 when a window just
+ * closed (frames_done/ms_done hold its numbers); 0 otherwise (including the first call, which
+ * only opens the window). */
+static int fps_tick(fpstat *f, long now_ms) {
+    if (f->window_start_ms == 0) { f->window_start_ms = now_ms; f->frames = 0; return 0; }
+    f->frames++;
+    long elapsed = now_ms - f->window_start_ms;
+    if (elapsed >= FPS_LOG_MS) {
+        f->frames_done = f->frames; f->ms_done = elapsed;
+        f->frames = 0; f->window_start_ms = now_ms;
+        return 1;
+    }
+    return 0;
+}
+
 #endif

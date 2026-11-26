@@ -80,6 +80,12 @@ static u32 shadow[PAGE_PX];
 static u32 prevraw[1280 * 1280];
 static u32 be32(const u8 *p) { return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3]; }
 static void say(const char *s) { sc3(SYS_write, 2, s, slen(s)); }
+static void say_long(long v) {
+    char b[24]; int i = 24; int neg = v < 0; unsigned long u = neg ? (unsigned long)(-v) : (unsigned long)v;
+    do { b[--i] = (char)('0' + u % 10); u /= 10; } while (u);
+    if (neg) b[--i] = '-';
+    sc3(SYS_write, 2, b + i, 24 - i);
+}
 static long map(const char *path, long len, int prot, int flags, int oflag) {
     long fd = sc3(SYS_openat, AT_FDCWD, path, oflag);
     if (fd < 0) return fd;
@@ -104,6 +110,7 @@ int cmain(long *sp) {
     const u32 *src = (const u32 *)((u8 *)xm + off);
     int inited = 0, woke = 0, cur = 0, ori = -1, tick = 0;
     fbgate gate = { 0, 0, 0 }; long slept = 0; int idle = 0;   /* ticks since the last change */
+    fpstat fps = { 0, 0, 0, 0 };
     wake_open();
     for (;;) {
         if (gate_poll_due(&gate, slept)) gate_update(&gate, read_screen_off());
@@ -158,6 +165,10 @@ int cmain(long *sp) {
             cur = nxt;
             if (!woke) { write_file("/sys/class/graphics/fb0/blank", "1"); msleep(40); write_file("/sys/class/graphics/fb0/blank", "0"); woke = 1; }
             inited = 1;
+            long now[2] = { 0, 0 }; sc3(SYS_clock_gettime, 0, now, 0);
+            if (fps_tick(&fps, now[0] * 1000 + now[1] / 1000000)) {
+                say("fbmirror: "); say_long(fps.frames_done); say(" frames in "); say_long(fps.ms_done); say("ms\n");
+            }
         }
         slept = gate_sleep_ms(&gate); if (wait_ms(slept)) idle = 0;
     }

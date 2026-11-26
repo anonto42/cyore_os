@@ -54,6 +54,18 @@ int main(void) {
     CHECK(idle_sleep_ms(GATE_RUN_SLEEP_MS, IDLE_AFTER_TICKS) == IDLE_SLEEP_MS);
     CHECK(idle_sleep_ms(GATE_PAUSE_SLEEP_MS, 1000) == GATE_PAUSE_SLEEP_MS);
 
+    /* frame-rate window: opens on the first tick (no report), reports and resets once the window
+     * reaches FPS_LOG_MS, counts only presented frames (never called on an unchanged poll) */
+    fpstat fps = {0, 0, 0, 0};
+    CHECK(fps_tick(&fps, 1000) == 0);                 /* opens the window, no report yet */
+    CHECK(fps.frames == 0);
+    for (int i = 0; i < 59; i++) CHECK(fps_tick(&fps, 1000 + (i + 1) * 16) == 0);  /* 59 more frames, still < 2000ms */
+    CHECK(fps.frames == 59);
+    CHECK(fps_tick(&fps, 1000 + FPS_LOG_MS) == 1);     /* this tick closes the window */
+    CHECK(fps.frames_done == 60 && fps.ms_done == FPS_LOG_MS);
+    CHECK(fps.frames == 0);                            /* reset for the next window */
+    CHECK(fps_tick(&fps, 1000 + FPS_LOG_MS) == 0);     /* the new window just opened: no immediate report */
+
     puts(fails ? "FAIL" : "PASS fbmirror logic");
     return fails != 0;
 }
