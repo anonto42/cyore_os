@@ -224,6 +224,7 @@ pub fn imei_value(info: &Option<MobileInfo>, shown: bool) -> String {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct MobileLayout {
+    pub back: Rect,
     pub title: Rect,
     pub chip: Rect,
     pub sim_card: Rect,
@@ -242,9 +243,16 @@ pub struct MobileLayout {
 pub fn layout(frame: &Frame, st: &Option<Status>) -> MobileLayout {
     let c = frame.padded();
     let mut y = SP_4;
-    let chip = Rect::new(c.right() - 120, y + 4, 120, 32);
-    let title = Rect::new(c.x, y, chip.x - SP_3 - c.x, TITLE_H);
-    y += TITLE_H + SP_4;
+    let back = Rect::new(c.x, y, TOUCH_MIN, BUTTON_H);
+    let chip = Rect::new(c.right() - 120, y + (BUTTON_H - 32) / 2, 120, 32);
+    let tx = back.right() + SP_2;
+    let title = Rect::new(
+        tx,
+        y + (BUTTON_H - TITLE_H) / 2,
+        (chip.x - SP_3 - tx).max(80),
+        TITLE_H,
+    );
+    y += BUTTON_H + SP_3;
     let sim_card = Rect::new(c.x, y, c.w, SIM_CARD_H);
     y += SIM_CARD_H + SP_3;
     let pin_btn = pin_needed(st).then(|| {
@@ -267,6 +275,7 @@ pub fn layout(frame: &Frame, st: &Option<Status>) -> MobileLayout {
     let imei_row = Rect::new(c.x, y + ROW_H, c.w, ROW_H);
     y += 2 * ROW_H;
     MobileLayout {
+        back,
         title,
         chip,
         sim_card,

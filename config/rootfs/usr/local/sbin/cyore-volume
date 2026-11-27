@@ -95,13 +95,17 @@ make_tone() {   # WAV: mono, 16 bit, 44100 Hz, 1 s, 440 Hz at 30 %, 10 ms fades
 }
 
 cmd_test() {
-  d=$(mktemp -d "${TMPDIR:-/tmp}/cyore-tone.XXXXXX") || return 1
-  trap 'rm -rf "$d"' EXIT
-  make_tone "$d/tone.wav" || return 1
+  tone=${CYORE_TONE_FILE:-/usr/share/cyore/tone.wav}
+  if [ ! -f "$tone" ]; then
+    d=$(mktemp -d "${TMPDIR:-/tmp}/cyore-tone.XXXXXX") || return 1
+    trap 'rm -rf "$d"' EXIT
+    make_tone "$d/tone.wav" || return 1
+    tone=$d/tone.wav
+  fi
   if pa info >/dev/null && pa get-sink-volume "$SINK" >/dev/null; then
-    timeout 6 paplay "$d/tone.wav"
+    timeout 6 paplay "$tone"
   else
-    timeout 6 aplay -q -D default "$d/tone.wav"
+    timeout 6 aplay -q -D default "$tone"
   fi
 }
 

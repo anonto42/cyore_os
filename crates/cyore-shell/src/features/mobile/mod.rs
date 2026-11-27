@@ -32,6 +32,15 @@ pub fn render(p: &mut Painter, frame: &Frame, v: &View) -> Vec<(Rect, Target)> {
     let mut hits = Vec::new();
     let pr = |t: Target| v.pressed == Some(t);
     let m = mobile(v.st);
+    p.outline_box(l.back, 0, pr(Target::Back), false, false);
+    p.cv.icon(
+        Icon::Back,
+        l.back.x + (l.back.w - ICON) / 2,
+        l.back.y + (l.back.h - ICON) / 2,
+        ICON,
+        text(),
+    );
+    hits.push((l.back, Target::Back));
     p.screen_title("Mobile network", l.title);
     let (chip, chip_col) = modem_chip(v.st);
     p.outline_box(l.chip, 0, false, false, false);

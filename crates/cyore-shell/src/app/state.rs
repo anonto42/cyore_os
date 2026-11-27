@@ -22,6 +22,7 @@ mod tap;
 mod tap_connectivity;
 mod tap_device;
 mod tap_network;
+mod tap_store;
 mod target;
 mod tick;
 

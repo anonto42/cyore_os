@@ -36,6 +36,17 @@ fn open(app: &mut App) {
 }
 
 #[test]
+fn vpn_back_returns_to_settings() {
+    let mut app = online();
+    with_vpn(&mut app, profiles);
+    app.active = Tab::Settings;
+    render(&mut app);
+    open(&mut app);
+    tap(&mut app, Target::Back);
+    assert_eq!(app.active, Tab::Settings);
+}
+
+#[test]
 fn switch_kill_switch_and_profile_send_commands() {
     let mut app = online();
     with_vpn(&mut app, profiles);

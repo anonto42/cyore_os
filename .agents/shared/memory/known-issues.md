@@ -253,3 +253,13 @@
   Hard Rule in `agent-startup.md`: read back live device state after a hardware-control script
   change, and never let a fake-hardware test's assertions just mirror whatever the script
   currently does.
+- `cyore-audio` 15-second timeout on device due to POSIX subshell variable loss (2026-11-27):
+  `exists() { list | grep -q ...; }` invoked `list() { [ -n "$LIST" ] || LIST=$(...); printf ...; }`
+  on the left side of a pipeline. In POSIX ash/sh, pipeline elements execute in subshells, so `$LIST`
+  was never retained in the parent process. Each of the ~20 control existence checks ran `amixer controls`
+  anew, taking >15 seconds total. `cyore-core`'s 15s timeout killed the child before `flush_ctl` could
+  apply the ALSA batch, leaving switches unconfigured (`Off`). Fixed by ensuring caching runs in the
+  parent shell before piping (`ensure_list; printf '%s\n' "$LIST" | grep -q ...`), dropping execution to 2s.
+  Also, MediaTek MT6357's `Speaker_Amp_Change(true)` only calls `TurnOnDacPower()` if `GetDLStatus() == false`.
+  Therefore, `Audio_Amp_L/R_Switch` must be set `Off` before `Speaker_Amp_Switch On` so `GetDLStatus()` is false
+  at the moment speaker DAC power is initialized.

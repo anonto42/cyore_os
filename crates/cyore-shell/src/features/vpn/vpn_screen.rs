@@ -30,6 +30,15 @@ pub fn render(p: &mut Painter, frame: &Frame, v: &View) -> Vec<(Rect, Target)> {
     let mut hits = Vec::new();
     let pr = |t: Target| v.pressed == Some(t);
     let vs = vpn(v.st);
+    p.outline_box(l.back, 0, pr(Target::Back), false, false);
+    p.cv.icon(
+        Icon::Back,
+        l.back.x + (l.back.w - ICON) / 2,
+        l.back.y + (l.back.h - ICON) / 2,
+        ICON,
+        text(),
+    );
+    hits.push((l.back, Target::Back));
     p.screen_title("VPN and DNS", l.title);
     let (chip, chip_col) = state_chip(v.st);
     p.outline_box(l.chip, 0, false, false, false);

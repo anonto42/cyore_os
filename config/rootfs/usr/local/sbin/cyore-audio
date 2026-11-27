@@ -19,8 +19,8 @@ R=${CYORE_AUDIO_ROOT:-}
 
 LIST=
 BATCH=
-list() { [ -n "$LIST" ] || LIST=$(timeout 3 amixer -c 0 controls 2>/dev/null); printf '%s\n' "$LIST"; }
-exists() { list | grep -q "name='$1'"; }
+ensure_list() { [ -n "$LIST" ] || LIST=$(timeout 3 amixer -c 0 controls 2>/dev/null); }
+exists() { ensure_list; printf '%s\n' "$LIST" | grep -q "name='$1'"; }
 set_ctl() {
   if exists "$1"; then
     BATCH="${BATCH}cset name=$1 $2
@@ -43,6 +43,8 @@ case "$cmd" in
   "")
     have_card || { echo "cyore-audio: no sound card"; exit 0; }
     set_ctl Headset_Speaker_Amp_Switch Off
+    set_ctl Audio_Amp_L_Switch Off
+    set_ctl Audio_Amp_R_Switch Off
     set_ctl Speaker_Amp_Switch Off
     set_ctl Speaker_Amp_Switch On
     set_ctl Ext_Speaker_Amp_Switch Off
@@ -77,25 +79,22 @@ case "$cmd" in
         set_ctl Headset_PGAR_GAIN 8
         ;;
       speaker)
-        # Audio_Amp_L/R_Switch is the master playback-enable (confirmed against the vendor
-        # driver's GetDLStatus(); the boot default above relies on it being On unconditionally).
-        # Bug fixed 2026-11-26 (owner report: "sound issue was not solved"): this case used to
-        # set it Off and never back On, silencing the speaker on every cyore-core start with no
-        # headphones plugged in. Off then On, same as the other switches below, to force a real
-        # transition (the driver applies DAC power only on a change).
+        # Headset switch off first so it disconnects LOL MUX from headset.
+        set_ctl Headset_Speaker_Amp_Switch Off
+        # Turn Audio_Amp_L/R off so GetDLStatus() becomes false before Speaker_Amp_Switch On,
+        # ensuring TurnOnDacPower(SPEAKERL) runs and LOL MUX connects to the audio DAC.
         set_ctl Audio_Amp_L_Switch Off
         set_ctl Audio_Amp_R_Switch Off
-        set_ctl Audio_Amp_L_Switch On
-        set_ctl Audio_Amp_R_Switch On
-        set_ctl Headset_Speaker_Amp_Switch Off
         # Off then On, as at boot (commit 93730ab): the driver applies the DAC power only on a
         # change, so a switch that already reads On after a codec reset would stay silent.
         set_ctl Speaker_Amp_Switch Off
         set_ctl Speaker_Amp_Switch On
         set_ctl Ext_Speaker_Amp_Switch Off
         set_ctl Ext_Speaker_Amp_Switch On
-        set_ctl Lineout_PGAL_GAIN 8
-        set_ctl Lineout_PGAR_GAIN 8
+        set_ctl Audio_Amp_L_Switch On
+        set_ctl Audio_Amp_R_Switch On
+        set_ctl Lineout_PGAL_GAIN 0   # +8 dB max, same as boot default
+        set_ctl Lineout_PGAR_GAIN 0
         set_ctl Headset_PGAL_GAIN 8
         set_ctl Headset_PGAR_GAIN 8
         ;;

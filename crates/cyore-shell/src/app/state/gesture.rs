@@ -171,7 +171,7 @@ impl App {
                     && self.scroll_vel.abs() >= 1.5
                     && now.saturating_sub(self.scroll_drag_ms) <= 80
                 {
-                    self.scroll_fling_at = now.saturating_add(ANIM_STEP_MS);
+                    self.scroll_fling_at = now.saturating_add(self.model.anim_step_ms());
                 } else {
                     self.scroll_vel = 0.0;
                 }
@@ -181,12 +181,12 @@ impl App {
             if self.active != prev_active {
                 self.tab_anim_start = now;
                 self.tab_anim_until = now.saturating_add(TAB_ANIM_MS);
-                self.anim_next = now.saturating_add(ANIM_STEP_MS);
+                self.anim_next = now.saturating_add(self.model.anim_step_ms());
             }
             if !prev_overlay && self.model.overlay.is_some() {
                 self.overlay_anim_start = now;
                 self.overlay_anim_until = now.saturating_add(OVERLAY_ANIM_MS);
-                self.anim_next = now.saturating_add(ANIM_STEP_MS);
+                self.anim_next = now.saturating_add(self.model.anim_step_ms());
             }
         }
         out

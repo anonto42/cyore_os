@@ -162,6 +162,7 @@ pub struct BtRow {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct BtLayout {
+    pub back: Rect,
     pub title: Rect,
     pub chip: Rect,
     pub switch: Rect,
@@ -181,10 +182,17 @@ pub struct BtLayout {
 pub fn layout(frame: &Frame, st: &Option<Status>) -> BtLayout {
     let c = frame.padded();
     let mut y = SP_4;
-    let switch = Rect::new(c.right() - SWITCH_W, y + 4, SWITCH_W, 32);
-    let chip = Rect::new(switch.x - SP_5 - 120, y + 4, 120, 32);
-    let title = Rect::new(c.x, y, chip.x - SP_3 - c.x, TITLE_H);
-    y += TITLE_H + SP_2;
+    let back = Rect::new(c.x, y, TOUCH_MIN, BUTTON_H);
+    let switch = Rect::new(c.right() - SWITCH_W, y + (BUTTON_H - 32) / 2, SWITCH_W, 32);
+    let chip = Rect::new(switch.x - SP_4 - 120, y + (BUTTON_H - 32) / 2, 120, 32);
+    let tx = back.right() + SP_2;
+    let title = Rect::new(
+        tx,
+        y + (BUTTON_H - TITLE_H) / 2,
+        (chip.x - SP_3 - tx).max(80),
+        TITLE_H,
+    );
+    y += BUTTON_H + SP_2;
     let reason = bt(st).and_then(|b| b.reason.as_deref()).is_some();
     let hint = reason.then(|| {
         let r = Rect::new(c.x, y, c.w, 24);
@@ -196,6 +204,7 @@ pub fn layout(frame: &Frame, st: &Option<Status>) -> BtLayout {
     if !powered(st) {
         let card = Rect::new(c.x, y, c.w, STATE_CARD_H);
         return BtLayout {
+            back,
             title,
             chip,
             switch,
@@ -247,6 +256,7 @@ pub fn layout(frame: &Frame, st: &Option<Status>) -> BtLayout {
     let avail_rows = rows(y, avail, false);
     y += avail_h;
     BtLayout {
+        back,
         title,
         chip,
         switch,

@@ -103,6 +103,7 @@ pub enum Target {
     // Device
     Rot(usize),
     RotateFlipToggle,
+    Smoothness(usize),
     Dim(usize),
     Off(usize),
     LidToggle,

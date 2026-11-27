@@ -23,6 +23,10 @@ pub(super) fn validate_setting(key: &str, v: &Value) -> Result<(), String> {
             Some(n) if (1..=255).contains(&n) => Ok(()),
             _ => Err("value must be an integer 1-255".into()),
         },
+        "display_smoothness" => match v.as_u64() {
+            Some(30 | 60) => Ok(()),
+            _ => Err("value must be 30 or 60".into()),
+        },
         "low_batt_mv" => match v.as_u64() {
             Some(n) if (3300..=4000).contains(&n) => Ok(()),
             _ => Err("value must be an integer 3300-4000".into()),

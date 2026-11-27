@@ -31,6 +31,8 @@ pub const ROTATION_ROWS: [(&str, &str); 5] = [
 pub const DIM_LEVEL_OPTIONS: [u32; 4] = [10, 20, 40, 60];
 pub const LOW_BATT_OPTIONS: [u32; 5] = [3450, 3500, 3550, 3600, 3650];
 pub const CRIT_BATT_OPTIONS: [u32; 4] = [3300, 3350, 3400, 3450];
+pub const SMOOTHNESS_OPTIONS: [(u32, &str); 2] =
+    [(60, "60 FPS (Smooth)"), (30, "30 FPS (Power saver)")];
 
 pub fn next_u32(opts: &[u32], cur: u32) -> u32 {
     let idx = opts.iter().position(|&v| v == cur).unwrap_or(0);
@@ -45,6 +47,7 @@ pub enum Item {
     RotationRow(usize),
     RotateFlipRow,
     SegLabel(&'static str),
+    SmoothnessSeg,
     DimSeg,
     OffSeg,
     LidRow,
@@ -63,7 +66,7 @@ pub fn height(item: &Item) -> i32 {
         Item::BrightnessCard => 112 + SP_3,
         Item::RotationRow(_) | Item::RotateFlipRow => ROW_H,
         Item::SegLabel(_) => 28,
-        Item::DimSeg | Item::OffSeg | Item::WallpaperSeg => 56 + SP_3,
+        Item::SmoothnessSeg | Item::DimSeg | Item::OffSeg | Item::WallpaperSeg => 56 + SP_3,
         Item::LidRow | Item::TapToWakeRow | Item::ThemeRow | Item::WallpaperPathRow => ROW_H,
         Item::Info(..) => ROW_H,
         Item::Gap => SP_5,
@@ -89,6 +92,8 @@ pub fn items(st: &Option<Status>, d: &DevdSettings) -> Vec<Item> {
         Item::Title,
         Item::Label("Display"),
         Item::BrightnessCard,
+        Item::SegLabel("Display smoothness"),
+        Item::SmoothnessSeg,
         Item::SegLabel("Rotation"),
     ];
     v.extend((0..ROTATION_ROWS.len()).map(Item::RotationRow));

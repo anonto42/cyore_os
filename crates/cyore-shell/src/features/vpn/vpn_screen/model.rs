@@ -135,6 +135,7 @@ pub fn proxy_value(st: &Option<Status>) -> String {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct VpnLayout {
+    pub back: Rect,
     pub title: Rect,
     pub chip: Rect,
     pub card: Rect,
@@ -157,9 +158,16 @@ pub struct VpnLayout {
 pub fn layout(frame: &Frame, st: &Option<Status>, files: usize) -> VpnLayout {
     let c = frame.padded();
     let mut y = SP_4;
-    let chip = Rect::new(c.right() - 140, y + 4, 140, 32);
-    let title = Rect::new(c.x, y, chip.x - SP_3 - c.x, TITLE_H);
-    y += TITLE_H + SP_4;
+    let back = Rect::new(c.x, y, TOUCH_MIN, BUTTON_H);
+    let chip = Rect::new(c.right() - 140, y + (BUTTON_H - 32) / 2, 140, 32);
+    let tx = back.right() + SP_2;
+    let title = Rect::new(
+        tx,
+        y + (BUTTON_H - TITLE_H) / 2,
+        (chip.x - SP_3 - tx).max(80),
+        TITLE_H,
+    );
+    y += BUTTON_H + SP_3;
     let card = Rect::new(c.x, y, c.w, CARD_H);
     y += CARD_H + SP_3;
     let (keep, keep_btn) = if revert_in(st).is_some() {
@@ -203,6 +211,7 @@ pub fn layout(frame: &Frame, st: &Option<Status>, files: usize) -> VpnLayout {
     let proxy_row = Rect::new(c.x, y + ROW_H, c.w, ROW_H);
     y += 2 * ROW_H;
     VpnLayout {
+        back,
         title,
         chip,
         card,

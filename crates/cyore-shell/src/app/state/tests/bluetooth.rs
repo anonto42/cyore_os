@@ -85,6 +85,8 @@ fn settings_has_a_bluetooth_entry() {
     assert_eq!(app.active, Tab::Settings);
     tap(&mut app, Target::Page(Page::Bluetooth));
     assert_eq!(app.active, Tab::Bluetooth);
+    tap(&mut app, Target::Back);
+    assert_eq!(app.active, Tab::Settings);
 }
 
 #[test]
@@ -106,11 +108,11 @@ fn scan_button_toggles_discovery() {
 fn off_controller_shows_only_the_state_card() {
     let mut app = online();
     open_screen(&mut app);
-    // no lists, no scan: nothing to tap but the switch
+    // no lists, no scan: nothing to tap but the switch and back button
     assert!(app
         .content_hits
         .iter()
-        .all(|(_, t)| matches!(t, Target::BtSwitch)));
+        .all(|(_, t)| matches!(t, Target::BtSwitch | Target::Back)));
 }
 
 #[test]

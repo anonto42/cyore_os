@@ -11,7 +11,12 @@ fn rows_and_controls_meet_the_touch_minimums_and_do_not_overlap() {
             last = rect.bottom();
             if matches!(
                 item,
-                Item::RotationRow(_) | Item::LidRow | Item::DimSeg | Item::OffSeg | Item::Info(..)
+                Item::RotationRow(_)
+                    | Item::LidRow
+                    | Item::SmoothnessSeg
+                    | Item::DimSeg
+                    | Item::OffSeg
+                    | Item::Info(..)
             ) {
                 assert!(rect.h >= TOUCH_MIN, "{item:?} is {} px high", rect.h);
             }

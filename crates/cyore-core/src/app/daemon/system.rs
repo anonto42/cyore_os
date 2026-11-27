@@ -246,6 +246,12 @@ impl Daemon {
                 let _ = std::fs::write(self.root.p("/proc/sys/kernel/hostname"), line.as_bytes());
             }
         }
+        if key == "display_smoothness" {
+            let run_dir = self.root.p("/run/cyore");
+            let _ = std::fs::create_dir_all(&run_dir);
+            let s = value.as_u64().map_or("60".into(), |v| v.to_string());
+            let _ = std::fs::write(run_dir.join("smoothness"), format!("{s}\n").as_bytes());
+        }
         if key.starts_with("net_") {
             let run_dir = self.root.p("/run/cyore");
             let _ = std::fs::create_dir_all(&run_dir);

@@ -14,6 +14,15 @@ pub fn render(p: &mut Painter, frame: &Frame, v: &View) -> Vec<(Rect, Target)> {
     let l = layout(frame, v.st);
     let mut hits = Vec::new();
     let pr = |t: Target| v.pressed == Some(t);
+    p.outline_box(l.back, 0, pr(Target::Back), false, false);
+    p.cv.icon(
+        Icon::Back,
+        l.back.x + (l.back.w - ICON) / 2,
+        l.back.y + (l.back.h - ICON) / 2,
+        ICON,
+        text(),
+    );
+    hits.push((l.back, Target::Back));
     p.screen_title("Bluetooth", l.title);
     let sw_off = !v.online || !switchable(v.st);
     p.toggle(

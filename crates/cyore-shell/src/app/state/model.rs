@@ -158,6 +158,14 @@ impl Model {
             || bluetooth::scanning(&self.status)
             || matches!(&self.overlay, Some(Overlay::Password(s)) if s.connecting)
     }
+
+    pub(super) fn anim_step_ms(&self) -> Ms {
+        if self.devd.display_smoothness == 30 {
+            33
+        } else {
+            ANIM_STEP_MS
+        }
+    }
 }
 
 pub(super) fn ease_out_offset(now: Ms, start: Ms, until: Ms, dist: i32) -> i32 {

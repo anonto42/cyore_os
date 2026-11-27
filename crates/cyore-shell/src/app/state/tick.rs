@@ -4,7 +4,7 @@ use crate::overlay::Overlay;
 use cyore_ui::components::{Tab, Tone};
 
 use super::cmd::Cmd;
-use super::model::{Ms, ANIM_STEP_MS, SPIN_EVERY_MS};
+use super::model::{Ms, SPIN_EVERY_MS};
 use super::App;
 
 impl App {
@@ -67,7 +67,7 @@ impl App {
                     self.scroll_vel = 0.0;
                 } else {
                     self.scroll_vel *= 0.88;
-                    self.scroll_fling_at = now.saturating_add(ANIM_STEP_MS);
+                    self.scroll_fling_at = now.saturating_add(self.model.anim_step_ms());
                 }
                 if self.scroll_vel.abs() < 0.5 {
                     self.scroll_vel = 0.0;
@@ -86,7 +86,7 @@ impl App {
                 self.overlay_anim_until = 0;
             }
             if self.tab_anim_until > 0 || self.overlay_anim_until > 0 {
-                self.anim_next = now.saturating_add(ANIM_STEP_MS);
+                self.anim_next = now.saturating_add(self.model.anim_step_ms());
             } else {
                 self.anim_next = 0;
             }

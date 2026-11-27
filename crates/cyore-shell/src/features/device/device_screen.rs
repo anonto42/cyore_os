@@ -53,7 +53,23 @@ pub fn render(
     for Placed { item, rect: r } in &placed {
         let r = *r;
         match item {
-            Item::Title => p.screen_title("Device", Rect::new(r.x, r.y, r.w, 40)),
+            Item::Title => {
+                let back_rect = Rect::new(r.x, r.y, TOUCH_MIN, BUTTON_H);
+                p.outline_box(back_rect, 0, pr(Target::Back), false, false);
+                p.cv.icon(
+                    Icon::Back,
+                    back_rect.x + (back_rect.w - ICON) / 2,
+                    back_rect.y + (back_rect.h - ICON) / 2,
+                    ICON,
+                    text(),
+                );
+                hits.push((back_rect, Target::Back));
+                let tx = back_rect.right() + SP_2;
+                p.screen_title(
+                    "Display",
+                    Rect::new(tx, r.y, (r.w - back_rect.w - SP_2).max(80), 40),
+                );
+            }
             Item::Label(l) => p.section_label(l, Rect::new(r.x, r.y, r.w, 24)),
             Item::SegLabel(l) => {
                 let text = if *l == "Wallpaper" {
@@ -142,6 +158,16 @@ pub fn render(
                 );
                 if toggle.is_some() {
                     hits.push((r, Target::RotateFlipToggle));
+                }
+            }
+            Item::SmoothnessSeg => {
+                let opts = &SMOOTHNESS_OPTIONS;
+                let labels: Vec<&str> = opts.iter().map(|(_, l)| *l).collect();
+                let seg = Rect::new(r.x, r.y, r.w, 56);
+                let sel = selected_option(opts, d.display_smoothness).unwrap_or(0);
+                let rects = p.segmented(seg, &labels, sel, None, !online);
+                for (i, sr) in rects.into_iter().enumerate() {
+                    hits.push((sr, Target::Smoothness(i)));
                 }
             }
             Item::DimSeg | Item::OffSeg => {

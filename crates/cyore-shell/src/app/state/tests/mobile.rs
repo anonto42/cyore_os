@@ -68,6 +68,8 @@ fn settings_has_a_mobile_network_entry() {
     go(&mut app, Tab::Settings);
     tap(&mut app, Target::Page(Page::Mobile));
     assert_eq!(app.active, Tab::Mobile);
+    tap(&mut app, Target::Back);
+    assert_eq!(app.active, Tab::Settings);
 }
 
 #[test]

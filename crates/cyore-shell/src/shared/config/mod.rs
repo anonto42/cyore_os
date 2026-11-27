@@ -27,6 +27,7 @@ pub struct DevdSettings {
     pub charge_limit_pct: u32,
     pub charge_current_ma: u32,
     pub stay_awake_while_charging: bool,
+    pub display_smoothness: u32,
 }
 
 impl Default for DevdSettings {
@@ -55,6 +56,7 @@ impl Default for DevdSettings {
             charge_limit_pct: 85,
             charge_current_ma: 1500,
             stay_awake_while_charging: false,
+            display_smoothness: 60,
         }
     }
 }
@@ -108,6 +110,7 @@ pub fn read_devd(root: &Root) -> DevdSettings {
         charge_limit_pct: u("charge_limit_pct", d.charge_limit_pct),
         charge_current_ma: u("charge_current_ma", d.charge_current_ma),
         stay_awake_while_charging: b("stay_awake_while_charging", d.stay_awake_while_charging),
+        display_smoothness: u("display_smoothness", d.display_smoothness),
     }
 }
 

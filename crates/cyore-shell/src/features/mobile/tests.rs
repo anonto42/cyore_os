@@ -86,6 +86,7 @@ fn layout_rows_are_touchable_and_do_not_overlap() {
         ] {
             let l = layout(&f, &s);
             let mut rs = vec![
+                l.back,
                 l.title,
                 l.chip,
                 l.sim_card,
