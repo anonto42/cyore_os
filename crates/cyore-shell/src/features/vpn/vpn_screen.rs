@@ -15,8 +15,9 @@ mod tests;
 
 use model::vpn;
 pub use model::{
-    bytes, card_lines, dns_value, editable, is_on, kind_label, layout, proxy_value, revert_in,
-    state_chip, switchable, VpnFile, VpnLayout, MAX_FILES,
+    bytes, card_lines, dns_value, editable, is_on, kind_label, layout, onion_on, onion_selected,
+    onion_switchable, profile_label, proxy_value, revert_in, state_chip, switchable, VpnFile,
+    VpnLayout, MAX_FILES,
 };
 pub struct View<'a> {
     pub st: &'a Option<Status>,
@@ -111,7 +112,7 @@ pub fn render(p: &mut Painter, frame: &Frame, v: &View) -> Vec<(Rect, Target)> {
         l.switch_row.x,
         l.switch_row.y,
         l.switch_row.w,
-        3 * ROW_H,
+        4 * ROW_H,
     ));
     let on = is_on(v.st);
     let sw_sub = match vs.map(|s| s.state) {
@@ -133,23 +134,48 @@ pub fn render(p: &mut Painter, frame: &Frame, v: &View) -> Vec<(Rect, Target)> {
         hits.push((switch_hit(t), Target::VpnSwitch));
     }
     hits.push((l.switch_row, Target::VpnSwitch));
+    // onion routing (owner request 2026-12-03, change tor-browser-and-onion-vpn)
+    let onion = onion_on(v.st);
+    let onion_sub = match vs.map(|s| s.state) {
+        Some(VpnState::Starting) if onion => "Connecting to Tor...",
+        Some(VpnState::On) if onion => "Every app goes through Tor",
+        _ if is_on(v.st) => "Turn the VPN off first",
+        _ => "Send all traffic through Tor",
+    };
+    if let Some(t) = p.list_row(
+        l.onion_row,
+        Some(Icon::Globe),
+        "Onion routing (Tor)",
+        Some(onion_sub),
+        &Accessory::Toggle(onion),
+        pr(Target::VpnOnion),
+        !v.online || !onion_switchable(v.st),
+    ) {
+        hits.push((switch_hit(t), Target::VpnOnion));
+    }
+    hits.push((l.onion_row, Target::VpnOnion));
     let edit = v.online && editable(v.st);
-    let ks = vs.is_some_and(|s| s.kill_switch);
+    let tor = onion_selected(v.st);
+    let ks = tor || vs.is_some_and(|s| s.kill_switch);
     if let Some(t) = p.list_row(
         l.kill_row,
         Some(Icon::Lock),
         "Kill switch",
-        Some("Block traffic outside the tunnel"),
+        Some(if tor {
+            "Always on with Onion (Tor)"
+        } else {
+            "Block traffic outside the tunnel"
+        }),
         &Accessory::Toggle(ks),
         pr(Target::VpnKill),
-        !edit,
+        !edit || tor,
     ) {
         hits.push((switch_hit(t), Target::VpnKill));
     }
     hits.push((l.kill_row, Target::VpnKill));
     let prof = vs
-        .and_then(|s| s.profile.clone())
-        .unwrap_or_else(|| "None".into());
+        .and_then(|s| s.profile.as_deref())
+        .map_or_else(|| "None".into(), profile_label);
     p.list_row(
         l.profile_row,
         Some(Icon::Settings),
@@ -160,8 +186,12 @@ pub fn render(p: &mut Painter, frame: &Frame, v: &View) -> Vec<(Rect, Target)> {
         !edit || vs.is_none_or(|s| s.profiles.len() < 2),
     );
     hits.push((l.profile_row, Target::VpnProfile));
-    let note = if !edit && on {
+    let note = if tor && on {
+        "Onion routing: web and app traffic goes through Tor; UDP and IPv6 are blocked"
+    } else if !edit && on {
         "Turn the VPN off to change the profile or the kill switch"
+    } else if tor {
+        "Onion (Tor) is slower than a normal connection; the LAN stays reachable"
     } else if ks {
         "With the kill switch, confirm within 60 s after connecting or it reverts"
     } else {

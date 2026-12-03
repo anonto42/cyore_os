@@ -125,3 +125,33 @@ fn layout_rows_are_touchable_and_do_not_overlap() {
     }
     assert!(layout(&Frame::new(800, 1280), &st(home), 0).keep.is_none());
 }
+
+#[test]
+fn onion_profile_lines_and_switch() {
+    let onion = |state: VpnState| {
+        st(move |v| {
+            home(v);
+            v.profile = Some("onion".into());
+            v.kind = Some(VpnKind::Tor);
+            v.state = state;
+        })
+    };
+    let off = onion(VpnState::Off);
+    assert_eq!(card_lines(&off).0, "Onion (Tor)");
+    assert!(onion_selected(&off) && !onion_on(&off) && onion_switchable(&off));
+    let on = onion(VpnState::On);
+    assert!(onion_on(&on) && onion_switchable(&on));
+    assert_eq!(
+        card_lines(&on).3.as_deref(),
+        Some("Every app goes through Tor")
+    );
+    let wg_on = st(|v| {
+        home(v);
+        v.state = VpnState::On;
+    });
+    assert!(!onion_on(&wg_on) && !onion_switchable(&wg_on));
+    assert!(!onion_switchable(&onion(VpnState::Stopping)));
+    assert_eq!(profile_label("onion"), "Onion (Tor)");
+    assert_eq!(profile_label("home"), "home");
+    assert_eq!(kind_label(VpnKind::Tor), "Onion (Tor)");
+}

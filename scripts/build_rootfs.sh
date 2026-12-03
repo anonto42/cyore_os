@@ -30,7 +30,7 @@ BASE_PKGS="alpine-baselayout alpine-keys apk-tools busybox busybox-extras musl-u
       wpa_supplicant iw wireless-regdb e2fsprogs e2fsprogs-extra util-linux-misc ca-certificates-bundle tzdata \
       iproute2 procps curl nano htop kbd fuse-exfat ntfs-3g alsa-utils hostapd iptables \
       bluez bluez-deprecated dbus pulseaudio pulseaudio-utils \
-      iptables-legacy wireguard-go wireguard-tools-wg openvpn \
+      iptables-legacy wireguard-go wireguard-tools-wg openvpn tor \
       usb-modeswitch tcpdump qemu-img qemu-system-x86_64 qemu-system-aarch64 qemu-x86_64"
 # usb-modeswitch, not usb-modeswitch-udev: we run it manually (scripts/cyore-usbmode), no udev
 # rule; usb-modeswitch-udev pulls in tcl, which the image must not have (no Python/Tcl/Tk).
@@ -148,6 +148,11 @@ docker run --rm --platform linux/amd64 -v "$PWD/$OUT":/out -v "$PWD/config/rootf
   grep -q "^pulse-access:" /out/root/etc/group || echo "pulse-access:x:103:" >> /out/root/etc/group
   grep -q "^pulse:" /out/root/etc/passwd || echo "pulse:x:102:102:PulseAudio:/var/lib/pulse:/sbin/nologin" >> /out/root/etc/passwd
   grep -q "^pulse:" /out/root/etc/shadow 2>/dev/null || echo "pulse:!::0:::::" >> /out/root/etc/shadow
+  # tor (change tor-browser-and-onion-vpn): torrc has `User tor` and the onion VPN exempts
+  # `--uid-owner tor` from its REDIRECT; apk (--no-scripts) did not create the user
+  grep -q "^tor:" /out/root/etc/group || echo "tor:x:104:" >> /out/root/etc/group
+  grep -q "^tor:" /out/root/etc/passwd || echo "tor:x:104:104:tor:/var/lib/tor:/sbin/nologin" >> /out/root/etc/passwd
+  grep -q "^tor:" /out/root/etc/shadow 2>/dev/null || echo "tor:!::0:::::" >> /out/root/etc/shadow
   awk -F: -v OFS=: "\$1==\"audio\" && \$4 !~ /(^|,)pulse(,|\$)/ { \$4 = (\$4 == \"\" ? \"pulse\" : \$4 \",pulse\") } { print }" /out/root/etc/group > /out/group.new && cat /out/group.new > /out/root/etc/group && rm -f /out/group.new
   chmod 755 /out/root/sbin/cyore-init /out/root/usr/local/sbin/* /out/root/usr/local/bin/*
   # no Python anywhere: no .py of ours, no interpreter, no python/tk package

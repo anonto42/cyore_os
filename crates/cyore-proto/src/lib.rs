@@ -26,7 +26,7 @@ pub use status::{
     HotspotStatus, JackKind, JackStatus, LegacyStatus, LockKind, LockStatus, MobileData, MobileReg,
     MobileStatus, ModemState, Notification, NotificationCategory, NotificationsStatus, PhoneStatus,
     ScreenState, SimState, StatsItems, StatsStatus, Status, UssdStatus, VpnKind, VpnProfile,
-    VpnState, VpnStatus, WifiRadio, WifiStatus,
+    VpnState, VpnStatus, WifiRadio, WifiStatus, ONION_PROFILE,
 };
 
 use serde::{Deserialize, Serialize};

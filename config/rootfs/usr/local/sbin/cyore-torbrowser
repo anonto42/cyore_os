@@ -1,0 +1,34 @@
+#!/bin/sh
+# cyore-torbrowser   The "Tor browser" app (owner request 2026-12-03, change
+# tor-browser-and-onion-vpn): Firefox ESR with its own profile that only talks to the local tor SOCKS
+# proxy (remote DNS, no direct fallback), private browsing, fingerprinting resistance, no WebRTC.
+# This is not the Tor Project's Tor Browser (there is no aarch64 musl build); the normal "Browser"
+# app and its profile are not touched.  If tor is not installed the window opens a local page that
+# says so; with no tor listening on 9050 nothing else can load (fail-closed).
+# Test hooks: CYORE_TOR_ROOT prefixes file paths; CYORE_TORBROWSER_FIREFOX replaces firefox-esr.
+R=${CYORE_TOR_ROOT:-}
+PROFILE=$R/var/lib/cyore/torbrowser
+SHARE=$R/usr/share/cyore/tor
+RUN=$R/run/cyore/tor
+FF=${CYORE_TORBROWSER_FIREFOX:-firefox-esr}
+START=https://check.torproject.org/
+umask 077
+mkdir -p "$PROFILE" "$RUN" && chmod 700 "$PROFILE"
+# every launch: the prefs cannot drift (a site or the user cannot switch the proxy off for good)
+cp "$SHARE/user.js" "$PROFILE/user.js" || exit 1
+
+url=$START
+if CYORE_TOR_ROOT=$R cyore-tor start >/dev/null 2>&1; then
+  # a cached consensus bootstraps in seconds; a first run may need longer (then reload the page)
+  CYORE_TOR_ROOT=$R cyore-tor ready "${CYORE_TORBROWSER_WAIT:-25}" >/dev/null 2>&1
+else
+  url=file://$SHARE/missing.html
+fi
+
+echo $$ > "$RUN/browser.pid"
+MOZ_APP_REMOTINGNAME=tor-browser "$FF" --new-instance --no-remote --profile "$PROFILE" \
+  --class=tor-browser --name=tor-browser "$url"
+rc=$?
+rm -f "$RUN/browser.pid"
+CYORE_TOR_ROOT=$R cyore-tor stop browser >/dev/null 2>&1
+exit $rc

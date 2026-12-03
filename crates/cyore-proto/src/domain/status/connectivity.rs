@@ -74,7 +74,14 @@ pub enum VpnState {
 pub enum VpnKind {
     Wireguard,
     Openvpn,
+    /// The built-in profile [`ONION_PROFILE`]: the whole tablet through tor (change
+    /// tor-browser-and-onion-vpn).
+    Tor,
 }
+
+/// Name of the built-in onion (Tor) VPN profile: always listed, no file, cannot be imported over or
+/// removed.
+pub const ONION_PROFILE: &str = "onion";
 
 /// An imported profile: the name only (keys and passwords never leave the 0600 file).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

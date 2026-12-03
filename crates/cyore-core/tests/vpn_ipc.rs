@@ -170,9 +170,10 @@ fn import_validates_and_stores_the_profile_0600() {
     // the first profile is selected
     let s = c.status(4);
     assert_eq!(s["vpn"]["profile"], "home");
+    // the built-in onion (Tor) profile comes first (change tor-browser-and-onion-vpn)
     assert_eq!(
-        s["vpn"]["profiles"][0],
-        json!({"name":"home","kind":"wireguard"})
+        s["vpn"]["profiles"],
+        json!([{"name":"onion","kind":"tor"},{"name":"home","kind":"wireguard"}])
     );
     assert!(!s.to_string().contains(KEY), "status never carries the key");
 
@@ -201,10 +202,42 @@ fn import_validates_and_stores_the_profile_0600() {
     );
     assert_eq!(r["ok"], false, "{r}");
 
+    // "onion" is reserved: no import over it, no removal
+    let r = c.call(13, "vpn_import", json!({"path": good, "name": "onion"}));
+    assert_eq!(r["ok"], false, "{r}");
+    let r = c.call(14, "vpn_remove", json!({"name": "onion"}));
+    assert_eq!(r["ok"], false, "{r}");
+
     let r = c.call(11, "vpn_remove", json!({"name": "home"}));
     assert_eq!(r["ok"], true, "{r}");
     assert!(!store.join("home.conf").exists());
     assert!(c.status(12)["vpn"]["profile"].is_null());
+}
+
+#[test]
+fn onion_profile_is_selected_and_started_in_one_request() {
+    let rig = Rig::new("onion", false);
+    let mut c = Conn::new(&rig.root);
+    let r = c.call(2, "vpn", json!({"on": true, "profile": "nope"}));
+    assert_eq!(r["error"]["code"], "invalid_args", "unknown profile: {r}");
+    let r = c.call(3, "vpn", json!({"on": false, "profile": "onion"}));
+    assert_eq!(r["ok"], false, "profile only with on: {r}");
+    let r = c.call(4, "vpn", json!({"on": true, "profile": "onion"}));
+    assert_eq!(r["data"]["state"], "starting", "{r}");
+    let conf = std::fs::read_to_string(rig.root.join("etc/cyore/vpn.conf")).unwrap();
+    assert!(conf.contains("profile=onion\n"), "{conf}");
+    assert_eq!(c.status(5)["vpn"]["profile"], "onion");
+    // asking again while it runs is not an error
+    let t = Instant::now();
+    loop {
+        if c.status(6)["vpn"]["state"] == "on" {
+            break;
+        }
+        assert!(t.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    let r = c.call(7, "vpn", json!({"on": true, "profile": "onion"}));
+    assert_eq!(r["ok"], true, "{r}");
 }
 
 #[test]

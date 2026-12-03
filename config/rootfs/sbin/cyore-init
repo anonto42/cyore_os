@@ -3,6 +3,12 @@
 # bug here can never panic the kernel.  /dev /proc /sys are bind mounts of the ramdisk's.
 export PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 export HOME=/root
+# /dev/null must be the null device before the first `2>/dev/null` below: a redirect to a missing
+# node creates a regular file (seen 2026-12-03: 0660 root file holding an stty error).  The modes
+# do not stick: the boot ramdisk's `mdev -s` loop (config/boot, frozen) resets every node to 0660
+# root, so daemons that drop root must not open /dev/null themselves (cyore-tor: no RunAsDaemon).
+if [ ! -c /dev/null ]; then rm -f /dev/null; mknod -m 666 /dev/null c 1 3; fi
+for n in null zero full random urandom tty; do [ -c /dev/$n ] && chmod 666 /dev/$n; done
 klog() { echo "CYORE: $*" > /dev/kmsg 2>/dev/null; }
 klog "cyore-init started"
 

@@ -1,0 +1,18 @@
+# Cyore tor config (owner request 2026-12-03, change tor-browser-and-onion-vpn); managed, do not edit.
+# Started by /usr/local/sbin/cyore-tor. Loopback only: nothing here is reachable from the network.
+User tor
+DataDirectory /var/lib/tor
+PidFile /run/cyore/tor/tor.pid
+Log notice file /run/cyore/tor/notices.log
+# the Tor browser (SOCKS, remote DNS)
+SocksPort 127.0.0.1:9050
+# onion VPN (cyore-vpn profile "onion"): iptables REDIRECT sends TCP here and DNS to DNSPort
+TransPort 127.0.0.1:9040
+# IPv4 automap answers only: there is no IPv6 NAT in this kernel, so an IPv6 .onion address could not
+# be redirected (tor prefers IPv6 for automapped names by default)
+DNSPort 127.0.0.1:5353 NoPreferIPv6Automap
+VirtualAddrNetworkIPv4 10.192.0.0/10
+AutomapHostsOnResolve 1
+AutomapHostsSuffixes .onion
+ClientOnly 1
+AvoidDiskWrites 1

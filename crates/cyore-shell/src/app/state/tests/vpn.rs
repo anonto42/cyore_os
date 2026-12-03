@@ -248,3 +248,38 @@ fn failure_and_revert_events_toast() {
     assert!(t.text.starts_with("VPN: reverted"), "{}", t.text);
     assert_eq!(t.tone, Tone::Danger);
 }
+
+/// Onion routing switch (owner request 2026-12-03, change tor-browser-and-onion-vpn).
+#[test]
+fn onion_switch_starts_and_stops_onion_routing() {
+    let mut app = online();
+    with_vpn(&mut app, profiles);
+    app.active = Tab::Settings;
+    render(&mut app);
+    open(&mut app);
+    assert_eq!(tap(&mut app, Target::VpnOnion).cmds, vec![Cmd::VpnOnion]);
+    assert_eq!(
+        Cmd::VpnOnion.request(),
+        ("vpn", json!({"on": true, "profile": "onion"}))
+    );
+    // another tunnel runs: the onion switch is locked
+    with_vpn(&mut app, |v| {
+        profiles(v);
+        v.state = VpnState::On;
+    });
+    assert!(tap(&mut app, Target::VpnOnion).cmds.is_empty());
+    // onion runs: the switch turns it off, the kill switch is fixed on
+    with_vpn(&mut app, |v| {
+        profiles(v);
+        v.profile = Some("onion".into());
+        v.kind = Some(VpnKind::Tor);
+        v.state = VpnState::On;
+    });
+    assert_eq!(tap(&mut app, Target::VpnOnion).cmds, vec![Cmd::Vpn(false)]);
+    with_vpn(&mut app, |v| {
+        profiles(v);
+        v.profile = Some("onion".into());
+        v.kind = Some(VpnKind::Tor);
+    });
+    assert!(tap(&mut app, Target::VpnKill).cmds.is_empty());
+}

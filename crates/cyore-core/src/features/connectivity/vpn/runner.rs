@@ -73,6 +73,7 @@ impl Vpn {
             self.st.kind = match k {
                 "wireguard" => Some(VpnKind::Wireguard),
                 "openvpn" => Some(VpnKind::Openvpn),
+                "tor" => Some(VpnKind::Tor),
                 _ => self.st.kind,
             };
         }

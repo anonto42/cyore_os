@@ -57,6 +57,8 @@ pub enum Target {
     // Mobile network (owner request 2026-11-10): the Quick Settings row, the screen's controls
     // VPN and DNS (owner request 2026-11-10)
     VpnSwitch,
+    /// "Onion routing (Tor)" switch (change tor-browser-and-onion-vpn).
+    VpnOnion,
     VpnKill,
     VpnKeep,
     VpnProfile,

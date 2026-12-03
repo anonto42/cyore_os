@@ -1,0 +1,114 @@
+#!/bin/sh
+# cyore-tor start|stop [vpn|browser|force]|status|ready [secs]   The one tor daemon of the tablet
+# (owner request 2026-12-03, change tor-browser-and-onion-vpn).  Used by the Tor browser
+# (cyore-torbrowser, SOCKS 127.0.0.1:9050) and the onion VPN (cyore-vpn profile "onion": TransPort
+# 9040, DNSPort 5353).  Config: the fixed /etc/tor/torrc (loopback only).  Prints key=value lines:
+#   state=running|stopped|missing   bootstrap=<0-100>   reason=<text>
+#
+#   start         start tor if it is not running (creates the tor user and its 0700 data dir)
+#   stop WHO      WHO no longer needs tor; it stops only when the other user is gone too
+#                 (vpn: the onion VPN is off; browser: the Tor browser closed; force: always)
+#   status        what is running now and how far it bootstrapped
+#   ready [secs]  wait (default 75 s) for bootstrap 100 %; exit 0 when reached
+#
+# No secrets: tor keeps its own keys in /var/lib/tor (owner tor, 0700); nothing goes to argv.
+# Test hooks: CYORE_TOR_ROOT prefixes every file path (no user is created then); CYORE_TOR_BIN
+# replaces the tor program.
+R=${CYORE_TOR_ROOT:-}
+TOR=${CYORE_TOR_BIN:-tor}
+TORRC=$R/etc/tor/torrc
+RUN=$R/run/cyore/tor
+DATA=$R/var/lib/tor
+VPNRUN=$R/run/cyore/vpn
+LOG=$R/var/log/cyore-tor.log
+mkdir -p "$RUN" "${LOG%/*}" 2>/dev/null
+
+log() { echo "$(date '+%F %T' 2>/dev/null) $*" >> "$LOG" 2>/dev/null; }
+pid_of() { cat "$RUN/tor.pid" 2>/dev/null; }
+# a dead child of ours stays a zombie (the ramdisk PID 1 never reaps), and kill -0 succeeds on one
+live() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null && ! grep -q '^State:[[:space:]]*Z' "/proc/$1/status" 2>/dev/null; }
+running() { live "$(pid_of)"; }
+bootstrap() {
+  b=$(sed -n 's/.*Bootstrapped \([0-9][0-9]*\)%.*/\1/p' "$RUN/notices.log" 2>/dev/null | tail -n 1)
+  echo "${b:-0}"
+}
+browser_open() { live "$(cat "$RUN/browser.pid" 2>/dev/null)"; }
+vpn_uses() { [ -f "$VPNRUN/active" ] && [ "$(cat "$VPNRUN/kind" 2>/dev/null)" = tor ]; }
+
+status() {
+  if ! command -v "$TOR" >/dev/null 2>&1; then
+    echo state=missing; echo "reason=tor is not installed (App store: Tor network)"; return 1
+  fi
+  if running; then echo state=running; echo "bootstrap=$(bootstrap)"; return 0; fi
+  echo state=stopped; return 1
+}
+
+ensure_user() {
+  [ -n "$R" ] && return 0
+  grep -q '^tor:' /etc/group 2>/dev/null || addgroup -S tor 2>/dev/null
+  grep -q '^tor:' /etc/passwd 2>/dev/null || adduser -S -D -H -h /var/lib/tor -s /sbin/nologin -G tor tor 2>/dev/null
+  grep -q '^tor:' /etc/passwd 2>/dev/null
+}
+
+start() {
+  command -v "$TOR" >/dev/null 2>&1 || { status; exit 1; }
+  if running; then status; return 0; fi
+  ensure_user || { echo state=stopped; echo "reason=cannot create the tor user"; exit 1; }
+  mkdir -p "$DATA" && chmod 700 "$DATA"
+  [ -n "$R" ] || chown -R tor:tor "$DATA" "$RUN" 2>/dev/null
+  rm -f "$RUN/tor.pid"
+  : > "$RUN/notices.log"
+  [ -n "$R" ] || chown tor:tor "$RUN/notices.log" 2>/dev/null
+  log "start"
+  # Not RunAsDaemon: tor's daemon mode opens /dev/null after dropping to the tor user, and the boot
+  # ramdisk's `mdev -s` loop keeps /dev/null at 0660 root (known-issues 2026-12-03).  Detached here
+  # instead; root's shell does the redirects.
+  setsid "$TOR" -f "$TORRC" --RunAsDaemon 0 --DataDirectory "$DATA" --PidFile "$RUN/tor.pid" \
+    --Log "notice file $RUN/notices.log" >> "$LOG" 2>&1 < /dev/null &
+  i=0
+  while [ $i -lt 30 ]; do running && break; i=$((i+1)); sleep 0.5; done
+  if ! running; then
+    log "tor did not start"
+    echo state=stopped; echo "reason=tor did not start (see /var/log/cyore-tor.log)"; exit 1
+  fi
+  status
+}
+
+stop() { # who
+  case $1 in
+    vpn) browser_open && { echo state=running; echo "reason=the Tor browser still uses tor"; return 0; } ;;
+    browser) vpn_uses && { echo state=running; echo "reason=the onion VPN still uses tor"; return 0; } ;;
+    force) ;;
+    *) echo "usage: cyore-tor stop vpn|browser|force" >&2; exit 2 ;;
+  esac
+  p=$(pid_of)
+  if live "$p"; then
+    kill "$p" 2>/dev/null
+    for _ in 1 2 3 4 5 6 7 8 9 10; do live "$p" || break; sleep 0.5; done
+    kill -9 "$p" 2>/dev/null
+    log "stopped ($1)"
+  fi
+  rm -f "$RUN/tor.pid"
+  echo state=stopped
+}
+
+ready() { # secs
+  n=${1:-75}
+  case $n in ''|*[!0-9]*) n=75 ;; esac
+  i=0
+  while [ $i -lt "$n" ]; do
+    running || { echo state=stopped; echo "reason=tor stopped while connecting"; return 1; }
+    [ "$(bootstrap)" = 100 ] && { status; return 0; }
+    i=$((i+1)); sleep 1
+  done
+  echo state=running; echo "bootstrap=$(bootstrap)"; echo "reason=tor did not connect in ${n} s"
+  return 1
+}
+
+case $1 in
+  start) start ;;
+  stop) stop "$2" ;;
+  status) status ;;
+  ready) ready "$2" ;;
+  *) echo "usage: cyore-tor start|stop vpn|browser|force|status|ready [secs]" >&2; exit 2 ;;
+esac

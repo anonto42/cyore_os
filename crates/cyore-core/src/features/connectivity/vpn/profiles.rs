@@ -6,7 +6,16 @@ use super::config::{
 };
 use super::{Vpn, VpnError};
 use crate::hotspot::write_600;
-use cyore_proto::{valid_vpn_name, VpnKind, VpnProfile, VpnState};
+use cyore_proto::{valid_vpn_name, VpnKind, VpnProfile, VpnState, ONION_PROFILE};
+
+/// Files are WireGuard or OpenVPN; the onion profile has no file.
+fn validate(kind: VpnKind, text: &str) -> Result<(), String> {
+    match kind {
+        VpnKind::Wireguard => validate_wireguard(text),
+        VpnKind::Openvpn => validate_openvpn(text),
+        VpnKind::Tor => Err("the onion profile is built in".into()),
+    }
+}
 
 impl Vpn {
     pub(crate) fn list_profiles(&self) -> Vec<VpnProfile> {
@@ -18,10 +27,19 @@ impl Vpn {
                 let f = e.file_name().to_string_lossy().into_owned();
                 let kind = kind_of_name(&f)?;
                 let name = f.rsplit_once('.')?.0.to_string();
-                valid_vpn_name(&name).then_some(VpnProfile { name, kind })
+                (valid_vpn_name(&name) && name != ONION_PROFILE)
+                    .then_some(VpnProfile { name, kind })
             })
             .collect();
         v.sort_by(|a, b| a.name.cmp(&b.name));
+        // the built-in onion (Tor) profile (change tor-browser-and-onion-vpn): always there, first
+        v.insert(
+            0,
+            VpnProfile {
+                name: ONION_PROFILE.into(),
+                kind: VpnKind::Tor,
+            },
+        );
         v
     }
 
@@ -33,12 +51,13 @@ impl Vpn {
         if !valid_vpn_name(&name) {
             return Err(VpnError::Invalid("invalid profile name".into()));
         }
-        let text = read_candidate(&self.root.p(path)).map_err(VpnError::Invalid)?;
-        match kind {
-            VpnKind::Wireguard => validate_wireguard(&text),
-            VpnKind::Openvpn => validate_openvpn(&text),
+        if name == ONION_PROFILE {
+            return Err(VpnError::Invalid(
+                "\"onion\" is the built-in Tor profile: choose another name".into(),
+            ));
         }
-        .map_err(VpnError::Invalid)?;
+        let text = read_candidate(&self.root.p(path)).map_err(VpnError::Invalid)?;
+        validate(kind, &text).map_err(VpnError::Invalid)?;
         if self.st.profiles.iter().any(|p| p.name == name) {
             return Err(VpnError::Invalid(
                 "a profile with that name exists: remove it first".into(),
@@ -68,6 +87,11 @@ impl Vpn {
 
     /// `vpn_remove`: not the running profile.
     pub fn remove(&mut self, name: &str) -> Result<(), VpnError> {
+        if name == ONION_PROFILE {
+            return Err(VpnError::Invalid(
+                "the onion profile is built in and cannot be removed".into(),
+            ));
+        }
         if self.st.state != VpnState::Off && self.st.profile.as_deref() == Some(name) {
             return Err(VpnError::Invalid("turn the VPN off first".into()));
         }
@@ -124,11 +148,7 @@ impl Vpn {
                 let Ok(text) = read_candidate(&self.root.p(&path)) else {
                     continue;
                 };
-                let ok = match kind {
-                    VpnKind::Wireguard => validate_wireguard(&text),
-                    VpnKind::Openvpn => validate_openvpn(&text),
-                };
-                if ok.is_ok() {
+                if validate(kind, &text).is_ok() {
                     out.push((name_from_path(&path), path, kind));
                 }
                 if out.len() >= 30 {

@@ -88,6 +88,8 @@ pub enum Cmd {
         secret: Option<Secret>,
     },
     Vpn(bool),
+    /// Select the built-in onion (Tor) profile and turn it on (`vpn {on, profile}`).
+    VpnOnion,
     /// Keep the kill switch (`vpn_confirm`).
     VpnKeep,
     VpnConfig {

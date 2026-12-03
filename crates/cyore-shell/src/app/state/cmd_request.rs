@@ -100,6 +100,10 @@ impl Cmd {
             }
             Cmd::Vpn(on) => ("vpn", json!({"on": on})),
             Cmd::VpnKeep => ("vpn_confirm", Value::Null),
+            Cmd::VpnOnion => (
+                "vpn",
+                json!({"on": true, "profile": cyore_proto::ONION_PROFILE}),
+            ),
             Cmd::VpnConfig {
                 profile,
                 kill_switch,
@@ -229,7 +233,7 @@ impl Cmd {
             Cmd::MobileApn(_) => Purpose::MobileApn,
             Cmd::SimPin(_) => Purpose::SimPin,
             Cmd::MobileInfo => Purpose::MobileInfo,
-            Cmd::Vpn(_) | Cmd::VpnKeep => Purpose::Vpn,
+            Cmd::Vpn(_) | Cmd::VpnKeep | Cmd::VpnOnion => Purpose::Vpn,
             Cmd::Gps(_) => Purpose::Gps,
             Cmd::VpnConfig { dns, proxy, .. } if dns.is_some() || proxy.is_some() => {
                 Purpose::VpnSheet

@@ -185,6 +185,16 @@ impl Vpn {
         Ok(self.st.state)
     }
 
+    /// `vpn {on: true, profile}` (change tor-browser-and-onion-vpn): select the profile and start
+    /// it in one request. Asking again for the profile that already runs is not an error.
+    pub fn start_profile(&mut self, profile: &str, now: Instant) -> Result<VpnState, VpnError> {
+        let running = matches!(self.st.state, VpnState::On | VpnState::Starting);
+        if !(running && self.st.profile.as_deref() == Some(profile)) {
+            self.configure(Some(profile), None, None, None, now)?;
+        }
+        self.set_on(true, now)
+    }
+
     /// `vpn_confirm`: keep the kill switch.
     pub fn confirm(&mut self, now: Instant) -> Result<(), VpnError> {
         if self.busy() {

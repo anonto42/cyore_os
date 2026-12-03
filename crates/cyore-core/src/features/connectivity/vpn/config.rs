@@ -18,6 +18,8 @@ pub(crate) fn kind_ext(k: VpnKind) -> &'static str {
     match k {
         VpnKind::Wireguard => "conf",
         VpnKind::Openvpn => "ovpn",
+        // built in, never stored (change tor-browser-and-onion-vpn)
+        VpnKind::Tor => "tor",
     }
 }
 

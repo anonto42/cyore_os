@@ -908,7 +908,25 @@ fn vpn_commands_are_validated() {
         req(r#"{"v":1,"id":1,"cmd":"vpn","args":{"on":true}}"#)
             .unwrap()
             .1,
-        Command::Vpn { on: true }
+        Command::Vpn {
+            on: true,
+            profile: None
+        }
+    );
+    assert_eq!(
+        req(r#"{"v":1,"id":1,"cmd":"vpn","args":{"on":true,"profile":"onion"}}"#)
+            .unwrap()
+            .1,
+        Command::Vpn {
+            on: true,
+            profile: Some("onion".into())
+        }
+    );
+    assert!(req(r#"{"v":1,"id":1,"cmd":"vpn","args":{"on":false,"profile":"onion"}}"#).is_err());
+    assert!(req(r#"{"v":1,"id":1,"cmd":"vpn","args":{"on":true,"profile":"../x"}}"#).is_err());
+    assert_eq!(
+        serde_json::to_value(crate::VpnKind::Tor).unwrap(),
+        serde_json::json!("tor")
     );
     assert!(req(r#"{"v":1,"id":1,"cmd":"vpn","args":{}}"#).is_err());
     assert_eq!(

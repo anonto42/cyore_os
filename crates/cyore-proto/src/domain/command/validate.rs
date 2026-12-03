@@ -127,6 +127,17 @@ impl Command {
                 }
                 Ok(())
             }
+            Command::Vpn { on, profile } => {
+                if let Some(p) = profile {
+                    if !*on {
+                        return Err("profile only goes with on: true".into());
+                    }
+                    if !valid_vpn_name(p) {
+                        return Err("profile must be 1-24 characters of A-Z a-z 0-9 . - _".into());
+                    }
+                }
+                Ok(())
+            }
             Command::VpnImport { path, name } => {
                 if !valid_vpn_import_path(path) {
                     return Err("path must be a .conf or .ovpn file in a user folder".into());

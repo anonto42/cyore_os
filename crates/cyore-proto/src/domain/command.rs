@@ -143,9 +143,12 @@ pub enum Command {
         accept: bool,
     },
     /// VPN on/off (owner request 2026-11-10): runs /usr/local/sbin/cyore-vpn with the profile
-    /// selected by `vpn_config`.
+    /// selected by `vpn_config`. `profile` (change tor-browser-and-onion-vpn) selects a profile and
+    /// turns it on in one request (only with `on: true`, only while the tunnel is off).
     Vpn {
         on: bool,
+        #[serde(default)]
+        profile: Option<String>,
     },
     /// Selected profile, kill switch, DNS servers (empty list clears) and HTTP proxy (empty string
     /// clears). Profile and kill switch cannot change while the tunnel is up.

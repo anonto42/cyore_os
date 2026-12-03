@@ -976,6 +976,9 @@ grep -q 'SENSOR_DEV_MAIN 1' tools/camacdk/camacdk.c && grep -q 'SENSOR_DEV_SUB 2
 # ===== cyore-vpn (owner request 2026-11-10, change vpn-and-dns): its own file =====
 VPNOUT=$(sh tests/shell/vpn.sh); echo "$VPNOUT"
 case $VPNOUT in *FAIL*) FAIL=$((FAIL+1));; esac
+# ===== cyore-tor, Tor browser, onion VPN (owner request 2026-12-03, change tor-browser-and-onion-vpn) =====
+TOROUT=$(sh tests/shell/tor.sh); echo "$TOROUT"
+case $TOROUT in *FAIL*) FAIL=$((FAIL+1));; esac
 # ===== cyore-thumb, mpv config, media packages (change media-apps-capture) =====
 MEDIAOUT=$(sh tests/shell/media_test.sh); echo "$MEDIAOUT"
 case $MEDIAOUT in *FAIL*) FAIL=$((FAIL+1));; esac

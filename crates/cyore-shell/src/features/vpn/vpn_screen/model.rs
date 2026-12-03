@@ -1,4 +1,4 @@
-use cyore_proto::{Status, VpnKind, VpnState, VpnStatus};
+use cyore_proto::{Status, VpnKind, VpnState, VpnStatus, ONION_PROFILE};
 use cyore_ui::layout::Frame;
 use cyore_ui::tokens::*;
 use cyore_ui::{Color, Rect};
@@ -34,6 +34,30 @@ pub fn switchable(st: &Option<Status>) -> bool {
     })
 }
 
+/// The built-in onion (Tor) profile is the one selected (change tor-browser-and-onion-vpn).
+pub fn onion_selected(st: &Option<Status>) -> bool {
+    vpn(st).is_some_and(|v| v.profile.as_deref() == Some(ONION_PROFILE))
+}
+
+/// Onion routing is running or starting.
+pub fn onion_on(st: &Option<Status>) -> bool {
+    is_on(st) && onion_selected(st)
+}
+
+/// The onion switch: turns onion routing off, or selects and starts it while no tunnel runs.
+pub fn onion_switchable(st: &Option<Status>) -> bool {
+    vpn(st).is_some_and(|v| v.state != VpnState::Stopping) && (onion_on(st) || editable(st))
+}
+
+/// How a profile is shown: the onion profile by what it does, files by their name.
+pub fn profile_label(name: &str) -> String {
+    if name == ONION_PROFILE {
+        "Onion (Tor)".into()
+    } else {
+        name.to_string()
+    }
+}
+
 /// Profile and kill switch cannot change while the tunnel runs.
 pub fn editable(st: &Option<Status>) -> bool {
     vpn(st).is_some_and(|v| matches!(v.state, VpnState::Off | VpnState::Failed))
@@ -59,6 +83,7 @@ pub fn kind_label(k: VpnKind) -> &'static str {
     match k {
         VpnKind::Wireguard => "WireGuard",
         VpnKind::Openvpn => "OpenVPN",
+        VpnKind::Tor => "Onion (Tor)",
     }
 }
 
@@ -87,9 +112,13 @@ pub fn card_lines(st: &Option<Status>) -> (String, String, Color, Option<String>
             None,
         );
     };
-    let name = v.profile.clone().unwrap_or_else(|| "No profile".into());
+    let name = v
+        .profile
+        .as_deref()
+        .map_or_else(|| "No profile".into(), profile_label);
     let kind = v.kind.map(kind_label);
     let title = match kind {
+        _ if onion_selected(st) => name,
         Some(k) if v.profile.is_some() => format!("{name} · {k}"),
         _ => name,
     };
@@ -108,6 +137,9 @@ pub fn card_lines(st: &Option<Status>) -> (String, String, Color, Option<String>
     };
     let detail = (v.state == VpnState::On).then(|| {
         let mut parts = Vec::new();
+        if onion_selected(st) {
+            parts.push("Every app goes through Tor".to_string());
+        }
         if let Some(h) = v.handshake_age_s {
             parts.push(format!("Handshake {h} s ago"));
         }
@@ -143,6 +175,7 @@ pub struct VpnLayout {
     pub keep_btn: Option<Rect>,
     pub conn_label: Rect,
     pub switch_row: Rect,
+    pub onion_row: Rect,
     pub kill_row: Rect,
     pub profile_row: Rect,
     pub note: Rect,
@@ -187,9 +220,10 @@ pub fn layout(frame: &Frame, st: &Option<Status>, files: usize) -> VpnLayout {
     let conn_label = Rect::new(c.x, y, c.w, LABEL_H);
     y += LABEL_H + SP_2;
     let switch_row = Rect::new(c.x, y, c.w, ROW_H);
-    let kill_row = Rect::new(c.x, y + ROW_H, c.w, ROW_H);
-    let profile_row = Rect::new(c.x, y + 2 * ROW_H, c.w, ROW_H);
-    y += 3 * ROW_H + SP_3;
+    let onion_row = Rect::new(c.x, y + ROW_H, c.w, ROW_H);
+    let kill_row = Rect::new(c.x, y + 2 * ROW_H, c.w, ROW_H);
+    let profile_row = Rect::new(c.x, y + 3 * ROW_H, c.w, ROW_H);
+    y += 4 * ROW_H + SP_3;
     let note = Rect::new(c.x + SP_1, y, c.w - SP_1, NOTE_H);
     y += NOTE_H + SP_4;
     let import_label = Rect::new(c.x, y, c.w, LABEL_H);
@@ -219,6 +253,7 @@ pub fn layout(frame: &Frame, st: &Option<Status>, files: usize) -> VpnLayout {
         keep_btn,
         conn_label,
         switch_row,
+        onion_row,
         kill_row,
         profile_row,
         note,

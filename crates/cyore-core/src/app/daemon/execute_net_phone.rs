@@ -74,8 +74,13 @@ impl Daemon {
                 self.publish_gps();
                 Ok(json!({"enabled": on, "state": st}))
             }
-            Command::Vpn { on } => {
-                let st = self.vpn.set_on(on, Instant::now()).map_err(vpn_err)?;
+            Command::Vpn { on, profile } => {
+                let now = Instant::now();
+                let st = match profile.as_deref() {
+                    Some(p) if on => self.vpn.start_profile(p, now),
+                    _ => self.vpn.set_on(on, now),
+                }
+                .map_err(vpn_err)?;
                 self.publish_vpn();
                 Ok(json!({"state": st}))
             }

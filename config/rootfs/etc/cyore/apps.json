@@ -1,5 +1,6 @@
 [
   {"id": "browser", "name": "Browser", "icon": "globe", "exec": ["firefox-esr", "--new-instance", "about:blank"], "env": {}, "single_instance": true, "wm_class": "firefox-esr", "touch": "scroll"},
+  {"id": "tor-browser", "name": "Tor browser", "icon": "globe", "exec": ["/usr/local/sbin/cyore-torbrowser"], "env": {}, "single_instance": true, "wm_class": "tor-browser", "touch": "scroll"},
   {"id": "terminal", "name": "Terminal", "icon": "terminal", "exec": ["st", "-c", "term-st", "-f", "DejaVu Sans Mono:size=14", "-e", "tmux"], "env": {}, "single_instance": false, "wm_class": "term-st", "touch": "scroll", "max_instances": 6},
   {"id": "files", "name": "Files", "icon": "folder", "exec": ["pcmanfm", "/"], "env": {}, "single_instance": true, "wm_class": "pcmanfm", "touch": "scroll"},
   {"id": "gpicview", "name": "Photo viewer", "icon": "image", "exec": ["gpicview"], "env": {}, "single_instance": true, "wm_class": "gpicview", "touch": "scroll", "open": true, "open_args": ["--", "{path}"]},

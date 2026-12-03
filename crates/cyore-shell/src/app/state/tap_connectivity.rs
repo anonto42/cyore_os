@@ -25,7 +25,18 @@ impl App {
             Target::VpnSwitch if interactive && vpn_screen::switchable(&self.model.status) => {
                 out.cmd(Cmd::Vpn(!vpn_screen::is_on(&self.model.status)))
             }
-            Target::VpnKill if interactive && vpn_screen::editable(&self.model.status) => {
+            Target::VpnOnion if interactive && vpn_screen::onion_switchable(&self.model.status) => {
+                out.cmd(if vpn_screen::onion_on(&self.model.status) {
+                    Cmd::Vpn(false)
+                } else {
+                    Cmd::VpnOnion
+                })
+            }
+            Target::VpnKill
+                if interactive
+                    && vpn_screen::editable(&self.model.status)
+                    && !vpn_screen::onion_selected(&self.model.status) =>
+            {
                 let ks = self
                     .model
                     .status

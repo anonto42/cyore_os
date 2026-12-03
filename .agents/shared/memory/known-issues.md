@@ -263,3 +263,15 @@
   Also, MediaTek MT6357's `Speaker_Amp_Change(true)` only calls `TurnOnDacPower()` if `GetDLStatus() == false`.
   Therefore, `Audio_Amp_L/R_Switch` must be set `Off` before `Speaker_Amp_Switch On` so `GetDLStatus()` is false
   at the moment speaker DAC power is initialized.
+- `/dev/null` can be a regular file (seen 2026-12-03: 0660 root, held an `stty: /dev/ttyGS1` error):
+  `/dev` is the ramdisk's tmpfs with 0660 nodes, and a `2>/dev/null` before the node exists creates a
+  file. Root shells do not notice; daemons that drop root (tor `User tor`) die with "/dev/null can't be
+  opened". `cyore-init` now recreates the node first thing, but modes never stick: the frozen ramdisk
+  init runs `busybox mdev -s` in an endless loop and resets every /dev node to 0660 root:root. So a
+  daemon that drops root must not open /dev/null itself (tor: no RunAsDaemon, cyore-tor detaches it).
+- The tablet's `ip route show` ends every line with a space; `while read -r l` strips it, so exact
+  `grep -x` comparisons against a saved `ip route` file never match. cyore-vpn's `routes_restore` deleted
+  every route on VPN off and could not re-add the default before its subnet (tablet offline, 2026-12-03).
+  Compare trimmed lines; re-add link routes before gateway routes.
+- curl refuses to resolve `.onion` names (RFC 7686) even when the system DNS can: test onion routing with
+  `curl -H "Host: x.onion" http://<10.192.x.y automap IP>/` or a browser.

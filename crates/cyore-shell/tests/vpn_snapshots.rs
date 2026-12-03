@@ -179,6 +179,28 @@ fn vpn_off_failed_and_confirm() {
     );
 }
 
+/// Onion routing (owner request 2026-12-03, change tor-browser-and-onion-vpn).
+#[test]
+fn vpn_onion_routing_on() {
+    let mut p = profiles();
+    p.insert(
+        0,
+        VpnProfile {
+            name: "onion".into(),
+            kind: VpnKind::Tor,
+        },
+    );
+    let on = VpnStatus {
+        state: VpnState::On,
+        profile: Some("onion".into()),
+        kind: Some(VpnKind::Tor),
+        profiles: p,
+        kill_switch: false,
+        ..Default::default()
+    };
+    shot("vpn_onion_on", 800, 1280, &mut app(800, 1280, Some(on)));
+}
+
 #[test]
 fn vpn_sheets() {
     let mut a = app(800, 1280, Some(connected()));
