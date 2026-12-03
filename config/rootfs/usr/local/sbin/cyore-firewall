@@ -1,0 +1,98 @@
+#!/bin/sh
+# cyore-firewall start|stop|status   Inbound firewall (owner request 2026-12-03, change system-hardening).
+# Chains CYORE_IN (iptables-legacy) and CYORE_IN6, jumped first from INPUT.  Accepted: loopback, replies
+# (ESTABLISHED/RELATED), ICMP (all ICMPv6: neighbour discovery needs it), DHCP client replies, the USB gadget
+# links usb0/rndis0 (cable rescue: physical access), hotspot clients on ap0 for DHCP and DNS, SSH from private
+# networks (RFC 1918 and link-local; v6 fe80::/10 and fc00::/7), and the ports in /etc/cyore/firewall.conf.
+# Everything else that arrives unsolicited is dropped.  Outbound traffic is not touched (the VPN owns OUTPUT).
+# IPv6 is all-or-nothing: a refused rule removes the v6 chain instead of leaving it half-built.
+# Prints key=value: state=on|off, v6=on|off, reason=.  Test hook: CYORE_FW_ROOT prefixes file paths.
+R=${CYORE_FW_ROOT:-}
+CONF=$R/etc/cyore/firewall.conf
+LOG=$R/var/log/cyore-firewall.log
+C=CYORE_IN
+C6=CYORE_IN6
+LAN4="10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16"
+LAN6="fe80::/10 fc00::/7"
+mkdir -p "${LOG%/*}" 2>/dev/null
+
+log() { echo "$(date '+%F %T' 2>/dev/null) $*" >> "$LOG" 2>/dev/null; }
+cfg() { sed -n "s/^$1=//p" "$CONF" 2>/dev/null | head -n 1; }
+ipt() { if command -v iptables-legacy >/dev/null 2>&1; then iptables-legacy "$@"; else iptables "$@"; fi; }
+ipt6() {
+  if command -v ip6tables-legacy >/dev/null 2>&1; then ip6tables-legacy "$@"
+  elif command -v ip6tables >/dev/null 2>&1; then ip6tables "$@"
+  else return 1; fi
+}
+# ports: numbers 1-65535 only (the config is never passed to a shell unchecked)
+ports() {
+  for p in $(cfg "$1"); do
+    case $p in ''|*[!0-9]*) continue ;; esac
+    [ "$p" -ge 1 ] && [ "$p" -le 65535 ] && echo "$p"
+  done
+}
+
+off4() {
+  for _ in 1 2 3 4 5; do ipt -D INPUT -j $C 2>/dev/null || break; done
+  ipt -F $C 2>/dev/null; ipt -X $C 2>/dev/null
+}
+off6() {
+  for _ in 1 2 3 4 5; do ipt6 -D INPUT -j $C6 2>/dev/null || break; done
+  ipt6 -F $C6 2>/dev/null; ipt6 -X $C6 2>/dev/null
+}
+
+on4() {
+  ipt -N $C || return 1
+  ipt -A $C -i lo -j ACCEPT || return 1
+  ipt -A $C -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT || return 1
+  ipt -A $C -m conntrack --ctstate INVALID -j DROP
+  ipt -A $C -p icmp -j ACCEPT
+  ipt -A $C -p udp --sport 67 --dport 68 -j ACCEPT
+  for i in usb0 rndis0; do ipt -A $C -i $i -j ACCEPT; done
+  ipt -A $C -i ap0 -p udp --dport 67 -j ACCEPT
+  ipt -A $C -i ap0 -p udp --dport 53 -j ACCEPT
+  ipt -A $C -i ap0 -p tcp --dport 53 -j ACCEPT
+  for n in $LAN4; do ipt -A $C -p tcp --dport 22 -s $n -j ACCEPT || return 1; done
+  for p in $(ports open_tcp); do ipt -A $C -p tcp --dport "$p" -j ACCEPT; done
+  for p in $(ports open_udp); do ipt -A $C -p udp --dport "$p" -j ACCEPT; done
+  ipt -A $C -j DROP || return 1
+  ipt -I INPUT 1 -j $C || return 1
+}
+
+on6() {
+  ipt6 -N $C6 || return 1
+  ipt6 -A $C6 -i lo -j ACCEPT || return 1
+  ipt6 -A $C6 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT || return 1
+  ipt6 -A $C6 -p ipv6-icmp -j ACCEPT || return 1
+  ipt6 -A $C6 -p udp --dport 546 -j ACCEPT || return 1
+  for i in usb0 rndis0; do ipt6 -A $C6 -i $i -j ACCEPT || return 1; done
+  for n in $LAN6; do ipt6 -A $C6 -p tcp --dport 22 -s $n -j ACCEPT || return 1; done
+  for p in $(ports open_tcp); do ipt6 -A $C6 -p tcp --dport "$p" -j ACCEPT || return 1; done
+  for p in $(ports open_udp); do ipt6 -A $C6 -p udp --dport "$p" -j ACCEPT || return 1; done
+  ipt6 -A $C6 -j DROP || return 1
+  ipt6 -I INPUT 1 -j $C6 || return 1
+}
+
+status() {
+  if ipt -S INPUT 2>/dev/null | grep -qx -- "-A INPUT -j $C"; then echo state=on; else echo state=off; fi
+  if ipt6 -S INPUT 2>/dev/null | grep -qx -- "-A INPUT -j $C6"; then echo v6=on; else echo v6=off; fi
+}
+
+start() {
+  off4; off6
+  if [ "$(cfg enabled)" = 0 ]; then log "disabled in firewall.conf"; echo state=off; echo "reason=disabled in firewall.conf"; return 0; fi
+  if ! on4; then
+    off4; log "IPv4 rules refused: firewall off"
+    echo state=off; echo "reason=iptables refused a rule"; return 1
+  fi
+  on6 || { off6; log "IPv6 rules refused: IPv6 firewall off"; }
+  log "started (open_tcp=$(ports open_tcp | tr '\n' ' ')open_udp=$(ports open_udp | tr '\n' ' '))"
+  status
+}
+
+case $1 in
+  start) start ;;
+  stop) off4; off6; log "stopped"; echo state=off ;;
+  status) status ;;
+  *) echo "usage: cyore-firewall start|stop|status" >&2; exit 2 ;;
+esac

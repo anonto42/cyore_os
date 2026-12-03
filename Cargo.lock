@@ -173,6 +173,7 @@ dependencies = [
  "cyore-core",
  "cyore-hw",
  "cyore-proto",
+ "libc",
  "rustix",
  "serde_json",
 ]

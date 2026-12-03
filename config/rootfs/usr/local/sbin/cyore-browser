@@ -1,0 +1,26 @@
+#!/bin/sh
+# cyore-browser [FIREFOX ARGS]   The "Browser" app as the unprivileged user `browser` (uid 61000; owner request
+# 2026-12-03, change app-nonroot-execution).  Firefox is the app that parses untrusted network content: as
+# root a compromised tab owned the tablet (files, devices, the control socket).  Prepared as root here, then
+# `cyore-ctl runas` drops to the user and execs Firefox (same pid, so the core still tracks the window).
+# The first run copies the old root profile (/root/.mozilla, kept as a backup) so bookmarks and logins stay.
+# Downloads land in /home/browser/Downloads, linked as /root/Downloads/Browser for the Files app.
+# Fail-closed: if the user cannot be prepared, Firefox does not start (never as root).
+# Test hooks: CYORE_APPUSER_ROOT prefixes paths (no chown then); CYORE_BROWSER_FIREFOX replaces firefox-esr.
+R=${CYORE_APPUSER_ROOT:-}
+FF=${CYORE_BROWSER_FIREFOX:-firefox-esr}
+H=$R/home/browser
+LOG=$R/var/log/cyore-browser.log
+mkdir -p "${LOG%/*}" 2>/dev/null
+fail() { echo "$(date '+%F %T' 2>/dev/null) $*" >> "$LOG"; echo "cyore-browser: $*" >&2; exit 126; }
+
+CYORE_APPUSER_ROOT=$R cyore-appuser ensure browser 61000 || fail "cannot prepare the browser user"
+if [ ! -d "$H/.mozilla" ] && [ -d "$R/root/.mozilla" ]; then
+  cp -a "$R/root/.mozilla" "$H/.mozilla" || fail "cannot copy the old profile"
+  [ -n "$R" ] || chown -R browser:browser "$H/.mozilla" || fail "cannot hand the profile to the browser user"
+  echo "$(date '+%F %T' 2>/dev/null) copied /root/.mozilla to $H/.mozilla" >> "$LOG"
+fi
+mkdir -p "$H/Downloads" && { [ -n "$R" ] || chown browser:browser "$H/Downloads"; }
+mkdir -p "$R/root/Downloads" && ln -sfn /home/browser/Downloads "$R/root/Downloads/Browser"
+export XDG_RUNTIME_DIR=/run/cyore/user/browser
+exec cyore-ctl runas browser -- "$FF" "$@"

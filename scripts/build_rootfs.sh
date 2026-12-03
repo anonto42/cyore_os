@@ -153,6 +153,14 @@ docker run --rm --platform linux/amd64 -v "$PWD/$OUT":/out -v "$PWD/config/rootf
   grep -q "^tor:" /out/root/etc/group || echo "tor:x:104:" >> /out/root/etc/group
   grep -q "^tor:" /out/root/etc/passwd || echo "tor:x:104:104:tor:/var/lib/tor:/sbin/nologin" >> /out/root/etc/passwd
   grep -q "^tor:" /out/root/etc/shadow 2>/dev/null || echo "tor:!::0:::::" >> /out/root/etc/shadow
+  # app users (change app-nonroot-execution): the browsers run unprivileged; homes 0700, no login, no password.
+  # uids 61000+: Android's fixed ids (1000-9999) are taken by the vendor daemons (gsm0710muxd = 1001 radio)
+  for u in browser:61000 torbrowser:61001; do n=${u%:*}; i=${u#*:}
+    grep -q "^$n:" /out/root/etc/group || echo "$n:x:$i:" >> /out/root/etc/group
+    grep -q "^$n:" /out/root/etc/passwd || echo "$n:x:$i:$i:$n:/home/$n:/sbin/nologin" >> /out/root/etc/passwd
+    grep -q "^$n:" /out/root/etc/shadow 2>/dev/null || echo "$n:!::0:::::" >> /out/root/etc/shadow
+    mkdir -p /out/root/home/$n && chown $i:$i /out/root/home/$n && chmod 700 /out/root/home/$n
+  done
   awk -F: -v OFS=: "\$1==\"audio\" && \$4 !~ /(^|,)pulse(,|\$)/ { \$4 = (\$4 == \"\" ? \"pulse\" : \$4 \",pulse\") } { print }" /out/root/etc/group > /out/group.new && cat /out/group.new > /out/root/etc/group && rm -f /out/group.new
   chmod 755 /out/root/sbin/cyore-init /out/root/usr/local/sbin/* /out/root/usr/local/bin/*
   # no Python anywhere: no .py of ours, no interpreter, no python/tk package

@@ -88,7 +88,8 @@ stop() { # who
     kill -9 "$p" 2>/dev/null
     log "stopped ($1)"
   fi
-  rm -f "$RUN/tor.pid"
+  # only our tor's mark: a tor started meanwhile (onion VPN turned on during a browser close) keeps its own
+  [ "$(pid_of)" = "$p" ] && rm -f "$RUN/tor.pid"
   echo state=stopped
 }
 

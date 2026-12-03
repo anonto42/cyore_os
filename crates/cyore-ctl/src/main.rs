@@ -13,6 +13,12 @@ fn main() {
     if args.first().map(String::as_str) == Some("timeout") {
         std::process::exit(cyore_ctl::timeout_cmd(&args[1..]));
     }
+    if args.first().map(String::as_str) == Some("runas") {
+        std::process::exit(cyore_ctl::runas_cmd(&args[1..], &Root::from_env()));
+    }
+    if args.first().map(String::as_str) == Some("subreap") {
+        std::process::exit(cyore_ctl::subreap_cmd(&args[1..]));
+    }
     if args.first().map(String::as_str) == Some("--version") {
         println!("cyore-ctl {}", env!("CARGO_PKG_VERSION"));
         return;

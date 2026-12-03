@@ -12,6 +12,7 @@ cyore-proto = { path = "../cyore-proto" }
 cyore-hw = { path = "../cyore-hw" }
 serde_json = "1"
 rustix = { version = "1", features = ["process"] }
+libc = "0.2"
 
 [dev-dependencies]
 cyore-core = { path = "../cyore-core" }

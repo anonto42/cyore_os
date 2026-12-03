@@ -5,7 +5,10 @@
 # This is not the Tor Project's Tor Browser (there is no aarch64 musl build); the normal "Browser"
 # app and its profile are not touched.  If tor is not installed the window opens a local page that
 # says so; with no tor listening on 9050 nothing else can load (fail-closed).
-# Test hooks: CYORE_TOR_ROOT prefixes file paths; CYORE_TORBROWSER_FIREFOX replaces firefox-esr.
+# Firefox runs as the unprivileged user `torbrowser` (uid 61001, change app-nonroot-execution): this launcher
+# stays root to start tor and to clean up, Firefox itself is dropped with `cyore-ctl runas` (fail-closed).
+# Test hooks: CYORE_TOR_ROOT prefixes file paths (no user, no chown); CYORE_TORBROWSER_FIREFOX replaces
+# firefox-esr.
 R=${CYORE_TOR_ROOT:-}
 PROFILE=$R/var/lib/cyore/torbrowser
 SHARE=$R/usr/share/cyore/tor
@@ -13,9 +16,11 @@ RUN=$R/run/cyore/tor
 FF=${CYORE_TORBROWSER_FIREFOX:-firefox-esr}
 START=https://check.torproject.org/
 umask 077
+CYORE_APPUSER_ROOT=$R cyore-appuser ensure torbrowser 61001 || exit 126
 mkdir -p "$PROFILE" "$RUN" && chmod 700 "$PROFILE"
 # every launch: the prefs cannot drift (a site or the user cannot switch the proxy off for good)
 cp "$SHARE/user.js" "$PROFILE/user.js" || exit 1
+[ -n "$R" ] || chown -R torbrowser:torbrowser "$PROFILE" || exit 126
 
 url=$START
 if CYORE_TOR_ROOT=$R cyore-tor start >/dev/null 2>&1; then
@@ -25,10 +30,26 @@ else
   url=file://$SHARE/missing.html
 fi
 
+# Close: the core sends this launcher SIGTERM (and SIGKILL 3 s later), Firefox needs longer to quit on
+# this tablet.  So the signal is passed to Firefox and a detached job waits for it, then stops tor; the
+# launcher itself exits at once.  browser.pid is Firefox's own pid (cyore-tor counts it as "browser open");
+# the cleanup only acts while the pid file is still ours (a Tor browser reopened meanwhile keeps tor).
+live() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null && ! grep -q '^State:[[:space:]]*Z' "/proc/$1/status" 2>/dev/null; }
+cleanup() {
+  [ "$(cat "$RUN/browser.pid" 2>/dev/null)" = "$ff" ] || return 0
+  rm -f "$RUN/browser.pid"
+  CYORE_TOR_ROOT=$R cyore-tor stop browser >/dev/null 2>&1
+}
 echo $$ > "$RUN/browser.pid"
-MOZ_APP_REMOTINGNAME=tor-browser "$FF" --new-instance --no-remote --profile "$PROFILE" \
-  --class=tor-browser --name=tor-browser "$url"
+XDG_RUNTIME_DIR=/run/cyore/user/torbrowser MOZ_APP_REMOTINGNAME=tor-browser cyore-ctl runas torbrowser -- "$FF" --new-instance --no-remote --profile "$PROFILE" \
+  --class=tor-browser --name=tor-browser "$url" &
+ff=$!
+echo "$ff" > "$RUN/browser.pid"
+trap 'kill -TERM "$ff" 2>/dev/null
+  ( i=0; while live "$ff" && [ $i -lt 40 ]; do i=$((i+1)); sleep 0.5; done
+    live "$ff" && kill -KILL "$ff" 2>/dev/null; cleanup ) </dev/null >/dev/null 2>&1 &
+  exit 143' TERM INT HUP
+wait "$ff"
 rc=$?
-rm -f "$RUN/browser.pid"
-CYORE_TOR_ROOT=$R cyore-tor stop browser >/dev/null 2>&1
+cleanup
 exit $rc

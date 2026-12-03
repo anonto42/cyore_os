@@ -6,15 +6,31 @@ export HOME=/root
 # /dev/null must be the null device before the first `2>/dev/null` below: a redirect to a missing
 # node creates a regular file (seen 2026-12-03: 0660 root file holding an stty error).  The modes
 # do not stick: the boot ramdisk's `mdev -s` loop (config/boot, frozen) resets every node to 0660
-# root, so daemons that drop root must not open /dev/null themselves (cyore-tor: no RunAsDaemon).
+# root.  So the world-usable nodes get 0666 copies on /run, bind-mounted read-only over their /dev
+# names (change app-nonroot-execution: the browsers run unprivileged and need them): mdev's chmod then
+# fails with EROFS, and a read-only mount still lets a character device be written.  Undo: umount.
 if [ ! -c /dev/null ]; then rm -f /dev/null; mknod -m 666 /dev/null c 1 3; fi
-for n in null zero full random urandom tty; do [ -c /dev/$n ] && chmod 666 /dev/$n; done
+mkdir -p /run/cyore/dev && chmod 755 /run/cyore/dev
+for nd in null:1:3 zero:1:5 full:1:7 random:1:8 urandom:1:9 tty:5:0; do
+  n=${nd%%:*}; mm=${nd#*:}
+  grep -q " /dev/$n " /proc/mounts && continue
+  [ -c /dev/$n ] || continue
+  rm -f /run/cyore/dev/$n
+  mknod -m 666 /run/cyore/dev/$n c ${mm%:*} ${mm#*:} 2>/dev/null || { chmod 666 /dev/$n; continue; }
+  mount --bind /run/cyore/dev/$n /dev/$n 2>/dev/null && mount -o remount,bind,ro /dev/$n 2>/dev/null
+done
 klog() { echo "CYORE: $*" > /dev/kmsg 2>/dev/null; }
 klog "cyore-init started"
 
 /bin/busybox --install -s 2>/dev/null
 [ -x /usr/local/bin/cyore-ctl ] && ln -sfn /usr/local/bin/cyore-ctl /usr/local/bin/timeout
 hostname cyore 2>/dev/null
+# kernel hardening (change system-hardening): key=value lines; keys this kernel lacks are skipped
+[ -f /etc/cyore/sysctl.conf ] && grep -v '^[[:space:]]*\(#\|$\)' /etc/cyore/sysctl.conf | while IFS= read -r kv; do
+  sysctl -w "$kv" >/dev/null 2>&1; done
+# orphans of the core and the session are reaped by a subreaper (the ramdisk PID 1 never reaps); only when
+# the installed cyore-ctl knows `subreap`, otherwise the services run unwrapped as before
+SUBREAP=""; cyore-ctl subreap -- true >/dev/null 2>&1 && SUBREAP="cyore-ctl subreap --"
 hwclock -s -u 2>/dev/null   # system time from the RTC (kept right by the network sync in cyore-wifi)
 # Rename walpad -> cyore (owner request 2026-11-26).  Carry the saved state of a tablet that ran
 # under the old name over once, before anything reads it (Wi-Fi/hotspot/volume/switch settings).
@@ -103,6 +119,9 @@ if [ -s /root/.ssh/authorized_keys ]; then
   dropbear -s -R -E -p 22 >> /var/log/dropbear.log 2>&1
 fi
 
+# inbound firewall before any network comes up (change system-hardening; /etc/cyore/firewall.conf)
+cyore-firewall start >/dev/null 2>&1 || klog "firewall did not start"
+
 # Wi-Fi: stack bring-up, association and reconnection (own loop, never blocks the session)
 ( cyore-wifi >> /var/log/cyore-wifi.log 2>&1 ) &
 # hotspot stays off unless the owner switches it on: stop any access point Cyore did not start
@@ -135,11 +154,11 @@ if [ "$RT_DEVICE" = rust ] || [ "$RT_INPUT" = rust ] || [ "$RT_SHADOW" = 1 ]; th
   CORE_ARGS=""; [ "$RT_SHADOW" = 1 ] && CORE_ARGS="--shadow"
   [ "$RT_DEVICE" = rust ] && CORE_ARGS="$CORE_ARGS --device"; [ "$RT_INPUT" = rust ] && CORE_ARGS="$CORE_ARGS --input"
   klog "starting cyore-core ($CORE_ARGS) device=$RT_DEVICE input=$RT_INPUT"
-  ( cyore-supervise core --on-fallback "cyore-rescue cyore-core exited 3 times within 10 s" -- cyore-core $CORE_ARGS >> /var/log/cyore-core.log 2>&1 ) &
+  ( $SUBREAP cyore-supervise core --on-fallback "cyore-rescue cyore-core exited 3 times within 10 s" -- cyore-core $CORE_ARGS >> /var/log/cyore-core.log 2>&1 ) &
 fi
 
 # graphical session with automatic restart
-( while true; do cyore-session >> /var/log/cyore-session.log 2>&1; klog "session exited, restarting in 3 s"; sleep 3; done ) &
+( while true; do $SUBREAP cyore-session >> /var/log/cyore-session.log 2>&1; klog "session exited, restarting in 3 s"; sleep 3; done ) &
 
 # padui's Retry button (cyore-recovery-screen, owner request 2026-11-26): cyore-session's own
 # rescue path never returns on its own (an idle loop keeping padui on screen), so clearing the

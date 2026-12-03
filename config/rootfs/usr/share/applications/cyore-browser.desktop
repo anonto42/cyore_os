@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Browser
+Comment=Firefox as the unprivileged browser user (change app-nonroot-execution)
+Exec=/usr/local/sbin/cyore-browser %u
+Icon=firefox-esr
+Terminal=false
+NoDisplay=true
+StartupWMClass=firefox-esr
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;

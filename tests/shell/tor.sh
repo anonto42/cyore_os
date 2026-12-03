@@ -87,7 +87,17 @@ cat > "$B/firefox-esr" <<'EOF'
 printf '%s\n' "$@" > "$V/ff-args"
 echo "$MOZ_APP_REMOTINGNAME" > "$V/ff-env"
 [ -f "$V/../root/run/cyore/tor/browser.pid" ] && echo open > "$V/ff-saw-pid"
+if [ -f "$V/ff-slow" ]; then  # a Firefox that takes a while to quit after SIGTERM
+  echo $$ > "$V/ff-pid"; trap 'sleep 1; echo quit > "$V/ff-quit"; exit 0' TERM
+  sleep 30 & wait; exit 0
+fi
 exit 0
+EOF
+# runas: records who Firefox would run as (the real one drops root; crates/cyore-ctl tests)
+cat > "$B/cyore-ctl" <<'EOF'
+#!/bin/sh
+[ "$1" = runas ] && [ "$3" = -- ] || exit 125
+echo "$2 $XDG_RUNTIME_DIR" > "$V/runas"; shift 3; exec "$@"
 EOF
 chmod +x "$B"/*
 
@@ -117,6 +127,13 @@ echo 40 > "$V/boot"; tor_ start >/dev/null
 OUT=$(tor_ ready 2); eq "ready times out at 40 %" "$?/$(kv "$OUT" bootstrap)" "1/40"
 case $(kv "$OUT" reason) in *"did not connect"*) ok "  reason says so";; *) bad "  reason" "$OUT" "did not connect";; esac
 tor_ stop force >/dev/null; eq "stop force" "$(alive)" no
+# a stop that raced with a new start leaves the new tor's pid file alone
+# (an old tor slow to die: ignores TERM, so stop waits for it while the new pid file appears)
+sh -c 'trap "" TERM; exec sleep 30' & SP=$!; echo $SP > "$R/run/cyore/tor/tor.pid"
+( sleep 0.5; echo 999999 > "$R/run/cyore/tor/tor.pid.n"; mv "$R/run/cyore/tor/tor.pid.n" "$R/run/cyore/tor/tor.pid" ) &
+tor_ stop force >/dev/null; wait $SP 2>/dev/null
+eq "stop keeps a newer tor's pid file" "$(torpid)" 999999
+rm -f "$R/run/cyore/tor/tor.pid"
 # a dead tor that nobody reaped (the device's PID 1 never does) is a zombie: it counts as stopped
 sh -c "true & echo \$! > '$R/run/cyore/tor/tor.pid'; exec sleep 3" & ZP=$!
 sleep 0.5
@@ -126,7 +143,7 @@ kill $ZP 2>/dev/null; wait $ZP 2>/dev/null; rm -f "$R/run/cyore/tor/tor.pid"
 rm -f "$V/boot"
 
 # --- cyore-torbrowser
-tb() { CYORE_TOR_ROOT=$R CYORE_TOR_BIN=${TB:-$B/tor} CYORE_TORBROWSER_WAIT=2 PATH=$B:$PATH sh "$S/cyore-torbrowser" 2>&1; }
+tb() { CYORE_TOR_ROOT=$R CYORE_TOR_BIN=${TB:-$B/tor} CYORE_TORBROWSER_WAIT=2 PATH=$B:$S:$PATH sh "$S/cyore-torbrowser" 2>&1; }
 rm -f "$V/ff-args" "$V/ff-saw-pid"; tb >/dev/null
 eq "browser exit code" "$?" 0
 cmp -s "$R/var/lib/cyore/torbrowser/user.js" "$U" && ok "  profile prefs copied" || bad "  profile prefs copied" differ same
@@ -137,6 +154,23 @@ grep -qx -- --class=tor-browser "$V/ff-args" && ok "  window class tor-browser" 
 eq "  marked open while running" "$(cat "$V/ff-saw-pid" 2>/dev/null)" open
 [ -e "$R/run/cyore/tor/browser.pid" ] && bad "  mark removed after close" present absent || ok "  mark removed after close"
 eq "  tor stopped after the browser closed" "$(alive)" no
+eq "  Firefox runs as torbrowser, own runtime dir" "$(cat "$V/runas" 2>/dev/null)" "torbrowser /run/cyore/user/torbrowser"
+eq "  torbrowser home 0700" "$(stat -c %a "$R/home/torbrowser" 2>/dev/null)" 700
+grep -q 'cyore-ctl runas torbrowser -- "$FF"' "$S/cyore-torbrowser" && [ "$(grep -v '^[[:space:]]*#' "$S/cyore-torbrowser" | grep '"$FF"' | grep -vc 'runas torbrowser')" = 0 ] && ok "  no root Firefox path" || bad "  no root Firefox path" root runas
+# Close app: the core TERMs the launcher (and KILLs it 3 s later); Firefox gets the signal, the cleanup
+# still runs after Firefox is gone, and the launcher itself is gone at once
+: > "$V/ff-slow"; rm -f "$V/ff-pid" "$V/ff-quit"
+CYORE_TOR_ROOT=$R CYORE_TOR_BIN=$B/tor CYORE_TORBROWSER_WAIT=2 PATH=$B:$S:$PATH sh "$S/cyore-torbrowser" >/dev/null 2>&1 & LP=$!
+i=0; while [ ! -s "$V/ff-pid" ] && [ $i -lt 40 ]; do i=$((i+1)); sleep 0.25; done
+eq "  pid mark is Firefox's own pid" "$(cat "$R/run/cyore/tor/browser.pid" 2>/dev/null)" "$(cat "$V/ff-pid" 2>/dev/null)"
+L0=$(tail -n 1 "$R/var/log/cyore-tor.log")
+kill -TERM $LP; wait $LP; eq "close: launcher exits at once" "$?" 143
+eq "  tor still up while Firefox quits" "$(alive)" yes
+i=0; while { [ -e "$R/run/cyore/tor/browser.pid" ] || [ "$(tail -n 1 "$R/var/log/cyore-tor.log")" = "${L0:-}" ]; } && [ $i -lt 60 ]; do i=$((i+1)); sleep 0.25; done
+eq "  Firefox got the signal and quit" "$(cat "$V/ff-quit" 2>/dev/null)" quit
+[ -e "$R/run/cyore/tor/browser.pid" ] && bad "  mark removed after Firefox quit" present absent || ok "  mark removed after Firefox quit"
+eq "  tor stopped after Firefox quit" "$(alive)" no
+rm -f "$V/ff-slow"
 TB=tor-absent-cyore tb >/dev/null
 eq "tor missing: local explanation page" "$(tail -n 1 "$V/ff-args")" "file://$R/usr/share/cyore/tor/missing.html"
 

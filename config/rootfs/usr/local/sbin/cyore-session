@@ -20,6 +20,9 @@ mkdir -p $RUN
 WHY=$(cyore-rust-check) || rescue_and_idle "$WHY"
 klog "runtime: device=rust input=rust shell=rust"
 
+# UI first (change system-hardening): X, fbmirror, openbox and the shell inherit nice -5; apps are started by
+# the core at nice 0, so a busy app cannot starve the frame loop
+renice -n -5 -p $$ >/dev/null 2>&1
 pkill Xvfb 2>/dev/null; pkill fbmirror 2>/dev/null; pkill openbox 2>/dev/null; pkill -f 'cyore-supervise shell' 2>/dev/null; pkill -x cyore-shell 2>/dev/null; sleep 1
 rm -f /run/walpad-ok /tmp/.X0-lock /tmp/.X11-unix/X0
 mkdir -p /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix

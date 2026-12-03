@@ -147,7 +147,8 @@ impl Daemon {
             ),
             _ => "https://www.openstreetmap.org/".to_string(),
         };
-        self.spawn_simple("firefox-esr", &[&url]);
+        // as the unprivileged browser user (change app-nonroot-execution), never root
+        self.spawn_simple("/usr/local/sbin/cyore-browser", &[&url]);
         Ok(json!({"url": url}))
     }
 

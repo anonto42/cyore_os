@@ -269,9 +269,22 @@
   opened". `cyore-init` now recreates the node first thing, but modes never stick: the frozen ramdisk
   init runs `busybox mdev -s` in an endless loop and resets every /dev node to 0660 root:root. So a
   daemon that drops root must not open /dev/null itself (tor: no RunAsDaemon, cyore-tor detaches it).
+  Fixed 2026-12-03 (change app-nonroot-execution): `cyore-init` bind-mounts 0666 copies from
+  `/run/cyore/dev` READ-ONLY over null/zero/full/random/urandom/tty; mdev's chmod gets EROFS, writes to a
+  char device on a ro mount still work. Without it no non-root process can open /dev/null.
 - The tablet's `ip route show` ends every line with a space; `while read -r l` strips it, so exact
   `grep -x` comparisons against a saved `ip route` file never match. cyore-vpn's `routes_restore` deleted
   every route on VPN off and could not re-add the default before its subnet (tablet offline, 2026-12-03).
   Compare trimmed lines; re-add link routes before gateway routes.
 - curl refuses to resolve `.onion` names (RFC 7686) even when the system DNS can: test onion routing with
   `curl -H "Host: x.onion" http://<10.192.x.y automap IP>/` or a browser.
+- Android's fixed uids are live on this tablet: vendor daemons keep them (gsm0710muxd runs as 1001 =
+  AID_RADIO; 1000 = system, 1002 bluetooth, 1010 wifi, 1021 gps). Linux users for our own purposes must not
+  use 1000-9999: the browsers were first made 1000/1001 and shared a uid with the modem mux (could signal it
+  and open its nodes). App users are 61000+ and `cyore-ctl runas` refuses uid/gid < 10000 (2026-12-03).
+- `reboot` inside the chroot does nothing (the ramdisk PID 1 ignores it; uptime unchanged). Reboot with
+  `cyore-ctl-rs power reboot --yes` (through the core).
+- The core's Close app sends SIGTERM to the pid it spawned, SIGKILL 3 s later, never to the process group.
+  A shell launcher with a foreground child loses its child (orphaned, cleanup never runs): either `exec`
+  the app (cyore-browser) or forward the signal and leave the cleanup to a detached job
+  (cyore-torbrowser). Firefox needs more than 3 s to quit here.

@@ -431,7 +431,7 @@ rm -rf "$HR"/proc/[0-9]*; hs stop >/dev/null
 grep -q 'cyore-hotspot guard' config/rootfs/sbin/cyore-init && ok "init runs the hotspot guard after boot" || bad "init runs the hotspot guard" missing present
 # padui's Retry button (cyore-recovery-screen, owner request 2026-11-26): a watcher clears the
 # rescue markers and kills the stuck session so the existing restart loop retries at once
-a=$(grep -n 'while true; do cyore-session' config/rootfs/sbin/cyore-init | head -n 1 | cut -d: -f1)
+a=$(grep -n 'while true; do $SUBREAP cyore-session' config/rootfs/sbin/cyore-init | head -n 1 | cut -d: -f1)
 b=$(grep -n 'retry-requested' config/rootfs/sbin/cyore-init | head -n 1 | cut -d: -f1)
 [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] && ok "init starts the retry-watcher after the session loop" || bad "init retry-watcher order" "$a $b" "session < watcher"
 grep -q 'rm -rf /run/cyore/rescue.d' config/rootfs/sbin/cyore-init && grep -q 'rm -f /run/cyore/fallback-core /run/cyore/fallback-shell' config/rootfs/sbin/cyore-init && ok "retry-watcher clears the rescue and fallback markers" || bad "retry-watcher clears markers" missing present
@@ -979,6 +979,12 @@ case $VPNOUT in *FAIL*) FAIL=$((FAIL+1));; esac
 # ===== cyore-tor, Tor browser, onion VPN (owner request 2026-12-03, change tor-browser-and-onion-vpn) =====
 TOROUT=$(sh tests/shell/tor.sh); echo "$TOROUT"
 case $TOROUT in *FAIL*) FAIL=$((FAIL+1));; esac
+# ===== cyore-firewall, sysctl, subreap wiring (owner request 2026-12-03, change system-hardening) =====
+FWOUT=$(sh tests/shell/firewall.sh); echo "$FWOUT"
+case $FWOUT in *FAIL*) FAIL=$((FAIL+1));; esac
+
+APOUT=$(sh tests/shell/appuser.sh); echo "$APOUT"
+case $APOUT in *FAIL*) FAIL=$((FAIL+1));; esac
 # ===== cyore-thumb, mpv config, media packages (change media-apps-capture) =====
 MEDIAOUT=$(sh tests/shell/media_test.sh); echo "$MEDIAOUT"
 case $MEDIAOUT in *FAIL*) FAIL=$((FAIL+1));; esac

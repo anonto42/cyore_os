@@ -11,6 +11,8 @@ use domain::request;
 #[cfg(test)]
 mod tests;
 
+pub use adapters::runas::runas_cmd;
+pub use adapters::subreap::subreap_cmd;
 use cyore_hw::Root;
 pub use request::{build_request, USAGE};
 use rpc::{cyore_hex, legacy_line, rpc, rpc_wifi, wifi_scan_text};

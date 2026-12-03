@@ -1,0 +1,36 @@
+#!/bin/sh
+# cyore-appuser ensure NAME UID   Create an app user (owner request 2026-12-03, change app-nonroot-execution):
+# group NAME (gid UID), user NAME (uid UID, home /home/NAME 0700, no password, no login shell).  Used by the
+# browser launchers (home /home/NAME and runtime dir /run/cyore/user/NAME, both 0700) on a tablet whose image predates the users (build_rootfs.sh creates them in new images).
+# Test hook: CYORE_APPUSER_ROOT prefixes paths; then no user is created, only the home directory.
+R=${CYORE_APPUSER_ROOT:-}
+[ "$1" = ensure ] || { echo "usage: cyore-appuser ensure NAME UID" >&2; exit 2; }
+n=$2; id=$3
+case $n in ''|*[!a-z]*) echo "bad name" >&2; exit 2 ;; esac
+case $id in ''|*[!0-9]*) echo "bad uid" >&2; exit 2 ;; esac
+# >= 10000: never an Alpine system account nor an Android AID (1000-9999, kept by the vendor daemons)
+[ "$id" -ge 10000 ] || { echo "uid must be >= 10000" >&2; exit 2; }
+h=$R/home/$n
+uid_of() { awk -F: -v n="$n" '$1==n {print $3}' /etc/passwd; }
+gid_of() { awk -F: -v n="$n" '$1==n {print $3}' /etc/group; }
+moved=
+if [ -z "$R" ]; then
+  # an earlier build made the users at 1000/1001 (Android's system/radio ids): recreate them at the new id
+  if { [ -n "$(uid_of)" ] && [ "$(uid_of)" != "$id" ]; } || { [ -n "$(gid_of)" ] && [ "$(gid_of)" != "$id" ]; }; then
+    deluser "$n" 2>/dev/null; delgroup "$n" 2>/dev/null
+    sed -i "/^$n:/d" /etc/passwd /etc/group /etc/shadow 2>/dev/null
+    moved=1
+  fi
+  grep -q "^$n:" /etc/group || addgroup -g "$id" "$n" 2>/dev/null
+  grep -q "^$n:" /etc/passwd || adduser -D -H -u "$id" -G "$n" -h "/home/$n" -s /sbin/nologin "$n" 2>/dev/null
+  [ "$(uid_of)" = "$id" ] && [ "$(gid_of)" = "$id" ] || { echo "cannot create user $n" >&2; exit 1; }
+fi
+mkdir -p "$h" || exit 1
+[ -n "$R" ] || chown "$n:$n" "$h"
+[ -n "$moved" ] && chown -R "$n:$n" "$h"
+chmod 700 "$h"
+# its own runtime dir (the session's XDG_RUNTIME_DIR /run/cyore is root's)
+x=$R/run/cyore/user/$n
+mkdir -p "$x" || exit 1
+[ -n "$R" ] || chown "$n:$n" "$x"
+chmod 700 "$x"
