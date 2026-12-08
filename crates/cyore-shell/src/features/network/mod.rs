@@ -53,7 +53,6 @@ pub fn render(
     );
     hits.push((switch_hit(l.switch), Target::WifiSwitch));
     p.outline_box(l.chip, 0, false, false, false);
-    p.cv.rect(Rect::new(l.chip.x, l.chip.y, 3, l.chip.h), chip_col);
     p.cv.rect(Rect::new(l.chip.x + 12, l.chip.y + 12, 8, 8), chip_col);
     p.text(
         chip_text,

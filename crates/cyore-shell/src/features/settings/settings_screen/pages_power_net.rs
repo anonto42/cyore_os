@@ -95,7 +95,16 @@ pub(super) fn power_rows(c: &Ctx) -> Vec<Row> {
             Target::LowBattCycle,
         ),
         Row::Choice(
-            "Shuts down below".into(),
+            "Power off at battery".into(),
+            if c.devd.shutdown_pct == 0 {
+                "0% (Empty)".into()
+            } else {
+                format!("{}%", c.devd.shutdown_pct)
+            },
+            Target::ShutdownPctCycle,
+        ),
+        Row::Choice(
+            "Emergency cut-off below".into(),
             format!("{} mV", c.devd.critical_batt_mv),
             Target::CritBattCycle,
         ),

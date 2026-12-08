@@ -29,7 +29,7 @@ fn devd_defaults_and_overrides() {
             d.low_batt_mv,
             d.critical_batt_mv
         ),
-        (30, 0, false, 3600, 3350)
+        (30, 0, false, 3600, 3300)
     );
     assert_eq!(
         read_devd(&root_with(&[("devd.json", "not json")])),

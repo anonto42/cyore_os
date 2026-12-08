@@ -19,21 +19,12 @@ impl Painter<'_> {
         let btn_primary = Tint::new(Color::hex(0x303642), 250);
         let btn_secondary = Tint::new(Color::hex(0x272c36), 245);
         let btn_disabled = Tint::new(Color::hex(0x1e2128), 200);
-        let (fill, wash, bar, bar_w, line, line_h, fg) = match (kind, disabled) {
-            (_, true) => (
-                btn_disabled,
-                None,
-                divider(),
-                0,
-                divider(),
-                1,
-                text_disabled(),
-            ),
+        // no left indicator bar on any button (owner request 2026-12-08); the bottom line stays
+        let (fill, wash, line, line_h, fg) = match (kind, disabled) {
+            (_, true) => (btn_disabled, None, divider(), 1, text_disabled()),
             (ButtonKind::Primary, _) => (
                 btn_primary,
                 pressed.then_some(pressed_tint()),
-                text(),
-                3,
                 text(),
                 2,
                 text(),
@@ -46,16 +37,12 @@ impl Painter<'_> {
                     danger_tint()
                 }),
                 danger(),
-                3,
-                danger(),
                 2,
                 danger(),
             ),
             (ButtonKind::Secondary, _) => (
                 btn_secondary,
                 pressed.then_some(pressed_tint()),
-                if pressed { text() } else { text_secondary() },
-                2,
                 if pressed { text() } else { divider() },
                 if pressed { 2 } else { 1 },
                 text(),
@@ -64,9 +51,6 @@ impl Painter<'_> {
         self.cv.rect(r, fill);
         if let Some(f) = wash {
             self.cv.rect(r, f);
-        }
-        if bar_w > 0 {
-            self.cv.rect(Rect::new(r.x, r.y, bar_w, r.h), bar);
         }
         self.cv
             .rect(Rect::new(r.x, r.bottom() - line_h, r.w, line_h), line);

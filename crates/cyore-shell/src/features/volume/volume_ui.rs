@@ -200,10 +200,6 @@ pub fn render_osd(p: &mut Painter, area: Rect, o: &Osd) -> Rect {
     let r = Rect::new(area.x + (area.w - w) / 2, area.y + area.h * 72 / 100, w, h);
     let off = o.muted || !o.available;
     p.cv.rect(r, surface_strong().over(bg()));
-    p.cv.rect(
-        Rect::new(r.x, r.y, 3, r.h),
-        if off { text_disabled() } else { text() },
-    );
     p.cv.icon(
         if off { Icon::VolumeOff } else { Icon::Volume },
         r.x + SP_4,

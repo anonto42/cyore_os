@@ -334,6 +334,12 @@ fn home_taps_launch_apps_or_navigate() {
     assert!(app.model.screen_off_armed_until.is_some());
     assert_eq!(tap(&mut app, Target::ScreenOff).cmds, vec![Cmd::ScreenOff]);
     assert!(app.model.screen_off_armed_until.is_none());
+    // Sleep (under Screen off) also requires two taps
+    quick(&mut app);
+    assert!(tap(&mut app, Target::QsSleep).cmds.is_empty());
+    assert!(app.model.sleep_armed_until.is_some());
+    assert_eq!(tap(&mut app, Target::QsSleep).cmds, vec![Cmd::Sleep]);
+    assert!(app.model.sleep_armed_until.is_none());
     quick(&mut app);
     // no Keyboard row any more: the keyboard opens where it is needed (terminal, dock)
     let qs: Vec<Target> = app.overlay_hits.iter().map(|(_, t)| *t).collect();
@@ -358,7 +364,8 @@ fn home_taps_launch_apps_or_navigate() {
             Target::MuteToggle,
             Target::Rotation,
             Target::ThemeToggle,
-            Target::ScreenOff
+            Target::ScreenOff,
+            Target::QsSleep
         ]
     );
     // a tap outside closes the dropdown and does nothing else
@@ -1751,7 +1758,11 @@ fn settings_all_pages_configurable_controls_and_manual_network() {
     );
     assert_eq!(
         tap(&mut app, Target::CritBattCycle).cmds,
-        vec![Cmd::Setting("critical_batt_mv", json!(3400))]
+        vec![Cmd::Setting("critical_batt_mv", json!(3350))]
+    );
+    assert_eq!(
+        tap(&mut app, Target::ShutdownPctCycle).cmds,
+        vec![Cmd::Setting("shutdown_pct", json!(1))]
     );
 
     // Network page: manual MAC mode/address, IPv4 mode/address, subnet mask, gateway, hostname, hidden SSID

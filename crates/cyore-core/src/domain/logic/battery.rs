@@ -24,21 +24,32 @@ pub struct Cfg {
     /// Keep awake / skip sleep while charging (owner request 2026-11-26, Android-style).
     #[serde(alias = "keep_awake_while_charging")]
     pub stay_awake_while_charging: bool,
+    /// Safe power-off once the shown battery percent is at or below this while discharging
+    /// (owner request 2026-12-08: "auto off after reaching 0%"; 0-10, default 0). The voltage rule
+    /// (`critical_batt_mv`) stays as the emergency floor.
+    pub shutdown_pct: u8,
 }
 impl Default for Cfg {
     fn default() -> Self {
         Cfg {
             low_batt_mv: 3550,
-            critical_batt_mv: 3350,
+            critical_batt_mv: 3300,
             critical_readings: 1,
             battery_mah: None,
             charge_mode: "smart".into(),
             charge_limit_pct: 85,
             charge_current_ma: 1500,
             stay_awake_while_charging: false,
+            shutdown_pct: 0,
         }
     }
 }
+
+/// The percent rule only acts below this terminal voltage: a wrong percent (a stale persisted seed,
+/// a confused estimator) must never power off a battery whose voltage says it still has charge.
+pub const PCT_SHUTDOWN_MAX_MV: u32 = 3650;
+/// Consecutive 10 s readings at or below `shutdown_pct` before the power-off (one blip is not empty).
+pub const PCT_SHUTDOWN_READINGS: u32 = 3;
 
 /// Hardware charger configuration computed by the power-path / battery-protection policy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +65,10 @@ pub enum Act {
     /// Log, sync, `poweroff -f`.
     CriticalPoweroff {
         mv: u32,
+    },
+    /// The shown percent reached `shutdown_pct` while discharging: log, sync, `poweroff -f`.
+    EmptyPoweroff {
+        pct: u8,
     },
     LowChanged(bool),
 }
@@ -165,6 +180,9 @@ pub fn model(raw: &RawBattery, low: bool, est: Option<&soc::Output>) -> Battery 
 pub struct Guard {
     low: bool,
     below_critical: u32,
+    /// The last shown percent (`note_percent`, from the estimator); None = unknown.
+    pct: Option<u8>,
+    at_empty: u32,
     paused_for_limit: bool,
     last_charger: Option<ChargerTarget>,
 }
@@ -175,6 +193,10 @@ impl Guard {
     }
     pub fn paused_for_limit(&self) -> bool {
         self.paused_for_limit
+    }
+    /// The percent the status shows (estimator or gauge), for the `shutdown_pct` rule.
+    pub fn note_percent(&mut self, pct: Option<u8>) {
+        self.pct = pct;
     }
     pub fn invalidate_charger(&mut self) {
         self.last_charger = None;
@@ -256,6 +278,24 @@ impl Guard {
             }
         } else {
             self.below_critical = 0;
+        }
+        // Rule 2b: empty by percent (owner request 2026-12-08), only with a low voltage to back it.
+        let empty_pct = self
+            .pct
+            .filter(|p| *p <= cfg.shutdown_pct.min(10))
+            .filter(|_| discharging && raw.mv.is_none_or(|mv| mv < PCT_SHUTDOWN_MAX_MV));
+        match empty_pct {
+            Some(pct) => {
+                self.at_empty += 1;
+                if self.at_empty >= PCT_SHUTDOWN_READINGS
+                    && !out
+                        .iter()
+                        .any(|a| matches!(a, Act::CriticalPoweroff { .. }))
+                {
+                    out.push(Act::EmptyPoweroff { pct });
+                }
+            }
+            None => self.at_empty = 0,
         }
         // Rule 3: low flag, report only on change.
         let low = discharging && mv > 0 && mv < cfg.low_batt_mv;

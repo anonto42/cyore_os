@@ -151,6 +151,16 @@ impl App {
                     self.toast("Tap again to turn screen off", Tone::Warning);
                 }
             }
+            Target::QsSleep if interactive => {
+                if self.model.sleep_armed_until.is_some_and(|u| self.now < u) {
+                    self.model.sleep_armed_until = None;
+                    self.close_overlay();
+                    out.cmd(Cmd::Sleep);
+                } else {
+                    self.model.sleep_armed_until = Some(self.now + POWER_ARM_MS);
+                    self.toast("Tap again to sleep", Tone::Warning);
+                }
+            }
             Target::Phone(t) => self.on_phone_tap(t, out),
             Target::PowerMenu => self.open_power_menu(out),
             Target::PowerItem(i) => self.power_item(i, out),

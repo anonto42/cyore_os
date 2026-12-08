@@ -32,6 +32,10 @@ impl App {
             self.model.screen_off_armed_until = None;
             dirty = true;
         }
+        if self.model.sleep_armed_until.is_some_and(|t| now >= t) {
+            self.model.sleep_armed_until = None;
+            dirty = true;
+        }
         if matches!(&self.model.overlay, Some(Overlay::PowerMenu { until, .. }) if now >= *until) {
             self.close_power_menu();
             dirty = true;
@@ -117,6 +121,7 @@ impl App {
             osd,
             self.armed_until(),
             self.model.screen_off_armed_until,
+            self.model.sleep_armed_until,
             menu,
             live,
             fling,

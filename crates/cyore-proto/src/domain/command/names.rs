@@ -174,6 +174,7 @@ pub const ALLOWED_SETTINGS: &[&str] = &[
     "charge_current_ma",
     "stay_awake_while_charging",
     "display_smoothness",
+    "shutdown_pct",
 ];
 
 /// Safe hardware volume-button actions selectable in Settings > Input (`keys.json`).

@@ -160,7 +160,7 @@ impl Painter<'_> {
             SysKey::Alt => st.alt,
             _ => false,
         };
-        // surface fill; pressed: + white 12 %; latched modifier: stronger fill + 2 px indicator bar
+        // surface fill; pressed: + white 12 %; latched modifier: stronger fill
         self.outline_box(k.rect, 0, down || latched, latched, false);
         let c = k.rect;
         let label = |s: &'static str| (s, Face::Bold, label_px);

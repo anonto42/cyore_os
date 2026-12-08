@@ -30,7 +30,7 @@ pub const ROTATION_ROWS: [(&str, &str); 5] = [
 ];
 pub const DIM_LEVEL_OPTIONS: [u32; 4] = [10, 20, 40, 60];
 pub const LOW_BATT_OPTIONS: [u32; 5] = [3450, 3500, 3550, 3600, 3650];
-pub const CRIT_BATT_OPTIONS: [u32; 4] = [3300, 3350, 3400, 3450];
+pub const CRIT_BATT_OPTIONS: [u32; 6] = [3200, 3250, 3300, 3350, 3400, 3450];
 pub const SMOOTHNESS_OPTIONS: [(u32, &str); 2] =
     [(60, "60 FPS (Smooth)"), (30, "30 FPS (Power saver)")];
 

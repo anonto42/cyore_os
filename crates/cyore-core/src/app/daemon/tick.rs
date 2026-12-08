@@ -74,6 +74,9 @@ impl Daemon {
                     battery::Act::CriticalPoweroff { mv } => eprintln!(
                         "cyore-core: CRITICAL battery {mv} mV (not acting: device subsystem is not live)"
                     ),
+                    battery::Act::EmptyPoweroff { pct } => eprintln!(
+                        "cyore-core: battery empty ({pct}%) (not acting: device subsystem is not live)"
+                    ),
                     battery::Act::LowChanged(l) => {
                         eprintln!("cyore-core: low battery flag -> {l}")
                     }

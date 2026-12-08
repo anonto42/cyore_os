@@ -128,10 +128,8 @@ impl Painter<'_> {
             };
             self.button(ir, &text, kind, ButtonState::Default, None);
             if focus == i {
-                // focus bar: 4 px white left indicator + pressed tint
+                // focus: pressed tint only (owner request 2026-12-08: no left indicator bar)
                 self.cv.rect(ir, pressed_tint());
-                self.cv
-                    .rect(Rect::new(ir.x, ir.y, 4, ir.h), crate::tokens::text());
             }
             out.push(ir);
         }

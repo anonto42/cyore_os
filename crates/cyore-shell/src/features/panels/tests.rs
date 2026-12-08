@@ -57,6 +57,7 @@ fn quick_settings_hang_under_the_pill_and_fit_both_orientations() {
             g.rotation,
             g.theme,
             g.screen_off,
+            g.sleep,
         ];
         for (i, a) in rows.iter().enumerate() {
             assert!(a.h >= TOUCH_MIN, "{a:?}");
@@ -65,10 +66,12 @@ fn quick_settings_hang_under_the_pill_and_fit_both_orientations() {
                 assert!(!overlaps(*a, *b), "{a:?} overlaps {b:?}");
             }
         }
-        // Rotation, Theme and Screen off are the last three rows
-        assert_eq!(g.theme.y, g.rotation.bottom());
+        // Rotation | Theme share a row, then Screen off, then Sleep last
+        assert_eq!(g.theme.y, g.rotation.y);
+        assert_eq!(g.theme.x, g.rotation.right());
         assert_eq!(g.screen_off.y, g.theme.bottom());
-        assert_eq!(g.panel.bottom(), g.screen_off.bottom() + 8);
+        assert_eq!(g.sleep.y, g.screen_off.bottom());
+        assert_eq!(g.panel.bottom(), g.sleep.bottom() + 8);
     }
     assert_eq!(QS_W, 280);
 }

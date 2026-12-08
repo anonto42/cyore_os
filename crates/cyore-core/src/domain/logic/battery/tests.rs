@@ -81,7 +81,10 @@ fn rule1_estimate_table() {
 
 #[test]
 fn rule2_critical() {
-    let cfg = Cfg::default();
+    let cfg = Cfg {
+        critical_batt_mv: 3350,
+        ..Cfg::default()
+    };
     let mut g = Guard::default();
     assert!(g
         .step(&raw(Some(-1), "Discharging", Some(3349)), &cfg)
@@ -117,6 +120,7 @@ fn rule2_status_case_insensitive() {
 fn d4_consecutive_readings() {
     let cfg = Cfg {
         critical_readings: 3,
+        critical_batt_mv: 3350,
         ..Cfg::default()
     };
     let mut g = Guard::default();
@@ -238,4 +242,61 @@ fn charger_policy_smart_limit_bypass_and_thermal() {
             disable_charging: false,
         })
     );
+}
+
+#[test]
+fn empty_percent_powers_off_after_three_readings() {
+    let cfg = Cfg::default();
+    assert_eq!(cfg.shutdown_pct, 0);
+    let empty = |a: &[Act]| a.iter().any(|x| matches!(x, Act::EmptyPoweroff { .. }));
+    let r = raw(Some(-1), "Discharging", Some(3450));
+    let mut g = Guard::default();
+    g.note_percent(Some(1));
+    for _ in 0..5 {
+        assert!(!empty(&g.step(&r, &cfg)), "1 % is not empty");
+    }
+    g.note_percent(Some(0));
+    assert!(!empty(&g.step(&r, &cfg)));
+    assert!(!empty(&g.step(&r, &cfg)));
+    assert!(g.step(&r, &cfg).contains(&Act::EmptyPoweroff { pct: 0 }));
+    // a recovery resets the count
+    g.note_percent(Some(2));
+    g.step(&r, &cfg);
+    g.note_percent(Some(0));
+    assert!(!empty(&g.step(&r, &cfg)));
+}
+
+#[test]
+fn empty_percent_needs_discharging_and_a_low_voltage() {
+    let cfg = Cfg {
+        shutdown_pct: 3,
+        ..Cfg::default()
+    };
+    let empty = |a: &[Act]| a.iter().any(|x| matches!(x, Act::EmptyPoweroff { .. }));
+    let mut g = Guard::default();
+    g.note_percent(Some(2));
+    // charging: never
+    for _ in 0..5 {
+        assert!(!empty(
+            &g.step(&raw(Some(-1), "Charging", Some(3450)), &cfg)
+        ));
+    }
+    // a wrong percent with a healthy voltage: never
+    for _ in 0..5 {
+        assert!(!empty(
+            &g.step(&raw(Some(-1), "Discharging", Some(3900)), &cfg)
+        ));
+    }
+    // unknown percent: never (the voltage floor still guards)
+    g.note_percent(None);
+    for _ in 0..5 {
+        assert!(!empty(
+            &g.step(&raw(Some(-1), "Discharging", Some(3450)), &cfg)
+        ));
+    }
+    g.note_percent(Some(3));
+    let r = raw(Some(-1), "Discharging", Some(3450));
+    g.step(&r, &cfg);
+    g.step(&r, &cfg);
+    assert!(g.step(&r, &cfg).contains(&Act::EmptyPoweroff { pct: 3 }));
 }

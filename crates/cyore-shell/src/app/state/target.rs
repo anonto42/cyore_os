@@ -36,6 +36,8 @@ pub enum Target {
     JackHeadsetMic,
     Rotation,
     ScreenOff,
+    /// Quick Settings Sleep (two taps, like Screen off).
+    QsSleep,
     // Home grid (index into `Model::apps`)
     AppTile(usize),
     // Apps panel: a running app (index into `Model::apps`), its close badge, a tool (index into
@@ -118,6 +120,7 @@ pub enum Target {
     PowerOffCycle,
     LowBattCycle,
     CritBattCycle,
+    ShutdownPctCycle,
     ChargeModeCycle,
     ChargeLimitCycle,
     ChargeCurrentCycle,

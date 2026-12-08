@@ -27,7 +27,7 @@ impl Painter<'_> {
     // ------------------------------------------------------------------ surfaces & boxes
     /// The basic boxy control: a translucent `SURFACE` fill (blended over the wallpaper) with sharp
     /// 0 px corners and no box outline; pressed adds `PRESSED_TINT`. `active` marks the current
-    /// destination with a stronger fill and a 2 px left indicator bar.
+    /// destination with a stronger fill (no left indicator bar: owner request 2026-12-08).
     pub fn outline_box(
         &mut self,
         r: Rect,
@@ -41,7 +41,8 @@ impl Painter<'_> {
 
     /// `outline_box` with an explicit surface fill (`SURFACE_ICON` for icon boxes). Fill only, no
     /// box outline (owner request 2026-11-12: 0 px radius, no borders on app icons, dropdowns or
-    /// other controls); `active` reads through a stronger fill + 2 px indicator bar.
+    /// other controls); `active` reads through a stronger fill only (owner request 2026-12-08: no
+    /// left indicator bar anywhere in the OS).
     pub fn surface_box(
         &mut self,
         r: Rect,
@@ -54,7 +55,6 @@ impl Painter<'_> {
         self.cv.rect(r, fill);
         if active && !disabled {
             self.cv.rect(r, surface_strong());
-            self.cv.rect(Rect::new(r.x, r.y, 2, r.h), text());
         }
         if pressed && !disabled {
             self.cv.rect(r, pressed_tint());

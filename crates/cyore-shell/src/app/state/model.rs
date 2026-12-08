@@ -89,6 +89,8 @@ pub struct Model {
     pub notifications: Vec<cyore_proto::Notification>,
     /// Quick Settings "Screen off" requires two taps within 3 s so accidental taps don't sleep.
     pub screen_off_armed_until: Option<Ms>,
+    /// Quick Settings "Sleep": the same two-tap guard (owner request 2026-12-08).
+    pub sleep_armed_until: Option<Ms>,
 }
 
 impl Model {
@@ -128,6 +130,7 @@ impl Model {
             phone: PhoneModel::default(),
             notifications: Vec::new(),
             screen_off_armed_until: None,
+            sleep_armed_until: None,
         }
     }
 

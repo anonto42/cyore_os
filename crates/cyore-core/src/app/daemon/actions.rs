@@ -171,6 +171,10 @@ impl Daemon {
                     eprintln!("cyore-core: CRITICAL battery {mv} mV: safe power-off");
                     self.halt("poweroff");
                 }
+                Effect::EmptyPoweroff(pct) => {
+                    eprintln!("cyore-core: battery empty ({pct}%): safe power-off");
+                    self.halt("poweroff");
+                }
                 Effect::HeadsetPlug(plugged) => {
                     self.jack.on_headset_event(plugged, Instant::now());
                 }

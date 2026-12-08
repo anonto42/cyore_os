@@ -45,6 +45,7 @@ impl Daemon {
 
     fn apply_charger_policy(&mut self, raw: &cyore_hw::battery::RawBattery) {
         let b = battery::model(raw, self.brain.guard.low(), Some(&self.soc_out));
+        self.brain.guard.note_percent(b.percent);
         if let Some(target) = self
             .brain
             .guard

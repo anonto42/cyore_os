@@ -82,7 +82,6 @@ impl Painter<'_> {
         let r = Rect::new(area.x + (area.w - w) / 2, area.y + SP_2, w, 48);
         self.cv.rect(r, surface_strong().over(bg()));
         self.cv.rect(r, banner_tint(tone));
-        self.cv.rect(Rect::new(r.x, r.y, 3, r.h), tone_color(tone));
         let ic = match tone {
             Tone::Info => Icon::Check,
             _ => Icon::Warning,
@@ -106,7 +105,6 @@ impl Painter<'_> {
     pub fn banner(&mut self, r: Rect, text: &str, tone: Tone) {
         self.cv.rect(r, surface_strong());
         self.cv.rect(r, banner_tint(tone));
-        self.cv.rect(Rect::new(r.x, r.y, 3, r.h), tone_color(tone));
         self.cv.icon(
             Icon::Warning,
             r.x + SP_4,

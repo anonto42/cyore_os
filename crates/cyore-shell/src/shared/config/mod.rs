@@ -28,6 +28,8 @@ pub struct DevdSettings {
     pub charge_current_ma: u32,
     pub stay_awake_while_charging: bool,
     pub display_smoothness: u32,
+    /// Power off at this battery percent (owner request 2026-12-08).
+    pub shutdown_pct: u32,
 }
 
 impl Default for DevdSettings {
@@ -42,7 +44,7 @@ impl Default for DevdSettings {
             lid_off: true,
             tap_to_wake: true,
             low_batt_mv: 3550,
-            critical_batt_mv: 3350,
+            critical_batt_mv: 3300,
             touch_gestures: true,
             multitouch: true,
             net_ip_mode: "dhcp".into(),
@@ -57,6 +59,7 @@ impl Default for DevdSettings {
             charge_current_ma: 1500,
             stay_awake_while_charging: false,
             display_smoothness: 60,
+            shutdown_pct: 0,
         }
     }
 }
@@ -69,7 +72,10 @@ pub const NET_MASK_OPTIONS: [&str; 4] = [
 ];
 pub const NET_MAC_MODES: [&str; 3] = ["hardware", "random", "custom"];
 pub const CHARGE_MODES: [&str; 4] = ["smart", "bypass", "eco", "fast"];
-pub const CHARGE_LIMIT_OPTIONS: [u32; 5] = [80, 85, 90, 95, 100];
+/// Charge limit choices (owner request 2026-12-08: 98, 99 and 100 % as well).
+pub const CHARGE_LIMIT_OPTIONS: [u32; 7] = [80, 85, 90, 95, 98, 99, 100];
+/// "Power off at" choices: battery percent (owner request 2026-12-08, default 0 %).
+pub const SHUTDOWN_PCT_OPTIONS: [u32; 5] = [0, 1, 2, 3, 5];
 pub const CHARGE_CURRENT_OPTIONS: [u32; 4] = [500, 1000, 1500, 2000];
 
 pub fn read_devd(root: &Root) -> DevdSettings {
@@ -111,6 +117,7 @@ pub fn read_devd(root: &Root) -> DevdSettings {
         charge_current_ma: u("charge_current_ma", d.charge_current_ma),
         stay_awake_while_charging: b("stay_awake_while_charging", d.stay_awake_while_charging),
         display_smoothness: u("display_smoothness", d.display_smoothness),
+        shutdown_pct: u("shutdown_pct", d.shutdown_pct),
     }
 }
 

@@ -83,6 +83,10 @@ pub(super) fn validate_setting(key: &str, v: &Value) -> Result<(), String> {
             Some(n) if (50..=100).contains(&n) => Ok(()),
             _ => Err("value must be an integer 50-100".into()),
         },
+        "shutdown_pct" => match v.as_u64() {
+            Some(n) if n <= 10 => Ok(()),
+            _ => Err("value must be an integer 0-10".into()),
+        },
         "charge_current_ma" => match v.as_u64() {
             Some(500 | 1000 | 1500 | 2000) => Ok(()),
             _ => Err("value must be 500, 1000, 1500 or 2000".into()),

@@ -244,24 +244,40 @@ pub fn render_quick_settings(p: &mut Painter, frame: &Frame, m: &Model) -> Vec<(
     p.divider(g.panel.x, g.divider2, g.panel.w);
 
     let rot = if m.status.as_ref().is_some_and(|s| s.rotation_locked) {
-        "Rotation: Locked"
+        "Locked"
     } else {
-        "Rotation: Auto"
+        "Auto"
     };
     let theme_lbl = if theme() == ThemeMode::Dark {
-        "Theme: Dark"
+        "Dark"
     } else {
-        "Theme: Light"
+        "Light"
     };
+    let sub_c = if online {
+        text_secondary()
+    } else {
+        text_disabled()
+    };
+    for (r, icon, title, sub, t) in [
+        (g.rotation, Icon::Rotate, "Rotation", rot, Target::Rotation),
+        (g.theme, Icon::Sun, "Theme", theme_lbl, Target::ThemeToggle),
+    ] {
+        qs_row(p, r, icon, title, Some((sub, sub_c)), false, pr(t), !online);
+        hits.push((r, t));
+    }
     let screen_lbl = if m.screen_off_armed_until.is_some() {
         "Tap again: Screen off"
     } else {
         "Screen off"
     };
+    let sleep_lbl = if m.sleep_armed_until.is_some() {
+        "Tap again: Sleep"
+    } else {
+        "Sleep"
+    };
     for (r, icon, label, t) in [
-        (g.rotation, Icon::Rotate, rot, Target::Rotation),
-        (g.theme, Icon::Sun, theme_lbl, Target::ThemeToggle),
         (g.screen_off, Icon::Screen, screen_lbl, Target::ScreenOff),
+        (g.sleep, Icon::Power, sleep_lbl, Target::QsSleep),
     ] {
         qs_row(p, r, icon, label, None, false, pr(t), !online);
         hits.push((r, t));

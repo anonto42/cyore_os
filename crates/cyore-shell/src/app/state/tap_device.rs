@@ -115,6 +115,13 @@ impl App {
                 );
                 out.cmd(Cmd::Setting("critical_batt_mv", json!(next)));
             }
+            Target::ShutdownPctCycle if interactive => {
+                let next = device_screen::next_u32(
+                    &crate::config::SHUTDOWN_PCT_OPTIONS,
+                    self.model.devd.shutdown_pct,
+                );
+                out.cmd(Cmd::Setting("shutdown_pct", json!(next)));
+            }
             Target::ChargeModeCycle if interactive => {
                 let modes = crate::config::CHARGE_MODES;
                 let idx = modes

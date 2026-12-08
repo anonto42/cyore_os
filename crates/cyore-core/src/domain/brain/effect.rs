@@ -25,6 +25,8 @@ pub enum Effect {
     Cover(bool),
     LowBattery(bool),
     CriticalPoweroff(u32),
+    /// The shown battery percent reached the owner's `shutdown_pct` (owner request 2026-12-08).
+    EmptyPoweroff(u8),
     /// A headphone/headset plug/unplug event on the hardware switch.
     HeadsetPlug(bool),
     /// The CPU profile changed (owner request 2026-11-26): applied to cpu online/offline state,
@@ -77,6 +79,8 @@ impl fmt::Display for Effect {
             Effect::Cover(c) => write!(f, "WOULD cover {}", if *c { "closed" } else { "open" }),
             Effect::LowBattery(l) => write!(f, "WOULD low-battery {l}"),
             Effect::CriticalPoweroff(mv) => write!(f, "WOULD poweroff (critical battery {mv} mV)"),
+            // the Python daemon had no percent rule: nothing to compare in shadow mode
+            Effect::EmptyPoweroff(_) => Ok(()),
             Effect::HeadsetPlug(plugged) => {
                 write!(
                     f,

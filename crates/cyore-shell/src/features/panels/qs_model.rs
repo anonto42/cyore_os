@@ -32,6 +32,8 @@ pub struct QsGeom {
     pub rotation: Rect,
     pub theme: Rect,
     pub screen_off: Rect,
+    /// Sleep, under Screen off (owner request 2026-12-08).
+    pub sleep: Rect,
 }
 
 pub fn qs_geom(frame: &Frame) -> QsGeom {
@@ -60,9 +62,15 @@ pub fn qs_geom(frame: &Frame) -> QsGeom {
         r
     };
     // no Keyboard row: the keyboard opens where it is needed (terminal start, dock button)
-    let (rotation, theme, screen_off) = (row(), row(), row());
+    // Rotation and Theme share one row (two half tiles) so Screen off and Sleep still fit in
+    // landscape (owner request 2026-12-08: Sleep under Screen off)
+    let tiles = row();
+    let half = tiles.w / 2;
+    let rotation = Rect::new(tiles.x, tiles.y, half, tiles.h);
+    let theme = Rect::new(tiles.x + half, tiles.y, tiles.w - half, tiles.h);
+    let (screen_off, sleep) = (row(), row());
     QsGeom {
-        panel: Rect::new(x, top, QS_W, screen_off.bottom() + QS_PAD - top),
+        panel: Rect::new(x, top, QS_W, sleep.bottom() + QS_PAD - top),
         wifi,
         hotspot,
         mobile,
@@ -79,6 +87,7 @@ pub fn qs_geom(frame: &Frame) -> QsGeom {
         rotation,
         theme,
         screen_off,
+        sleep,
     }
 }
 

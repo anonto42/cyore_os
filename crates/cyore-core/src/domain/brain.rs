@@ -333,6 +333,7 @@ impl Brain {
             for a in self.guard.step(&batt(), &self.batt_cfg) {
                 out.push(match a {
                     battery::Act::CriticalPoweroff { mv } => Effect::CriticalPoweroff(mv),
+                    battery::Act::EmptyPoweroff { pct } => Effect::EmptyPoweroff(pct),
                     battery::Act::LowChanged(l) => Effect::LowBattery(l),
                 });
             }
