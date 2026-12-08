@@ -307,3 +307,20 @@
   call it under `cyore-ctl subreap --` (cyore-init does for core, session and, since 2026-12-08,
   cyore-sound). Never wrap a long-running stream in it: the timer outlived a killed `arecord` and would
   have signalled a reused pid a day later.
+- Camera via libacdk (2026-12-08, stills work; details `docs/plans/31-camera-acdk.md` section 10):
+  (1) `MDK_OpenBypass` is exported only C++-mangled; a plain dlsym silently fell back to `MDK_Open`
+  (real surfaceView = fb0 takeover). (2) Any vendor HIDL client (here libdpframework's PQ session in
+  the pass-2 thread) hangs forever when `/dev/hwbinder` is accessible but no hwservicemanager runs:
+  libhidl waits for `hwservicemanager.ready`. Hide hwbinder (cyore-camera: tmpfs over binderfs in the
+  helper's namespace) instead of starting hwservicemanager. Symptom: "could not find match buffer" /
+  "pass2 deque fail" every 30 s. (3) Preview struct offset 28 (OP type) picks Pure vs Eng mhal and
+  GetPureRaw vs takePicture; JPEG needs non-zero. (4) Offset 8 = sensor test pattern (colour bars);
+  the factory passes 1. Locate a stuck vendor thread with `strace -f` attached right after the
+  helper starts (`PR_SET_NAME` lines map tids to names); /proc sampling misled here.
+  (5) The property shim reads only the first 256 KiB of /tmp/wpd-props64 (last match wins): keep the
+  file deduplicated or appended props are silently ignored. (6) libacdk's preview dump is a NEW file
+  per frame (`acdkPrv2_<w>x<h>_<frame#>.yuy2`, never deleted): pick the highest number and delete the
+  rest, or the viewfinder freezes on a stale frame and /data fills at ~2.5 MB/s. (7) After
+  takePicture, PREVIEW_START in the same session gives no frames: reopen the session. (8) A
+  "frames are changing" check must compare content, not mtime: the helper rewrote frame.ppm from the
+  same stale dump and looked live.

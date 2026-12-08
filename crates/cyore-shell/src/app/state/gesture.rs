@@ -251,6 +251,8 @@ impl App {
             self.go(Tab::Media, out);
         } else if id == "phone" {
             self.go(Tab::Phone, out);
+        } else if id == "camera" {
+            self.go(Tab::Camera, out);
         } else if self.model.connected {
             out.cmd(Cmd::Launch(id.to_string()));
         }

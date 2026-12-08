@@ -6,8 +6,8 @@ mod validate;
 mod validators;
 
 pub use envelope::{
-    BrightnessArgs, KeyboardMode, LaunchArgs, PowerAction, RawRequest, RotateMode, ScreenMode,
-    ShellInput, Topic,
+    BrightnessArgs, CameraAction, CameraSensor, KeyboardMode, LaunchArgs, PowerAction, RawRequest,
+    RotateMode, ScreenMode, ShellInput, Topic,
 };
 pub use names::{ALLOWED_SETTINGS, COMMAND_NAMES, DEFAULT_ROLES, KEY_ACTIONS};
 pub use settings::valid_datetime;
@@ -408,4 +408,13 @@ pub enum Command {
         id: u64,
     },
     NotificationsClearAll,
+    /// Camera app session (owner request 2026-12-08): `start` opens the viewfinder of `sensor`
+    /// (default main) or keeps the open one alive, `shoot` saves a JPEG under /root/Pictures and
+    /// answers `{path}` at once (the result lands in /run/cyore/camera/shot), `stop` closes it.
+    /// Frames and state are files in /run/cyore/camera (written by `cyore-camera stream`).
+    Camera {
+        action: CameraAction,
+        #[serde(default)]
+        sensor: Option<CameraSensor>,
+    },
 }

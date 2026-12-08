@@ -157,6 +157,7 @@ dependencies = [
  "cyore-proto",
  "cyore-x",
  "hmac",
+ "jiff",
  "pbkdf2",
  "rustix",
  "serde",

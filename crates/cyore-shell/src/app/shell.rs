@@ -81,6 +81,8 @@ pub struct Shell {
     pub(super) core: CoreClient,
     /// Folder scan and thumbnails for the Media screen (media_worker.rs).
     pub(super) media: crate::media_worker::Worker,
+    /// Viewfinder frames and camera state files for the Camera screen (camera/worker.rs).
+    pub(super) camera: crate::camera::worker::Worker,
     pub(super) canvas: Canvas,
     pub(super) fonts: Fonts,
     pub app: App,

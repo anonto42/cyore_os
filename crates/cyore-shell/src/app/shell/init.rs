@@ -186,6 +186,7 @@ impl Shell {
             _cursor: cursor,
             core,
             media: crate::media_worker::Worker::start(opts.root.clone()),
+            camera: crate::camera::worker::Worker::start(opts.root.clone()),
             canvas,
             fonts,
             app: App::new(w, h, catalog, wall)

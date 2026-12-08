@@ -1,6 +1,7 @@
 //! Error mapping, file/time utilities, and Wi-Fi state/event formatting for `Daemon`.
 
 use crate::bluetooth::BluetoothError;
+use crate::camera::CameraError;
 use crate::gnss::GnssError;
 use crate::hotspot::HotspotError;
 use crate::lock::LockError;
@@ -125,6 +126,13 @@ pub(super) fn pkg_err(e: PkgError) -> (ErrorCode, String) {
         PkgError::Unknown(m) => (ErrorCode::InvalidArgs, m),
         PkgError::Refused(m) => (ErrorCode::Refused, m),
         PkgError::Failed(m) => (ErrorCode::Internal, m),
+    }
+}
+
+pub(super) fn camera_err(e: CameraError) -> (ErrorCode, String) {
+    match e {
+        CameraError::NotRunning => (ErrorCode::Refused, "the camera is not open".into()),
+        CameraError::Failed(m) => (ErrorCode::Internal, m),
     }
 }
 

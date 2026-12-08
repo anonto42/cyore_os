@@ -129,6 +129,9 @@ impl Shell {
         if self.media.busy() {
             wait = wait.min(100); // thumbnails arrive from the background thread
         }
+        if self.camera.active() {
+            wait = wait.min(60); // viewfinder frames arrive from the background thread
+        }
         // When the screen is off, any deadline except urgent retries (reconnect, pending
         // lock / call window) is irrelevant: we cannot render and input does not reach us.
         // Floor to 1 s so the shell stops burning a core on 1 ms ppoll timeouts.

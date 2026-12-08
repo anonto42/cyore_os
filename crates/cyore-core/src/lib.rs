@@ -17,7 +17,9 @@ pub use adapters::{shadow, shadow_live, xbridge};
 pub use app::daemon;
 pub use domain::{brain, logic};
 pub use features::connectivity::{bluetooth, hotspot, vpn, wpa};
-pub use features::device::{apps, inputs, jack, layout, lock, notifications, pkg, stats, volume};
+pub use features::device::{
+    apps, camera, inputs, jack, layout, lock, notifications, pkg, stats, volume,
+};
 pub use features::location::gnss;
 pub use features::telephony::{modem, phone};
 pub use shared::fake;

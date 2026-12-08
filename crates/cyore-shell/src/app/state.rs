@@ -1,6 +1,7 @@
 //! Application state: what the shell shows and how taps, core events and replies change it.
 //! Pure of I/O: the shell loop feeds it gestures and core events and sends the commands it returns.
 
+mod camera_flow;
 mod cmd;
 mod cmd_request;
 mod config;

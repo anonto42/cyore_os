@@ -102,6 +102,7 @@ pub fn active_target(active: Tab, panel_open: bool) -> Option<Target> {
         | Tab::Media
         | Tab::Phone
         | Tab::Gps
+        | Tab::Camera
         | Tab::Notifications => None,
     }
 }

@@ -191,6 +191,7 @@ impl App {
                 self.content_hits.clear();
             }
             Target::Store(t) if interactive => self.on_store_tap(t, out),
+            Target::Back if self.active == Tab::Camera => self.go(Tab::Home, out),
             Target::Back
                 if matches!(
                     self.active,

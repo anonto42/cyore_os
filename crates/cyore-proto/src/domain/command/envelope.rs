@@ -55,6 +55,33 @@ pub enum KeyboardMode {
     Toggle,
 }
 
+/// `camera` (owner request 2026-12-08): open or keep alive the viewfinder, take a photo, close.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CameraAction {
+    Start,
+    Shoot,
+    Stop,
+}
+
+/// Which built-in camera: `main` (back) or `sub` (front).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CameraSensor {
+    #[default]
+    Main,
+    Sub,
+}
+
+impl CameraSensor {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CameraSensor::Main => "main",
+            CameraSensor::Sub => "sub",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PowerAction {

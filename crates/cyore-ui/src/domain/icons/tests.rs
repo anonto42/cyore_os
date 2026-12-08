@@ -40,7 +40,7 @@ fn names_from_apps_json() {
     assert_eq!(Icon::from_name("globe"), Some(Icon::Globe));
     assert_eq!(Icon::from_name("files"), Some(Icon::Folder));
     assert_eq!(Icon::from_name("nope"), None);
-    assert_eq!(Icon::ALL.len(), 50);
+    assert_eq!(Icon::ALL.len(), 52);
     assert_eq!(Icon::from_name("phone"), Some(Icon::Phone));
     assert_eq!(Icon::from_name("bluetooth"), Some(Icon::Bluetooth));
     assert_eq!(Icon::from_name("code"), Some(Icon::Code));

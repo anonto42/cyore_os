@@ -16,6 +16,7 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 mod bluetooth;
+mod camera;
 mod gps;
 mod hotspot;
 mod lock;
@@ -288,7 +289,7 @@ fn home_tiles_are_the_pinned_installed_apps() {
     let all: Vec<&str> = app.model.apps.iter().map(|t| t.id.as_str()).collect();
     assert_eq!(
         all,
-        ["browser", "terminal", "phone", "media", "settings"],
+        ["browser", "terminal", "phone", "media", "camera", "settings"],
         "the Wi-Fi app entry is the Network tab, not an app tile"
     );
     let off = App::new(800, 1280, catalog(), wall());
@@ -373,7 +374,7 @@ fn home_taps_launch_apps_or_navigate() {
     assert!(tap_at(&mut app, x, y, 1000).cmds.is_empty());
     assert!(app.model.overlay.is_none());
     // the Settings shortcut (Home grid; the sidebar has its own Settings button)
-    assert!(tap(&mut app, Target::AppTile(4)).cmds.is_empty());
+    assert!(tap(&mut app, Target::AppTile(5)).cmds.is_empty());
     assert_eq!(
         app.active,
         Tab::Settings,

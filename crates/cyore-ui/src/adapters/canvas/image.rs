@@ -15,6 +15,26 @@ impl Canvas {
         );
     }
 
+    /// Draw `src` stretched into `dst` (bilinear; the camera viewfinder). Honours the origin.
+    pub fn draw_scaled(&mut self, src: &Canvas, dst: Rect) {
+        if dst.w <= 0 || dst.h <= 0 || src.width() <= 0 || src.height() <= 0 {
+            return;
+        }
+        let (sx, sy) = (
+            dst.w as f32 / src.width() as f32,
+            dst.h as f32 / src.height() as f32,
+        );
+        let t = Transform::from_scale(sx, sy).post_translate(
+            (dst.x + self.origin.0) as f32,
+            (dst.y + self.origin.1) as f32,
+        );
+        let paint = PixmapPaint {
+            quality: tiny_skia::FilterQuality::Bilinear,
+            ..PixmapPaint::default()
+        };
+        self.pm.draw_pixmap(0, 0, src.pm.as_ref(), &paint, t, None);
+    }
+
     /// Copy of a region (clipped to the canvas) as a new canvas.
     pub fn crop(&self, r: Rect) -> Option<Canvas> {
         let r = Rect::new(

@@ -1,5 +1,6 @@
 //! Hit-testing targets and dock/home tile models.
 
+use crate::camera::CameraTarget;
 use crate::media::MediaTarget;
 use crate::phone_ui::PhoneTarget;
 use crate::settings_screen::Page;
@@ -165,6 +166,8 @@ pub enum Target {
     Store(StoreTarget),
     /// Media screen (change media-apps-capture).
     Media(MediaTarget),
+    /// Camera screen: shutter, front/back switch, Try again (owner request 2026-12-08).
+    Camera(CameraTarget),
     /// Phone screen and its sheets (owner request 2026-11-11, change phone-dialer).
     Phone(PhoneTarget),
     /// Notification centre (owner request 2026-11-12, change `device-notifications`): the bell

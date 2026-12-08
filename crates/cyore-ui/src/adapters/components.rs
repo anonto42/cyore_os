@@ -107,9 +107,12 @@ pub enum Tab {
     /// Notification centre (owner request 2026-11-12, change `device-notifications`; reached from
     /// the bell icon in the header, not a sidebar destination).
     Notifications,
+    /// Camera app: viewfinder, shutter, front/back switch (owner request 2026-12-08, OpenSpec
+    /// `camera-bringup` 3.3; reached from Home and the Apps panel).
+    Camera,
 }
 impl Tab {
-    pub const ALL: [Tab; 12] = [
+    pub const ALL: [Tab; 13] = [
         Tab::Home,
         Tab::Apps,
         Tab::Network,
@@ -122,6 +125,7 @@ impl Tab {
         Tab::Phone,
         Tab::Gps,
         Tab::Notifications,
+        Tab::Camera,
     ];
     pub fn label(self) -> &'static str {
         match self {
@@ -137,6 +141,7 @@ impl Tab {
             Tab::Phone => "Phone",
             Tab::Gps => "GPS",
             Tab::Notifications => "Notifications",
+            Tab::Camera => "Camera",
         }
     }
     pub fn icon(self) -> Icon {
@@ -153,6 +158,7 @@ impl Tab {
             Tab::Phone => Icon::Phone,
             Tab::Gps => Icon::Location,
             Tab::Notifications => Icon::Bell,
+            Tab::Camera => Icon::Camera,
         }
     }
 }

@@ -96,6 +96,7 @@ pub const COMMAND_NAMES: &[&str] = &[
     "notifications_mark_all_read",
     "notification_clear",
     "notifications_clear_all",
+    "camera",
 ];
 
 /// Commands without arguments.

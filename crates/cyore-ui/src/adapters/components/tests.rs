@@ -83,6 +83,7 @@ fn tabs_are_in_spec_order() {
             "Phone",
             "GPS",
             "Notifications",
+            "Camera",
         ]
     );
 }

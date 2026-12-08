@@ -114,6 +114,12 @@ impl App {
             running: false,
         });
         apps.push(Tile {
+            id: "camera".into(),
+            name: "Camera".into(),
+            icon: Icon::Camera,
+            running: false,
+        });
+        apps.push(Tile {
             id: "settings".into(),
             name: "Settings".into(),
             icon: Icon::Settings,
@@ -183,6 +189,9 @@ impl App {
         // the Apps destination is the Home grid (the panel is a popover over any screen)
         let tab = if tab == Tab::Apps { Tab::Home } else { tab };
         if tab != self.active {
+            if self.active == Tab::Camera {
+                self.camera_leave(out);
+            }
             self.active = tab;
             self.scroll = 0;
             self.content_hits.clear();
@@ -206,6 +215,9 @@ impl App {
         }
         if tab == Tab::Phone {
             self.open_phone(out);
+        }
+        if tab == Tab::Camera && self.model.camera.next_keepalive == 0 {
+            self.camera_enter(out);
         }
         if tab == Tab::Notifications && self.model.connected {
             out.cmd(Cmd::Notifications);

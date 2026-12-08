@@ -1,7 +1,8 @@
 # Camera through MediaTek ACDK (2026-11-10)
 
-Status: API recovered from the shipped binaries, helper and script built and host-tested;
-**not yet run on the tablet** (device test plan at the end).
+Status (2026-12-08): **the Camera app works on the tablet** for both cameras (main GC08A3 3264x2448,
+sub SC200CS 1600x1200): a live viewfinder (~4 frames/s) and photos through the hardware JPEG encoder.
+Corrections to the host-only analysis are in section 10, the app session in section 11.
 
 Goal: still photos from the built-in cameras without the Android camera HAL, by calling MediaTek's
 factory-test library `/vendor/lib64/libacdk.so` (ACDK, "Android Camera Development Kit") from our own
@@ -354,3 +355,84 @@ ssh cyore 'chmod 755 /usr/local/sbin/cyore-camera /usr/local/bin/camacdk; ls -l 
 
 What to send back if a step fails: the command, its output, `tail -50 /var/log/cyore-camera.log`,
 `strings /var/log/cyore-android.log | tail -80`, and `dmesg | tail -40`.
+
+## 10. Device results (2026-12-08)
+
+Plan steps 1-6 ran on the tablet with the NV shield (`cyore-camera` lays tmpfs copies over every
+mounted NV partition inside the helper's namespace); the sha256 of all 319 NV files was compared
+before and after every run: never changed.
+
+Sensors (`/proc/driver/camera_info`, `sensorInit`): main = `gc08a3_mipi_raw` (SensorDevIdx 1, 4-lane,
+capture 3264x2448), sub = `sc200cs_mipi_raw` (SensorDevIdx 2, 1-lane, 1600x1200).
+
+What the host analysis got wrong, and the fixes (all traced on the device):
+
+1. **`MDK_OpenBypass` is exported C++-mangled only**
+   (`_Z14MDK_OpenBypassN6NSACDK17_ACDK_BYPASS_FLAGE`), so `dlsym("MDK_OpenBypass")` failed and the
+   helper silently fell back to `MDK_Open`, i.e. the real `surfaceView` (fb0 takeover).  It only
+   failed harmlessly because `/dev/graphics/fb0` does not exist here ("Reading fixed information
+   fail", `MDK_Init` fails).  `camacdk` now looks up the mangled name and refuses `MDK_Open` when the
+   bypass was asked for.
+2. **No `/dev/hwbinder` for the helper.**  Pass 2 (DIP) never finished: the kernel logged "could not
+   find match buffer" (the frame was never enqueued).  strace showed the `HPTD_MDPST_DIP1` thread
+   open its PQ session (libdpframework -> `vendor.mediatek.hardware.pq@2.0`), `faccessat
+   /dev/hwbinder` = 0, then no syscall until the timeout: libhidl waits forever for
+   `hwservicemanager.ready`.  With `/dev/hwbinder` inaccessible libhidl returns no service manager
+   at once and PQ goes on without it.  `cyore-camera` mounts a tmpfs over `/dev/binderfs` inside the
+   helper's namespace with only `binder` and `vndbinder` bound back (`CYORE_CAM_HIDE_HWBINDER=0`
+   turns it off).  Preview pass 2 then completes every frame.
+3. **Preview "OP type" (struct offset 28) selects the pipeline**, not a minor flag: it picks the mhal
+   for the whole session (`AcdkMain+0x1d4`: 0 = `AcdkMhalPure` at `+0x8`, else `AcdkMhalEng` at
+   `+0x10`) and the CAPTURE dispatch (`sendcommand 0x17e40`: 0 -> vtable `+0x30` `GetPureRaw`,
+   else `+0x28` `takePicture`).  `GetPureRaw` with format 0x40 encodes nothing (callback with
+   buffer 0).  `camacdk capture` now passes 1 (`CAMACDK_OPTYPE`), preview keeps 0.
+4. **Preview struct offset 8 is the sensor test pattern**: `PREVIEW_START` stores it at
+   `AcdkMain+0x1d8`, `startPreview` copies it to param block `+0x118`, and
+   `AcdkMhalEng::acdkMhalPreviewStart` sends sensor command `0x100a` (test pattern on) when it is
+   set (`0x1a810`).  The factory passes 1 for its checksum test; with it every photo is colour bars.
+   `camacdk` passes 0 (`CAMACDK_TESTPATTERN`).
+
+Results: `cyore-camera capture main` -> 3264x2448 JPEG (~2.7 MB) in ~22 s including setup, the
+capture itself ~16 s (hardware encoder at quality 100); `capture sub` -> 1600x1200 JPEG (~0.8 MB), a
+correctly exposed photo of the room.  The main-camera test photo was black noise because the tablet
+lay face up (back lens on the desk): re-check it with the back camera uncovered.
+
+Open:
+- `/sys/class/BOOT/BOOT/boot/boot_mode` is missing (logged by AcdkMain and PQConfig, harmless).
+- The ISP logs "Lost p1 done" on every frame and "BusSizeCal fail" at preview start; frames still
+  arrive.
+
+## 11. Preview and the camera app (2026-12-08, later the same day)
+
+Preview frames came out once three more things were right:
+
+1. **OP type 1 for preview too** (Eng mhal, 3A on): Pure frames are nearly black.  Every command
+   now defaults to 1.
+2. **The props file must stay under 256 KiB.**  The property shim reads only the first 256 KiB of
+   `/tmp/wpd-props64` and the last match wins; the appended `vendor.camera.acdkdump.enable=2` lay
+   past that, so the library never saw it.  `build_props` now drops duplicate keys (awk, last value
+   wins, first position kept).
+3. **The dump is one new file per frame**: format `%s/acdkPrv2_%dx%d_%d.yuy2`, the last number a
+   frame counter from 1 (not a stride), 614400 bytes at 480x640 YUY2, ~4 frames/s, never deleted by
+   the library (25 MB after 10 s).  The first version took "the first `acdkPrv2_` file in the
+   directory" and showed one stale frame forever (both sensors showed the same picture: that is how
+   it was found).  `camacdk` now takes the highest number, converts it only when it is new and
+   complete (size >= w*h*2), deletes the older ones, and purges them all when a preview starts or
+   ends.  At most ~3 dumps exist at any time.
+
+`takePicture` ends the preview, and `PREVIEW_START` in the same session is accepted but no frame
+ever comes.  `camacdk stream` therefore closes and reopens the session after each photo
+(`CAMACDK_REOPEN=0` = the old in-place restart); live again ~1-2 s after the photo.  `isSave=1`
+made the library fsync the whole bitstream buffer (~16 s for main); `isSave=0` (default) ~1.4 s.
+
+`camacdk stream <main|sub> <dir>` (via `cyore-camera stream`, run by cyore-core's `camera` command)
+is the app's session; the file protocol is in docs/rust/CONTRACTS.md ("Camera").  A watchdog ends
+a session with no first frame in 20 s or no new frame for 15 s (`error ...`, exit 6), instead of
+a frozen viewfinder.
+
+Verified on the tablet through the core's socket, both sensors: live ~1 s after `start`, frames
+change every second, `shoot` -> `ok <path> <bytes>` (sub ~0.7 MB, main ~2.7 MB), live again after
+the photo, `stop` -> `off`, no helper or dump left; NV fingerprint (319 files) unchanged after every
+run.  Orientation: the sub preview turned 90 degrees clockwise matches its photos; the main one is
+assumed 270 (its lens faced the desk in every test so far).
+

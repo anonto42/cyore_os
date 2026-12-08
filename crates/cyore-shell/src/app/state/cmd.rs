@@ -102,6 +102,8 @@ pub enum Cmd {
     VpnFiles,
     /// The GPS switch (`gps`).
     Gps(bool),
+    /// Camera app (`camera`): start (with the sensor), shoot, stop.
+    Camera(cyore_proto::CameraAction, Option<cyore_proto::CameraSensor>),
     /// Put text on the clipboard (shell-local; the text is a position: never logged).
     CopyText(String),
     MobileRadio(bool),
@@ -211,6 +213,8 @@ pub enum Purpose {
     Vpn,
     /// The GPS switch: a failure is shown as a toast.
     Gps,
+    /// Camera app: the photo's file name, or why the camera failed.
+    Camera,
     VpnSheet,
     VpnImport,
     VpnFiles,

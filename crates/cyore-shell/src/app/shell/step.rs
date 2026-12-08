@@ -20,6 +20,11 @@ impl Shell {
                 WinEvent::Key(_) => {}
             }
         }
+        // the Camera screen's file reader runs only while the screen is open and lit
+        self.camera.set(
+            self.app.camera_open() && !self.screen_off,
+            self.app.model.camera.sensor,
+        );
         let now = self.now_ms();
         let gs = self.rec.tick(now);
         self.apply_gestures(gs);
@@ -33,6 +38,9 @@ impl Shell {
             self.dirty |= self.app.tick(now);
             for ev in self.media.poll() {
                 self.dirty |= self.app.on_media(ev);
+            }
+            for ev in self.camera.poll() {
+                self.dirty |= self.app.on_camera(ev);
             }
             let queued = self.app.take_cmds();
             self.send(queued);

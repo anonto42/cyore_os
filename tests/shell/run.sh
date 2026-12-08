@@ -881,12 +881,18 @@ EOF
 cat > "$CAM/bin/unshare" <<'EOF'
 #!/bin/sh
 echo "unshare $*" >> "$CAM_LOG"
-shift
+while [ "${1#-}" != "$1" ]; do [ "$1" = --propagation ] && shift; shift; done
 exec "$@"
+EOF
+# fake mountpoint: only the paths listed in $CAM_MP are mount points
+cat > "$CAM/bin/mountpoint" <<'EOF'
+#!/bin/sh
+[ "$1" = -q ] && shift
+grep -qx "$1" "$CAM_MP" 2>/dev/null
 EOF
 printf '#!/bin/sh\necho "unzip $*" >> "$CAM_LOG"\n: > apex_payload.img\n' > "$CAM/bin/unzip"
 chmod +x "$CAM/bin/"* "$CR/vendor/bin/vndservicemanager" "$CR/usr/local/bin/camacdk"
-export CAM_LOG=$CAM/calls; : > "$CAM_LOG"
+export CAM_LOG=$CAM/calls CAM_MP=$CAM/mountpoints; : > "$CAM_LOG"; : > "$CAM_MP"
 
 OUT=$(cam start); eq "camera: start without the property shim fails" "$?" 1
 case $OUT in *"property shim missing"*) ok "camera:   says why (shim)";; *) bad "camera:   says why (shim)" "$OUT" "property shim missing";; esac
@@ -936,6 +942,12 @@ eq "camera: missing file argument -> 2" "$(camrc capture main)" 2
 eq "camera: unknown verb -> 2" "$(camrc frobnicate)" 2
 eq "camera: preview arguments" "$(camrc preview main "$CAM/frames" 3):$(sed -n 's/^args: //p' "$CAM/helper.log")" "0:preview main $CAM/frames 3"
 eq "camera: list" "$(camrc list):$(sed -n 's/^args: //p' "$CAM/helper.log")" "0:list"
+# camera app session (2026-12-08): the helper streams into /run/cyore/camera
+eq "camera: stream arguments" "$(camrc stream sub):$(sed -n 's/^args: //p' "$CAM/helper.log")" "0:stream sub $CR/run/cyore/camera"
+[ -d "$CR/run/cyore/camera" ] && ok "camera:   stream folder created" || bad "camera:   stream folder" missing dir
+eq "camera:   stream folder readable by the shell" "$(stat -c %a "$CR/run/cyore/camera")" 755
+eq "camera: stream bad sensor -> 2" "$(camrc stream rear)" 2
+eq "camera: stream without sensor -> 2" "$(camrc stream)" 2
 
 : > "$CAM/helper-fail"; rm -f "$CAM/w.jpg"
 eq "camera: helper failure exit code is passed on" "$(camrc capture main "$CAM/w.jpg")" 7
@@ -957,9 +969,50 @@ eq "camera: a stale lock is taken over" "$(camrc capture main "$CAM/u.jpg")" 0
 
 : > "$CAM_LOG"
 printf 'real\n' > "$CR/sys/firmware/devicetree/base/chosen/atag,boot"   # the fake mount copies, so put the original back
-eq "camera: without the fake boot mode" "$(CYORE_CAM_FAKE_ATAG=0 camrc capture main "$CAM/t.jpg")" 0
-grep -q '^unshare' "$CAM_LOG" && bad "camera:   no namespace when disabled" used unused || ok "camera:   no namespace when disabled"
+eq "camera: without the fake boot mode" "$(CYORE_CAM_FAKE_ATAG=0 CYORE_CAM_HIDE_HWBINDER=0 camrc capture main "$CAM/t.jpg")" 0
+grep -q '^unshare' "$CAM_LOG" && bad "camera:   no namespace when all three are off" used unused || ok "camera:   no namespace when all three are off"
 eq "camera:   the helper then sees the real atag,boot" "$(sed -n 's/^atag=//p' "$CAM/helper.log")" "72 65 61 6c 0a"
+
+# NV shield (2026-12-08): mounted NV partitions get RAM copies inside the helper's namespace
+mkdir -p "$CR/mnt/vendor/nvdata" "$CR/mnt/vendor/nvcfg"; echo keep > "$CR/mnt/vendor/nvdata/f"
+printf '%s\n' "$CR/mnt/vendor/nvdata" "$CR/mnt/vendor/nvcfg" > "$CAM_MP"
+: > "$CAM_LOG"
+eq "camera: NV shield, even without the fake boot mode" "$(CYORE_CAM_FAKE_ATAG=0 camrc capture main "$CAM/s.jpg")" 0
+grep -q '^unshare -m --propagation private ' "$CAM_LOG" && ok "camera:   private namespace, private propagation" || bad "camera:   private propagation" "$(cat "$CAM_LOG")" "--propagation private"
+grep -q "^mount -t tmpfs -o size=64m,mode=0700 cyore-nvshield $CR/run/cyore/nvshield" "$CAM_LOG" && ok "camera:   tmpfs for the shield" || bad "camera:   tmpfs shield" "$(cat "$CAM_LOG")" tmpfs
+grep -q "^mount --bind $CR/run/cyore/nvshield/nvdata $CR/mnt/vendor/nvdata" "$CAM_LOG" && grep -q "^mount --bind $CR/run/cyore/nvshield/nvcfg $CR/mnt/vendor/nvcfg" "$CAM_LOG" && ok "camera:   RAM copies bound over nvdata and nvcfg" || bad "camera:   shield binds" "$(cat "$CAM_LOG")" "binds"
+eq "camera:   the copy holds the NV files" "$(cat "$CR/run/cyore/nvshield/nvdata/f" 2>/dev/null)" keep
+grep -q "protect_f\|protect_s" "$CAM_LOG" && bad "camera:   only mounted partitions are shielded" protect none || ok "camera:   only mounted partitions are shielded"
+printf '#!/bin/sh\necho "mount $*" >> "$CAM_LOG"\ncase "$*" in *nvshield*) exit 1 ;; esac\nexit 0\n' > "$CAM/bin/mount"
+chmod +x "$CAM/bin/mount"; rm -f "$CAM/helper.log"
+eq "camera: shield failure -> helper not started (98)" "$(camrc capture main "$CAM/r.jpg")" 98
+[ -e "$CAM/helper.log" ] && bad "camera:   helper never ran" ran "not run" || ok "camera:   helper never ran"
+: > "$CAM_MP"
+
+# no /dev/hwbinder for the helper (2026-12-08): libhidl waited forever for hwservicemanager.ready
+# inside the pass-2 thread, so a tmpfs over binderfs carries only binder and vndbinder
+cat > "$CAM/bin/mount" <<'EOF'
+#!/bin/sh
+echo "mount $*" >> "$CAM_LOG"
+case "$*" in
+  "--bind "*) if [ -d "$2" ]; then mkdir -p "$3" && cp -a "$2/." "$3/"; else cp "$2" "$3"; fi ;;
+esac
+exit 0
+EOF
+chmod +x "$CAM/bin/mount"
+B=$CR/dev/binderfs; : > "$CAM_LOG"
+eq "camera: hwbinder hidden by default" "$(CYORE_CAM_FAKE_ATAG=0 camrc capture main "$CAM/h.jpg")" 0
+grep -q "^mount --bind $B $CR/run/cyore/binderfs-real$" "$CAM_LOG" && ok "camera:   real binderfs kept aside first" || bad "camera:   real binderfs kept aside" "$(cat "$CAM_LOG")" binderfs-real
+grep -q "^mount -t tmpfs -o size=64k,mode=0755 cyore-nohwbinder $B$" "$CAM_LOG" && ok "camera:   tmpfs over binderfs" || bad "camera:   tmpfs over binderfs" "$(cat "$CAM_LOG")" cyore-nohwbinder
+grep -q "^mount --bind $CR/run/cyore/binderfs-real/vndbinder $B/vndbinder$" "$CAM_LOG" && grep -q "^mount --bind $CR/run/cyore/binderfs-real/binder $B/binder$" "$CAM_LOG" && ok "camera:   binder and vndbinder bound back" || bad "camera:   binder and vndbinder bound back" "$(cat "$CAM_LOG")" "two binds"
+grep -q "binderfs-real/hwbinder" "$CAM_LOG" && bad "camera:   hwbinder never bound back" bound absent || ok "camera:   hwbinder never bound back"
+: > "$CAM_LOG"
+eq "camera: CYORE_CAM_HIDE_HWBINDER=0 keeps hwbinder" "$(CYORE_CAM_FAKE_ATAG=0 CYORE_CAM_HIDE_HWBINDER=0 camrc capture main "$CAM/h.jpg")" 0
+grep -q "cyore-nohwbinder\|binderfs-real" "$CAM_LOG" && bad "camera:   nothing over binderfs" mounted none || ok "camera:   nothing over binderfs"
+printf '#!/bin/sh\necho "mount $*" >> "$CAM_LOG"\ncase "$*" in *nohwbinder*) exit 1 ;; esac\nexit 0\n' > "$CAM/bin/mount"
+chmod +x "$CAM/bin/mount"; rm -f "$CAM/helper.log"
+eq "camera: hwbinder hiding failure -> helper not started (98)" "$(CYORE_CAM_FAKE_ATAG=0 camrc capture main "$CAM/h.jpg")" 98
+[ -e "$CAM/helper.log" ] && bad "camera:   helper never ran (hwbinder)" ran "not run" || ok "camera:   helper never ran (hwbinder)"
 
 cam stop > /dev/null
 sleep 0.3

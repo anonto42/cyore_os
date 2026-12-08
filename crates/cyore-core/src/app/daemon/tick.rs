@@ -34,6 +34,8 @@ impl Daemon {
             self.publish_gps();
             did = true;
         }
+        // camera app (2026-12-08): reap the viewfinder helper; the shell reads its files
+        did |= self.camera.tick(Instant::now());
         did |= self.bluetooth.tick(Instant::now());
         for n in self.bluetooth.take_notices() {
             self.publish(Topic::Notice, "notice", n);

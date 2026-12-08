@@ -6,6 +6,9 @@
 #   cyore-camera stop                        stop what start launched (mounts stay)
 #   cyore-camera capture <main|sub> <file>   one JPEG
 #   cyore-camera preview <main|sub> <dir> <n> n preview frames (YUY2 + PPM)
+#   cyore-camera stream <main|sub>           the camera app's session in $RUN/camera (frame.ppm,
+#                                            state, shot; commands in cmd; ends when alive is not
+#                                            touched for 30 s or after CYORE_CAM_STREAM_MAX s)
 #   cyore-camera list                        camera_info + probe of both sensors
 #   cyore-camera status
 #
@@ -19,8 +22,11 @@
 #     other camera libraries read boot_mode files, so the helper runs in a private mount namespace
 #     (unshare -m) with a fake atag,boot bind-mounted over the sysfs one.  Nothing outside the
 #     namespace sees the fake file.
-# Nothing here writes to a partition.  The camera libraries may create calibration files under
-# /mnt/vendor/nvdata or nvcfg if those are mounted: see the risk section of the doc.
+# Nothing here writes to a partition.  The camera libraries may create default calibration files
+# under /mnt/vendor/nvdata or nvcfg (mounted read-write for the modem; nvdata holds the IMEI), so
+# the helper's private namespace lays RAM copies over every mounted NV partition (2026-12-08):
+# the libraries read the real data, their writes land in RAM and vanish with the namespace.  If the
+# shield cannot be set up the helper does not run (exit 98).
 #
 # CYORE_ROOT prefixes every path (host tests run against a fake root with fake commands in PATH).
 R=${CYORE_ROOT:-}
@@ -70,19 +76,25 @@ mount_selinuxfs() {
 }
 
 # Android build props as init would load them, plus what the camera path needs
+# The file is the camera's own (the Wi-Fi stack uses /tmp/wpd-props, the modem /tmp/wpd-props32).
+# The 64-bit shim reads only its first 256 KiB and takes the last match, so every start compacts it
+# to one line per key (last value wins, the shim's own rule: nothing set earlier is lost).  Appending
+# the build props on every start grew it past 256 KiB (517 KB seen 2026-12-08), after which no
+# property the helper set (acdkdump.enable=2 for preview) was visible any more.
+# The connectivity keys (connsys / chipid) of the build props are never copied (see cyore-modem).
 build_props() {
   mkdir -p "$(dirname "$PROPS")"
-  # append only: the file also carries the Wi-Fi chip's state (never truncate it), and the
-  # connectivity keys (connsys / chipid) of the build props are never copied (see cyore-modem)
-  for f in "$SYS/build.prop" "$SYS/product/build.prop" "$R/vendor/build.prop" "$R/vendor/default.prop" "$R/vendor/odm/etc/build.prop"; do
-    [ -r "$f" ] && grep -E '^[A-Za-z0-9_.-]+=' "$f" | grep -v -i -E 'connsys|chipid' >> "$PROPS"
-  done
   {
+    [ -r "$PROPS" ] && cat "$PROPS"
+    for f in "$SYS/build.prop" "$SYS/product/build.prop" "$R/vendor/build.prop" "$R/vendor/default.prop" "$R/vendor/odm/etc/build.prop"; do
+      [ -r "$f" ] && grep -E '^[A-Za-z0-9_.-]+=' "$f" | grep -v -i -E 'connsys|chipid'
+    done
     echo "init.svc.vndservicemanager=running"
     echo "vendor.camera.acdkdump.enable=0"
     echo "vendor.camera.acdkdump.raw=0"
     echo "vendor.camera.acdk.debug=0"
-  } >> "$PROPS"
+  } | awk '/^[A-Za-z0-9_.-]+=/ { k = $0; sub(/=.*/, "", k); if (!(k in v)) o[++n] = k; v[k] = $0 }
+           END { for (i = 1; i <= n; i++) print v[o[i]] }' > "$PROPS.tmp" && mv "$PROPS.tmp" "$PROPS"
 }
 
 # boot-mode struct the factory reads: {u32 size, u32 tag, u32 mode}; mode 4 = factory mode
@@ -130,18 +142,61 @@ stop() {
   say "stopped (mounts stay)"
 }
 
-# run camacdk through the linker with a timeout, in a private mount namespace with the fake boot mode
+# NV partitions the camera libraries could write to (mounted ones only)
+nv_mounted() {
+  for d in nvdata nvcfg protect_f protect_s; do
+    mountpoint -q "$R/mnt/vendor/$d" 2>/dev/null && printf '%s ' "$R/mnt/vendor/$d"
+  done
+}
+
+# run camacdk through the linker with a timeout, in a private mount namespace with the fake boot mode,
+# the NV shield (RAM copies over the NV partitions) and no /dev/hwbinder.
+#
+# No hwbinder (2026-12-08, traced with strace on the tablet): the pass-2 (DIP) thread opens a PQ
+# session through libdpframework, whose HIDL client finds /dev/hwbinder accessible and then waits
+# forever for hwservicemanager.ready -- we run no hwservicemanager -- so no pass-2 frame ever reaches
+# the kernel, preview frames stay empty and a capture never completes.  libhidl skips HIDL entirely
+# (getService returns null) when /dev/hwbinder is not accessible, so inside the namespace a tmpfs
+# over binderfs carries only binder and vndbinder (bind-mounted from the real binderfs).
 run_helper() {
   ln -sfn "$LINKER" "$LDIR/camacdk"
   cd "$R/data" 2>/dev/null || cd "$R/"
   export LD_LIBRARY_PATH=$LIBPATH LD_PRELOAD=$SHIM CAMACDK_PROPS=$PROPS
-  if [ "${CYORE_CAM_FAKE_ATAG:-1}" = 1 ] && [ -e "$ATAG_TARGET" ]; then
-    unshare -m sh -c 'mount --bind "$1" "$2" && shift 2 && exec "$@"' sh "$ATAG_FILE" "$ATAG_TARGET" \
-      timeout -k 5 "$HELPER_TIMEOUT" "$LDIR/camacdk" "$HELPER" "$@"
-  else
-    [ "${CYORE_CAM_FAKE_ATAG:-1}" = 1 ] && say "no $ATAG_TARGET: running without the fake boot mode"
-    timeout -k 5 "$HELPER_TIMEOUT" "$LDIR/camacdk" "$HELPER" "$@"
+  NVLIST=$(nv_mounted); export NVLIST
+  atag=
+  if [ "${CYORE_CAM_FAKE_ATAG:-1}" = 1 ]; then
+    if [ -e "$ATAG_TARGET" ]; then atag=$ATAG_FILE; else say "no $ATAG_TARGET: running without the fake boot mode"; fi
   fi
+  nohw=
+  [ "${CYORE_CAM_HIDE_HWBINDER:-1}" = 1 ] && [ -e "$R/dev/binderfs/hwbinder" ] && nohw=$R/dev/binderfs
+  if [ -z "$NVLIST" ] && [ -z "$atag" ] && [ -z "$nohw" ]; then
+    timeout -k 5 "$HELPER_TIMEOUT" "$LDIR/camacdk" "$HELPER" "$@"
+    return
+  fi
+  [ -n "$NVLIST" ] && say "NV shield: RAM copies over $NVLIST(the helper's writes stay in RAM)"
+  unshare -m --propagation private sh -c '
+    shield=$1 atag=$2 target=$3 bfs=$4 real=$5; shift 5
+    if [ -n "$bfs" ]; then
+      mkdir -p "$real" && mount --bind "$bfs" "$real" || exit 98
+      mount -t tmpfs -o size=64k,mode=0755 cyore-nohwbinder "$bfs" || exit 98
+      for n in binder vndbinder; do
+        [ -e "$real/$n" ] || continue
+        : > "$bfs/$n" && mount --bind "$real/$n" "$bfs/$n" || exit 98
+      done
+    fi
+    if [ -n "$NVLIST" ]; then
+      mkdir -p "$shield" && mount -t tmpfs -o size=64m,mode=0700 cyore-nvshield "$shield" || exit 98
+      for d in $NVLIST; do
+        c=$shield/${d##*/}
+        mkdir -p "$c" && cp -a "$d/." "$c/" && mount --bind "$c" "$d" || exit 98
+      done
+    fi
+    if [ -n "$atag" ]; then mount --bind "$atag" "$target" || exit 98; fi
+    exec "$@"' sh "$RUN/nvshield" "$atag" "$ATAG_TARGET" "$nohw" "$RUN/binderfs-real" \
+    timeout -k 5 "$HELPER_TIMEOUT" "$LDIR/camacdk" "$HELPER" "$@"
+  rc=$?
+  [ "$rc" = 98 ] && say "NV shield, boot-mode bind or hwbinder hiding failed: helper not started"
+  return "$rc"
 }
 
 locked() {  # locked <cmd...>: one camera session at a time
@@ -174,6 +229,13 @@ case ${1:-status} in
     check_sensor "$2"
     start
     locked run_helper preview "$2" "$3" "$4"; exit $? ;;
+  stream)
+    [ $# -eq 2 ] || { echo "usage: $0 stream <main|sub>" >&2; exit 2; }
+    check_sensor "$2"
+    start
+    mkdir -p "$RUN/camera" && chmod 755 "$RUN/camera"
+    HELPER_TIMEOUT=${CYORE_CAM_STREAM_MAX:-3600}
+    locked run_helper stream "$2" "$RUN/camera"; exit $? ;;
   list)
     start
     locked run_helper list; exit $? ;;
@@ -188,5 +250,5 @@ case ${1:-status} in
     printf 'helper: %s\n' "$([ -x "$HELPER" ] && echo installed || echo missing)"
     for n in camera-isp kd_camera_hw ion; do printf 'dev %s: %s\n' "$n" "$([ -e "$R/dev/$n" ] && echo present || echo missing)"; done
     ;;
-  *) echo "usage: $0 start|stop|capture <main|sub> <file>|preview <main|sub> <dir> <n>|list|status" >&2; exit 2 ;;
+  *) echo "usage: $0 start|stop|capture <main|sub> <file>|preview <main|sub> <dir> <n>|stream <main|sub>|list|status" >&2; exit 2 ;;
 esac

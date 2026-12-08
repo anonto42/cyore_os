@@ -178,6 +178,9 @@ impl App {
                     self.toast(msg, Tone::Danger);
                 }
             }
+            (Purpose::Camera, ok) => {
+                self.on_camera_reply(ok, data, error.map(friendly));
+            }
             (Purpose::Gps, false) => {
                 let msg = error
                     .map(friendly)

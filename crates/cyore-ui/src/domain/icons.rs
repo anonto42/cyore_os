@@ -80,10 +80,14 @@ pub enum Icon {
     SelectAll,
     /// A left-curling arrow, same request as `Cut`: "Undo".
     Undo,
+    /// Camera body with a lens (camera app, owner request 2026-12-08).
+    Camera,
+    /// Two arrows chasing each other round a lens: switch front/back camera.
+    CameraSwitch,
 }
 
 impl Icon {
-    pub const ALL: [Icon; 50] = [
+    pub const ALL: [Icon; 52] = [
         Icon::Home,
         Icon::Apps,
         Icon::Wifi,
@@ -134,6 +138,8 @@ impl Icon {
         Icon::Copy,
         Icon::SelectAll,
         Icon::Undo,
+        Icon::Camera,
+        Icon::CameraSwitch,
     ];
 
     /// Icon id used in apps.json (`"icon": "globe"`).
@@ -162,6 +168,7 @@ impl Icon {
             "phone" => Icon::Phone,
             "message" | "messages" => Icon::Message,
             "code" | "editor" => Icon::Code,
+            "camera" => Icon::Camera,
             _ => return None,
         })
     }

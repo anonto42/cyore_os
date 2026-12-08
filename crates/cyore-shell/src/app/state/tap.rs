@@ -66,6 +66,7 @@ impl App {
                 }
             }
             Target::Media(t) => self.on_media_tap(t, out),
+            Target::Camera(t) => self.on_camera_tap(t, out),
             Target::NotificationsCard => self.go(Tab::Notifications, out),
             Target::NotificationRow(i) if interactive => {
                 if let Some(it) = self.model.notifications.get(i) {

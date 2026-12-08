@@ -92,7 +92,9 @@ typedef struct { /* ACDK_FEATURE_INFO_STRUCT, 32 bytes: MDK_IOControl loads it a
 typedef struct { /* ACDK_PREVIEW_STRUCT, 40 bytes (the inLen the factory passes) */
     u32 width;      /*  0 */
     u32 height;     /*  4 */
-    u16 flag8;      /*  8: the factory passes 1 (stored in AcdkMain+472) */
+    u16 testPattern;/*  8: sensor test pattern (colour bars): AcdkMain+0x1d8 -> preview params +0x118 ->
+                     *     mhal sensor command 0x100a(1).  The factory passes 1 for its checksum test;
+                     *     a real photo needs 0 (colour bars seen on the tablet 2026-12-08) */
     u16 hdr;        /* 10: "Preview HDREn" */
     u32 pad12;      /* 12 */
     void *cb;       /* 16: preview callback; the factory passes NULL and the library never calls it */
@@ -293,7 +295,11 @@ static int load_acdk(void)
     }
     if (!A.lib) return -1;
     A.open_ = (fn_open_t)need("MDK_Open", 0);
-    A.openbypass = (fn_openbypass_t)need("MDK_OpenBypass", 1);
+    /* libacdk.so exports it C++-mangled only (MDK_OpenBypass(NSACDK::_ACDK_BYPASS_FLAG), checked
+     * with readelf on the tablet's /vendor/lib64/libacdk.so 2026-12-08); the plain name is a
+     * fallback for other builds.  The enum is passed by value in w0, so the u32 signature holds. */
+    A.openbypass = (fn_openbypass_t)need("_Z14MDK_OpenBypassN6NSACDK17_ACDK_BYPASS_FLAGE", 1);
+    if (!A.openbypass) A.openbypass = (fn_openbypass_t)need("MDK_OpenBypass", 1);
     A.init = (fn_void_t)need("MDK_Init", 0);
     A.deinit = (fn_void_t)need("MDK_DeInit", 0);
     A.close_ = (fn_void_t)need("MDK_Close", 0);
@@ -322,7 +328,11 @@ static int session_open(int dev, unsigned bypass)
     int srcdev = dev;
     int ok;
     phase("open", envnum("CAMACDK_T_OPEN", 30));
-    ok = (bypass && A.openbypass) ? A.openbypass(bypass) : A.open_();
+    /* never fall back to MDK_Open when the bypass was asked for: MDK_Open builds the real
+     * surfaceView, which takes over /dev/graphics/fb0 with overlay ioctls (doc 31, section 4) */
+    if (bypass && !A.openbypass) { lg("MDK_OpenBypass not exported: refusing MDK_Open (it would take over fb0)"); return 3; }
+    lg("open: %s(%u)", bypass ? "MDK_OpenBypass" : "MDK_Open", bypass);
+    ok = bypass ? A.openbypass(bypass) : A.open_();
     if (!ok) { lg("MDK_Open%s failed", bypass ? "Bypass" : ""); return 3; }
     g_opened = 1;
     phase("set_src_dev", 20);
@@ -344,11 +354,17 @@ static void session_close(void)
     alarm(0);
 }
 
-static int preview_start(u32 w, u32 h)
+/* opType (preview struct offset 28, AcdkMain+0x1d4) picks the camera pipeline for the whole session
+ * (libacdk startPreview/stopPreview/handlePreviewCB and the CAPTURE dispatch, disassembled
+ * 2026-12-08): 0 = AcdkMhalPure (raw frames, no 3A) and CAPTURE -> GetPureRaw, which with format
+ * 0x40 encodes nothing (callback with buffer 0, seen on the tablet); non-zero = AcdkMhalEng and
+ * CAPTURE -> takePicture, the JPEG path (JpgEncHal).  Every command defaults to 1: the Pure preview
+ * has no 3A and its frames are nearly black. */
+static int preview_start(u32 w, u32 h, u32 opType)
 {
     acdk_prv_t p;
     mzero(&p, sizeof p);
-    p.width = w; p.height = h; p.flag8 = 1; p.two = 2; p.opType = 0;
+    p.width = w; p.height = h; p.testPattern = (u16)envnum("CAMACDK_TESTPATTERN", 0); p.two = 2; p.opType = opType;
     phase("preview_start", envnum("CAMACDK_T_PREVIEW", 30));
     if (!ctl(ACDK_CMD_PREVIEW_START, &p, sizeof p, NULL, 0)) { lg("PREVIEW_START rejected"); return 6; }
     return 0;
@@ -396,24 +412,20 @@ static void cap_cb(void *arg)
     g_jpeg_n = c->size;
 }
 
-static int cmd_capture(const char *which, const char *out)
+/* One JPEG from a running preview (OP type 1: takePicture, which stops the preview itself) into
+ * `out`.  isSave=0 by default: the library's own copy fsyncs the whole bitstream buffer (16 MB for
+ * the main sensor) to /data and made a shot take ~16 s instead of ~1.5 s (tablet, 2026-12-08). */
+static int shoot_jpeg(const char *out)
 {
-    int dev = dev_of(which), rc;
     acdk_cap_t c;
     i64 t0 = now_ms() / 1000;
     size_t n;
-    if (!dev) { lg("sensor must be main or sub"); return 1; }
-    mkdir("/data/vendor", 0771); /* libacdk also writes /data/vendor/acdkCap.jpg itself */
-    set_prop("vendor.camera.acdkdump.enable", "0");
-    rc = session_open(dev, bypass_flag());
-    if (rc) goto done;
-    rc = preview_start(envnum("CAMACDK_PW", 320), envnum("CAMACDK_PH", 240));
-    if (rc) goto done;
-    phase("settle", 60);
-    sleep_ms(envnum("CAMACDK_SETTLE_MS", 2500)); /* AE/AWB/AF converge while the preview runs */
+    if (g_jpeg) { free(g_jpeg); g_jpeg = NULL; }
+    g_jpeg_n = 0;
+    g_cb_calls = 0;
     mzero(&c, sizeof c);
     c.mode = 1; c.opMode = 2; c.format = ACDK_CAP_FORMAT_JPEG; c.cb = (void *)cap_cb;
-    c.count = 1; c.isSave = envnum("CAMACDK_SAVE", 1);
+    c.count = 1; c.isSave = envnum("CAMACDK_SAVE", 0);
     phase("capture", envnum("CAMACDK_T_CAPTURE", 45));
     ctl(ACDK_CMD_CAPTURE, &c, sizeof c, NULL, 0);
     lg("capture returned, callbacks=%d", g_cb_calls);
@@ -428,18 +440,38 @@ static int cmd_capture(const char *which, const char *out)
             g_jpeg = f; g_jpeg_n = fn; n = jpeg_trim(f, fn);
         } else if (f) free(f);
     }
-    if (!n) { lg("no JPEG came back (callbacks=%d)", g_cb_calls); rc = 7; goto done; }
+    if (!n) { lg("no JPEG came back (callbacks=%d)", g_cb_calls); return 7; }
     phase("write", 20);
-    if (save_file(out, g_jpeg, n) < 0) { lg("cannot write %s", out); rc = 8; goto done; }
+    if (save_file(out, g_jpeg, n) < 0) { lg("cannot write %s", out); return 8; }
     lg("OK %s %u bytes", out, (unsigned)n);
-    rc = 0;
+    g_jpeg_n = n;
+    return 0;
+}
+
+static int cmd_capture(const char *which, const char *out)
+{
+    int dev = dev_of(which), rc;
+    if (!dev) { lg("sensor must be main or sub"); return 1; }
+    mkdir("/data/vendor", 0771); /* libacdk also writes /data/vendor/acdkCap.jpg itself */
+    set_prop("vendor.camera.acdkdump.enable", "0");
+    rc = session_open(dev, bypass_flag());
+    if (rc) goto done;
+    rc = preview_start(envnum("CAMACDK_PW", 320), envnum("CAMACDK_PH", 240), envnum("CAMACDK_OPTYPE", 1));
+    if (rc) goto done;
+    phase("settle", 60);
+    sleep_ms(envnum("CAMACDK_SETTLE_MS", 2500)); /* AE/AWB/AF converge while the preview runs */
+    rc = shoot_jpeg(out);
 done:
     session_close();
     return rc;
 }
 
-/* ---- preview: frames come from libacdk's own dump (vendor.camera.acdkdump.enable=2 writes each
- * preview frame to /data/vendor/acdkPrv2_<w>x<h>_<stride>.yuy2, overwriting the same file) ---- */
+/* ---- preview: frames come from libacdk's own dump.  With vendor.camera.acdkdump.enable=2 the
+ * library writes EVERY preview frame to a new file /data/vendor/acdkPrv2_<w>x<h>_<n>.yuy2 (format
+ * "%s/acdkPrv2_%dx%d_%d.yuy2"; n counts frames from 1 for each preview start, 614400 bytes each at
+ * 480x640, ~4 frames a second; checked on the tablet 2026-12-08).  Nothing deletes them, so the
+ * readers here take the highest n and delete the older ones, and purge all of them when a preview
+ * starts or ends.  (Taking "the first file in the directory" showed one stale frame forever.) ---- */
 static u32 take_num(const char **p)
 {
     u32 v = 0;
@@ -447,27 +479,43 @@ static u32 take_num(const char **p)
     return v;
 }
 
-static int find_dump(char *path, size_t cap, u32 *w, u32 *h, u32 *stride)
+/* "acdkPrv2_<w>x<h>_<n>.yuy2" -> 1 and the numbers */
+static int dump_name(const char *name, u32 *w, u32 *h, u32 *n)
 {
-    char buf[4096];
+    const char *p;
+    if (!sprefix(name, "acdkPrv2_")) return 0;
+    p = name + 9;
+    *w = take_num(&p);
+    if (*p++ != 'x') return 0;
+    *h = take_num(&p);
+    if (*p++ != '_') return 0;
+    *n = take_num(&p);
+    return *w && *h && seq(p, ".yuy2");
+}
+
+/* The newest dump (highest frame number) into path/w/h/n; 0 when there is none.  Every dump with a
+ * number below `keep` is deleted on the way (keep = 0xffffffff deletes them all). */
+static int dump_scan(char *path, size_t cap, u32 *w, u32 *h, u32 *n, u32 keep)
+{
+    char buf[4096], full[300];
     long got;
     int fd = open("/data/vendor", O_RDONLY | O_DIRECTORY);
     int found = 0;
     if (fd < 0) return 0;
-    while (!found && (got = syscall(SYS_getdents64, fd, buf, sizeof buf)) > 0) {
+    while ((got = syscall(SYS_getdents64, fd, buf, sizeof buf)) > 0) {
         long off = 0;
-        while (off < got && !found) {
+        while (off < got) {
             u16 reclen = *(u16 *)(buf + off + 16);
             const char *name = buf + off + 19; /* linux_dirent64: d_name at 19 */
-            if (sprefix(name, "acdkPrv2_") && slen(name) + 14 < cap) {
-                const char *p = name + 9;
-                u32 a = take_num(&p), b = 0, c = 0;
-                if (*p == 'x') { p++; b = take_num(&p); }
-                if (*p == '_') { p++; c = take_num(&p); }
-                if (a && b) {
-                    mcopy(path, "/data/vendor/", 13);
-                    mcopy(path + 13, name, slen(name) + 1);
-                    *w = a; *h = b; *stride = c;
+            u32 a, b, c;
+            if (slen(name) < 200 && dump_name(name, &a, &b, &c)) {
+                mcopy(full, "/data/vendor/", 13);
+                mcopy(full + 13, name, slen(name) + 1);
+                if (c < keep) {
+                    unlink(full);
+                } else if ((!found || c > *n) && slen(full) < cap) {
+                    mcopy(path, full, slen(full) + 1);
+                    *w = a; *h = b; *n = c;
                     found = 1;
                 }
             }
@@ -477,6 +525,29 @@ static int find_dump(char *path, size_t cap, u32 *w, u32 *h, u32 *stride)
     }
     close(fd);
     return found;
+}
+
+static void dump_purge(void)
+{
+    char p[300];
+    u32 a, b, c;
+    dump_scan(p, sizeof p, &a, &b, &c, 0xffffffffu);
+}
+
+/* The newest complete frame newer than *last: its bytes (caller frees) and size; older dumps are
+ * deleted.  NULL when no new complete frame is there yet. */
+static u8 *dump_next(u32 *last, u32 *w, u32 *h, size_t *fn)
+{
+    char path[300];
+    u32 n = 0;
+    u8 *f;
+    if (!dump_scan(path, sizeof path, w, h, &n, 0) || n == *last) return NULL;
+    f = slurp(path, fn, 16u << 20);
+    if (!f) return NULL;
+    if (*fn < (size_t)*w * 2 * *h) { free(f); return NULL; } /* still being written */
+    *last = n;
+    dump_scan(path, sizeof path, w, h, &n, n); /* drop the older ones */
+    return f;
 }
 
 static u8 clamp8(int v) { return (u8)(v < 0 ? 0 : v > 255 ? 255 : v); }
@@ -523,36 +594,29 @@ static int yuy2_to_ppm(const u8 *y, u32 w, u32 h, u32 stride, const char *path)
 static int cmd_preview(const char *which, const char *outdir, unsigned frames)
 {
     int dev = dev_of(which), rc, got = 0;
-    char dump[256], dst[300];
-    u32 w = 0, h = 0, stride = 0;
-    i64 last_mtime = -1, deadline, last_ms = 0;
+    char dst[300];
+    u32 w = 0, h = 0, last = 0;
+    i64 deadline;
     if (!dev) { lg("sensor must be main or sub"); return 1; }
     if (frames == 0 || frames > 999 || slen(outdir) > 200) { lg("n must be 1..999 and outdir short"); return 1; }
     mkdir(outdir, 0755);
     mkdir("/data/vendor", 0771);
+    dump_purge();
     set_prop("vendor.camera.acdkdump.enable", "2");
     rc = session_open(dev, bypass_flag());
     if (rc) goto done;
-    rc = preview_start(envnum("CAMACDK_PW", 320), envnum("CAMACDK_PH", 240));
+    rc = preview_start(envnum("CAMACDK_PW", 320), envnum("CAMACDK_PH", 240), envnum("CAMACDK_OPTYPE", 1));
     if (rc) goto done;
     phase("frames", 20 + frames * 3);
     deadline = now_ms() + (i64)(10 + frames * 2) * 1000;
     while (got < (int)frames && now_ms() < deadline) {
-        i64 mt;
         size_t fn = 0, blen;
         u8 *f;
         u32 st;
         sleep_ms(120);
-        if (!find_dump(dump, sizeof dump, &w, &h, &stride)) continue;
-        mt = mtime_of(dump);
-        f = slurp(dump, &fn, 64u << 20);
+        f = dump_next(&last, &w, &h, &fn);
         if (!f) continue;
-        /* the dump file is rewritten in place: take it when it changed (mtime has 1 s resolution,
-         * so also take it when 400 ms passed) */
-        if (got > 0 && mt == last_mtime && now_ms() - last_ms < 400) { free(f); continue; }
-        last_mtime = mt;
-        last_ms = now_ms();
-        st = stride >= w * 2 ? stride : w * 2;
+        st = w * 2;
         blen = slen(outdir);
         mcopy(dst, outdir, blen);
         dst[blen++] = '/';
@@ -566,7 +630,7 @@ static int cmd_preview(const char *which, const char *outdir, unsigned frames)
             mcopy(dst + blen + 6, ".ppm", 5);
             yuy2_to_ppm(f, w, h, st, dst);
         }
-        lg("frame %d: %ux%u stride %u, %u bytes", got, w, h, st, (unsigned)fn);
+        lg("frame %d (#%u): %ux%u, %u bytes", got, last, w, h, (unsigned)fn);
         free(f);
         got++;
     }
@@ -576,6 +640,177 @@ static int cmd_preview(const char *which, const char *outdir, unsigned frames)
 done:
     session_close();
     set_prop("vendor.camera.acdkdump.enable", "0");
+    dump_purge();
+    return rc;
+}
+
+/* ---- stream: the camera app's session (owner request 2026-12-08) ----
+ * One Eng-mhal session stays open.  Files in <dir> (the caller creates it, readable by the shell):
+ *   frame.ppm  newest preview frame (binary PPM, replaced by rename, never half written)
+ *   state      one line: "starting <s>", "live <s> <w>x<h>", "shooting <s>", "off", "error <why>"
+ *   shot       result of the last shot: "ok <path> <bytes>" or "fail <path> <why>"
+ *   cmd        written by the caller, read and removed here: "shoot <absolute .jpg path>" | "stop"
+ *   alive      touched by the caller; untouched for CAMACDK_IDLE_S (30) seconds -> the session ends,
+ *              so a crashed caller never leaves the camera on.
+ * A watchdog alarm per loop turn ends a stuck session (exit 124).  No first frame within
+ * CAMACDK_FIRST_S (20) seconds, or no new frame for CAMACDK_STALL_S (15), ends it with
+ * "error ..." and exit 6: the app says so instead of showing a frozen picture. */
+static int path_in(char *buf, size_t cap, const char *dir, const char *name)
+{
+    size_t a = slen(dir), b = slen(name);
+    if (a + b + 2 > cap) return -1;
+    mcopy(buf, dir, a);
+    buf[a] = '/';
+    mcopy(buf + a + 1, name, b + 1);
+    return 0;
+}
+
+static void put_line(const char *dir, const char *name, const char *a, const char *b, const char *c)
+{
+    char path[300], line[700];
+    size_t n = 0;
+    const char *parts[3] = { a, b, c };
+    int i;
+    if (path_in(path, sizeof path, dir, name) < 0) return;
+    for (i = 0; i < 3; i++) {
+        size_t k;
+        if (!parts[i]) continue;
+        if (n && n < sizeof line - 2) line[n++] = ' ';
+        for (k = 0; parts[i][k] && n < sizeof line - 2; k++) line[n++] = parts[i][k];
+    }
+    line[n++] = '\n';
+    save_file(path, line, n);
+}
+
+static void touch_file(const char *path)
+{
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd >= 0) close(fd);
+}
+
+/* a shoot path: absolute, ends in .jpg, no "..", no control characters, short */
+static int shoot_path_ok(const char *p)
+{
+    size_t n = slen(p), i;
+    if (n < 6 || n > 250 || p[0] != '/') return 0;
+    if (!(p[n - 4] == '.' && p[n - 3] == 'j' && p[n - 2] == 'p' && p[n - 1] == 'g')) return 0;
+    for (i = 0; i < n; i++) {
+        if ((u8)p[i] < 0x20) return 0;
+        if (p[i] == '.' && p[i + 1] == '.') return 0;
+    }
+    return 1;
+}
+
+static int cmd_stream(const char *which, const char *dir)
+{
+    int dev = dev_of(which), rc, frames = 0;
+    unsigned idle = envnum("CAMACDK_IDLE_S", 30);
+    i64 first_ms = (i64)envnum("CAMACDK_FIRST_S", 20) * 1000, stall_ms = (i64)envnum("CAMACDK_STALL_S", 15) * 1000;
+    i64 since;
+    char fpath[300], cpath[300], apath[300], size[24];
+    u32 w = 0, h = 0, last = 0;
+    if (!dev) { lg("sensor must be main or sub"); return 1; }
+    if (slen(dir) > 200 || path_in(fpath, sizeof fpath, dir, "frame.ppm") < 0) { lg("dir too long"); return 1; }
+    path_in(cpath, sizeof cpath, dir, "cmd");
+    path_in(apath, sizeof apath, dir, "alive");
+    unlink(cpath);
+    unlink(fpath);
+    touch_file(apath);
+    put_line(dir, "state", "starting", which, NULL);
+    mkdir("/data/vendor", 0771);
+    dump_purge();
+    set_prop("vendor.camera.acdkdump.enable", "2");
+    rc = session_open(dev, bypass_flag());
+    if (rc) { put_line(dir, "state", "error", "the camera did not open (sensor not found or ACDK init failed)", NULL); goto done; }
+    rc = preview_start(envnum("CAMACDK_PW", 320), envnum("CAMACDK_PH", 240), envnum("CAMACDK_OPTYPE", 1));
+    if (rc) { put_line(dir, "state", "error", "the preview did not start", NULL); goto done; }
+    lg("streaming %s into %s", which, dir);
+    since = now_ms();
+    for (;;) {
+        size_t fn = 0;
+        u8 *f;
+        i64 am;
+        g_phase = "stream";
+        alarm(20);
+        sleep_ms(100);
+        am = mtime_of(apath);
+        if (am < 0 || now_ms() / 1000 - am > (i64)idle) { lg("nobody watching for %us: stop", idle); break; }
+        f = slurp(cpath, &fn, 512);
+        if (f) {
+            char line[520];
+            size_t i;
+            unlink(cpath);
+            for (i = 0; i < fn && f[i] != '\n' && f[i] != '\r'; i++) line[i] = (char)f[i];
+            line[i] = 0;
+            free(f);
+            if (seq(line, "stop")) { lg("stop requested"); break; }
+            if (sprefix(line, "shoot ") && shoot_path_ok(line + 6)) {
+                const char *out = line + 6;
+                int sr;
+                put_line(dir, "state", "shooting", which, NULL);
+                sr = shoot_jpeg(out);
+                if (sr == 0) {
+                    char nb[24];
+                    nb[put_num(nb, (u32)g_jpeg_n)] = 0;
+                    put_line(dir, "shot", "ok", out, nb);
+                } else {
+                    put_line(dir, "shot", "fail", out, sr == 8 ? "the photo could not be written" : "no picture came back from the camera");
+                }
+                /* takePicture ends the preview, and PREVIEW_START in the same session is accepted
+                 * but no frame ever comes (tablet 2026-12-08): close the session and open it again,
+                 * the path that works at the start (CAMACDK_REOPEN=0: the in-place restart) */
+                put_line(dir, "state", "starting", which, NULL);
+                if (envnum("CAMACDK_REOPEN", 1)) {
+                    session_close();
+                    rc = session_open(dev, bypass_flag());
+                    if (rc) {
+                        put_line(dir, "state", "error", "the camera did not open again after a photo", NULL);
+                        goto done;
+                    }
+                }
+                if (preview_start(envnum("CAMACDK_PW", 320), envnum("CAMACDK_PH", 240), envnum("CAMACDK_OPTYPE", 1))) {
+                    put_line(dir, "state", "error", "the preview did not restart after a photo", NULL);
+                    rc = 6;
+                    goto done;
+                }
+                /* the frame numbers start again at 1 */
+                dump_purge();
+                last = 0;
+                frames = 0;
+                since = now_ms();
+            } else {
+                lg("ignored command: %s", line);
+            }
+            continue;
+        }
+        f = dump_next(&last, &w, &h, &fn);
+        if (!f) {
+            if (now_ms() - since > (frames ? stall_ms : first_ms)) {
+                lg(frames ? "no new frame for %lld ms" : "no first frame in %lld ms", (long long)(now_ms() - since));
+                put_line(dir, "state", "error", frames ? "the camera stopped sending pictures" : "no picture came from the camera", NULL);
+                rc = 6;
+                goto done;
+            }
+            continue;
+        }
+        since = now_ms();
+        if (yuy2_to_ppm(f, w, h, w * 2, fpath) == 0 && frames++ == 0) {
+            u32 k = (u32)put_num(size, w);
+            size[k++] = 'x';
+            k += (u32)put_num(size + k, h);
+            size[k] = 0;
+            put_line(dir, "state", "live", which, size);
+        }
+        free(f);
+    }
+    put_line(dir, "state", "off", NULL, NULL);
+    rc = 0;
+done:
+    alarm(0);
+    session_close();
+    set_prop("vendor.camera.acdkdump.enable", "0");
+    dump_purge();
+    unlink(fpath);
     return rc;
 }
 
@@ -638,7 +873,8 @@ static int usage(void)
         "usage: camacdk list\n"
         "       camacdk capture <main|sub> <out.jpg>\n"
         "       camacdk preview <main|sub> <outdir> <n>\n"
-        "env: CAMACDK_SETTLE_MS CAMACDK_PW CAMACDK_PH CAMACDK_BYPASS CAMACDK_SAVE CAMACDK_PROPS CAMACDK_T_*\n";
+        "       camacdk stream <main|sub> <dir>\n"
+        "env: CAMACDK_SETTLE_MS CAMACDK_PW CAMACDK_PH CAMACDK_OPTYPE CAMACDK_TESTPATTERN CAMACDK_BYPASS CAMACDK_SAVE CAMACDK_PROPS CAMACDK_T_*\n";
     write(2, u, sizeof u - 1);
     return 1;
 }
@@ -653,6 +889,7 @@ static int cam_main(int argc, char **argv, char **envp)
     if (load_acdk() != 0) return 2;
     if (seq(argv[1], "list") && argc == 2) rc = cmd_list();
     else if (seq(argv[1], "capture") && argc == 4) rc = cmd_capture(argv[2], argv[3]);
+    else if (seq(argv[1], "stream") && argc == 4) rc = cmd_stream(argv[2], argv[3]);
     else if (seq(argv[1], "preview") && argc == 5) {
         const char *s = argv[4];
         rc = cmd_preview(argv[2], argv[3], take_num(&s));

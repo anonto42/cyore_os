@@ -128,6 +128,10 @@ impl Cmd {
             Cmd::VpnImport(path) => ("vpn_import", json!({"path": path})),
             Cmd::VpnFiles => ("vpn_files", Value::Null),
             Cmd::Gps(on) => ("gps", json!({"on": on})),
+            Cmd::Camera(action, sensor) => match sensor {
+                Some(s) => ("camera", json!({"action": action, "sensor": s})),
+                None => ("camera", json!({"action": action})),
+            },
             // shell-local: `Shell::send` copies and never puts this on the socket
             Cmd::CopyText(_) => ("clipboard", json!({"mode": "copy"})),
             Cmd::MobileRadio(on) => ("mobile_radio", json!({"on": on})),
@@ -235,6 +239,7 @@ impl Cmd {
             Cmd::MobileInfo => Purpose::MobileInfo,
             Cmd::Vpn(_) | Cmd::VpnKeep | Cmd::VpnOnion => Purpose::Vpn,
             Cmd::Gps(_) => Purpose::Gps,
+            Cmd::Camera(..) => Purpose::Camera,
             Cmd::VpnConfig { dns, proxy, .. } if dns.is_some() || proxy.is_some() => {
                 Purpose::VpnSheet
             }

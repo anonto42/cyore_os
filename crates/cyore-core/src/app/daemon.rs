@@ -3,6 +3,7 @@
 use crate::apps::Apps;
 use crate::bluetooth::Bluetooth;
 use crate::brain::Brain;
+use crate::camera::Camera;
 use crate::gnss::Gnss;
 use crate::hotspot::Hotspot;
 use crate::inputs::Inputs;
@@ -89,6 +90,7 @@ pub struct Daemon {
 
     pub(super) hotspot: Hotspot,
     pub(super) gnss: Gnss,
+    pub(super) camera: Camera,
     pub(super) stats: Stats,
     /// Notification centre (owner request 2026-11-12, change `device-notifications`).
     pub(super) notifications: Notifications,
@@ -175,6 +177,7 @@ impl Daemon {
 
             hotspot: Hotspot::new(&root),
             gnss: Gnss::new(&root),
+            camera: Camera::new(&root),
             stats: Stats::new(&root),
             notifications: Notifications::new(&root),
             bluetooth: Bluetooth::new(&root),

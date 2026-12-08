@@ -2,12 +2,13 @@
 
 use crate::pkg::Op;
 use crate::wpa::parse::{hex, ssid_display, unhex};
-use cyore_proto::{Command, ErrorCode};
+use cyore_proto::{CameraAction, Command, ErrorCode};
 use serde_json::{json, Value};
 use std::time::Instant;
 
 use super::errors::{
-    bluetooth_err, gnss_err, hotspot_err, mobile_err, pkg_err, vpn_err, wifi_err, CmdResult,
+    bluetooth_err, camera_err, gnss_err, hotspot_err, mobile_err, pkg_err, vpn_err, wifi_err,
+    CmdResult,
 };
 use super::Daemon;
 
@@ -74,6 +75,14 @@ impl Daemon {
                 self.publish_gps();
                 Ok(json!({"enabled": on, "state": st}))
             }
+            Command::Camera { action, sensor } => match action {
+                CameraAction::Start => {
+                    let st = self.camera.start(sensor.unwrap_or_default());
+                    Ok(json!({"state": st.map_err(camera_err)?}))
+                }
+                CameraAction::Shoot => Ok(json!({"path": self.camera.shoot().map_err(camera_err)?})),
+                CameraAction::Stop => Ok(json!({"state": self.camera.stop(Instant::now())})),
+            },
             Command::Vpn { on, profile } => {
                 let now = Instant::now();
                 let st = match profile.as_deref() {

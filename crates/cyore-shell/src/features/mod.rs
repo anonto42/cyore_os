@@ -2,6 +2,7 @@
 
 pub mod bluetooth;
 pub mod call;
+pub mod camera;
 pub mod clipboard;
 pub mod device;
 pub mod dock;

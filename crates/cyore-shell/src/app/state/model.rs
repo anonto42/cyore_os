@@ -1,6 +1,7 @@
 //! Core UI model state, timing constants, and pure value helpers.
 
 use crate::bluetooth;
+use crate::camera;
 use crate::config::DevdSettings;
 use crate::core_client::ReplyError;
 use crate::media;
@@ -82,6 +83,8 @@ pub struct Model {
     pub store: store::StoreModel,
     /// Media screen state (change media-apps-capture).
     pub media: media::MediaModel,
+    /// Camera screen: sensor, helper state, newest frame (owner request 2026-12-08).
+    pub camera: camera::CameraModel,
     /// Phone screen: dial pad, recents, contacts, messages (owner request 2026-11-11).
     pub phone: PhoneModel,
     /// Notification centre list (owner request 2026-11-12, change `device-notifications`),
@@ -127,6 +130,7 @@ impl Model {
             lock_flow: None,
             store: store::StoreModel::default(),
             media: media::MediaModel::default(),
+            camera: camera::CameraModel::default(),
             phone: PhoneModel::default(),
             notifications: Vec::new(),
             screen_off_armed_until: None,
@@ -156,6 +160,7 @@ impl Model {
     pub(super) fn spinning(&self) -> bool {
         self.net.scanning
             || self.media.scanning
+            || (self.camera.next_keepalive > 0 && self.camera.state == camera::CamState::Starting)
             || self.net.connecting.is_some()
             || self.bt_busy.is_some()
             || bluetooth::scanning(&self.status)

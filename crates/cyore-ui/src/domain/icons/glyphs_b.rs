@@ -143,8 +143,40 @@ pub(super) fn build_b(icon: Icon, p: &mut Pen) {
             p.arc(13.0, 13.0, 7.0, 280.0, 100.0);
             p.arrow_head((7.0, 21.0), (12.0, 18.5), (10.0, 23.5));
         }
+        Icon::Camera => {
+            camera_body(p);
+            p.circle(12.0, 13.0, 3.5);
+        }
+        Icon::CameraSwitch => {
+            camera_body(p);
+            p.arc(12.0, 13.0, 4.0, 200.0, 330.0);
+            p.arrow_head((15.5, 11.0), (13.5, 10.8), (15.8, 9.0));
+            p.arc(12.0, 13.0, 4.0, 20.0, 150.0);
+            p.arrow_head((8.5, 15.0), (10.5, 15.2), (8.2, 17.0));
+        }
         _ => {}
     }
+}
+
+/// Body with the viewfinder bump on top (camera icons).
+fn camera_body(p: &mut Pen) {
+    p.poly(
+        &[
+            (5.0, 7.0),
+            (8.0, 7.0),
+            (9.5, 4.5),
+            (14.5, 4.5),
+            (16.0, 7.0),
+            (19.0, 7.0),
+            (21.0, 9.0),
+            (21.0, 18.0),
+            (19.0, 20.0),
+            (5.0, 20.0),
+            (3.0, 18.0),
+            (3.0, 9.0),
+        ],
+        true,
+    );
 }
 
 fn speaker(p: &mut Pen) {

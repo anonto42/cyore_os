@@ -1167,3 +1167,34 @@ fn open_map_validates_coordinates() {
         ErrorCode::InvalidArgs
     );
 }
+
+#[test]
+fn camera_command() {
+    assert_eq!(
+        req(r#"{"v":1,"id":1,"cmd":"camera","args":{"action":"start","sensor":"sub"}}"#)
+            .unwrap()
+            .1,
+        Command::Camera {
+            action: CameraAction::Start,
+            sensor: Some(CameraSensor::Sub)
+        }
+    );
+    assert_eq!(
+        req(r#"{"v":1,"id":1,"cmd":"camera","args":{"action":"shoot"}}"#)
+            .unwrap()
+            .1,
+        Command::Camera {
+            action: CameraAction::Shoot,
+            sensor: None
+        }
+    );
+    assert_eq!(CameraSensor::default().as_str(), "main");
+    for bad in [
+        r#"{"v":1,"id":1,"cmd":"camera"}"#,
+        r#"{"v":1,"id":1,"cmd":"camera","args":{}}"#,
+        r#"{"v":1,"id":1,"cmd":"camera","args":{"action":"record"}}"#,
+        r#"{"v":1,"id":1,"cmd":"camera","args":{"action":"start","sensor":"left"}}"#,
+    ] {
+        assert_eq!(code(req(bad)), ErrorCode::InvalidArgs, "{bad}");
+    }
+}

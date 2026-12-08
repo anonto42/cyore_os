@@ -1,6 +1,7 @@
 //! Scrolled screen rendering and settings row assembly for `App`.
 
 use crate::bluetooth;
+use crate::camera;
 use crate::device_screen;
 use crate::gps_screen;
 use crate::media;
@@ -74,6 +75,7 @@ impl App {
             Tab::Bluetooth => bluetooth::layout(&frame, &self.model.status).total,
             Tab::Phone => phone_ui::layout_total(&frame, &self.model.phone, &self.model.status),
             Tab::Gps => gps_screen::layout(&frame, &self.model.status).total,
+            Tab::Camera => camera::layout(&frame, self.view.h).total,
             Tab::Notifications => {
                 notifications_ui::layout(&frame, self.model.notifications.len()).total
             }
@@ -173,6 +175,17 @@ impl App {
                     st: &m.status,
                     online: m.connected,
                     pressed: m.pressed,
+                },
+            ),
+            Tab::Camera => camera::render(
+                p,
+                &frame,
+                &camera::View {
+                    m: &m.camera,
+                    online: m.connected,
+                    pressed: m.pressed,
+                    spinner_deg: m.spinner_deg,
+                    h: self.view.h,
                 },
             ),
             Tab::Notifications => notifications_ui::render(

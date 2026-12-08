@@ -22,8 +22,8 @@ pub use features::volume::volume_ui;
 pub use features::vpn::vpn_screen;
 pub use features::windows::windows_ui;
 pub use features::{
-    bluetooth, clipboard, dock, home, keyboard, media, mobile, mousepad, network, panels, recents,
-    seltools, store, wmbar,
+    bluetooth, camera, clipboard, dock, home, keyboard, media, mobile, mousepad, network, panels,
+    recents, seltools, store, wmbar,
 };
 pub use shared::config;
 pub use shared::input::{edge, gesture};

@@ -45,6 +45,7 @@ impl App {
             self.model.next_live_tick = now.saturating_add(100);
             dirty = true;
         }
+        self.camera_tick(now);
         if !self.model.media.want_thumbs.is_empty() {
             let v = std::mem::take(&mut self.model.media.want_thumbs);
             self.queued.push(Cmd::MediaThumbs(v));
@@ -113,6 +114,9 @@ impl App {
         let live = (self.model.wallpaper.is_live() && !self.scrolls())
             .then_some(self.model.next_live_tick);
         let fling = (self.scroll_vel.abs() >= 0.5).then_some(self.scroll_fling_at);
+        let cam = (self.active == cyore_ui::components::Tab::Camera
+            && self.model.camera.next_keepalive > 0)
+            .then_some(self.model.camera.next_keepalive);
         let anim =
             (self.tab_anim_until > 0 || self.overlay_anim_until > 0).then_some(self.anim_next);
         [
@@ -126,6 +130,7 @@ impl App {
             live,
             fling,
             anim,
+            cam,
         ]
         .into_iter()
         .flatten()
@@ -163,6 +168,7 @@ impl App {
                 | Tab::Media
                 | Tab::Phone
                 | Tab::Gps
+                | Tab::Camera
                 | Tab::Notifications
         )
     }
