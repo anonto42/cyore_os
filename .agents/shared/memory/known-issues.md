@@ -288,3 +288,22 @@
   A shell launcher with a foreground child loses its child (orphaned, cleanup never runs): either `exec`
   the app (cyore-browser) or forward the signal and leave the cleanup to a detached job
   (cyore-torbrowser). Firefox needs more than 3 s to quit here.
+- Mic capture (2026-12-08): `arecord -D hw:0,1 -f S16_LE -r 44100 -c 2 --period-size=1024
+  --buffer-size=8192` does NOT hang the tablet (run 5x, 3-5 s each). Mic wiring per the driver and
+  `/vendor/etc/audio_device.xml`: built-in AND headset mic both use ADC1/Preamp1 (left channel);
+  `Audio_MicSource1_Setting` ADC1 = built-in (AIN0, MICBIAS0), ADC2 = headset (AIN1, MICBIAS1);
+  `Audio_ADC_2_Switch` is the reference mic (AIN2, right channel). ADC1 On reads source + mode only
+  at power-on and the bias only when no ADC is on: ADCs Off, mode, source, ADC1 On, preamp. The
+  readback of `Audio_ADC_1_Sel` ("idle") is only a cache; power-on already selects Preamp.
+  Both built-in mics work (speaker-tone loopback 2026-12-08: AIN0 and AIN2 both show the 440 Hz
+  tone, AIN2 ~20 dB louder); the first "no tone" result was the trap below, not the mic.
+- Changing PulseAudio's default source at runtime moved the speaker bridge's `parec` (cyore.monitor)
+  onto the new source (2026-12-08: a live `set-default-source cyore_mic` silenced the speaker; every
+  status looked healthy, the bridge just copied the silent mic FIFO). Set the default source only in
+  system.pa, before clients connect; `cyore-sound keep` now restarts the bridge if its parec is not on
+  cyore.monitor. Check with `pactl list source-outputs` (Source: must be the monitor's index).
+- busybox `timeout` leaves its timer process behind (daemonized grandchild): outside a subreaper every
+  call is a zombie under the ramdisk PID 1 (212 in 78 min from `cyore-sound keep`). Run loops that
+  call it under `cyore-ctl subreap --` (cyore-init does for core, session and, since 2026-12-08,
+  cyore-sound). Never wrap a long-running stream in it: the timer outlived a killed `arecord` and would
+  have signalled a reused pid a day later.

@@ -40,6 +40,7 @@
 - `status.audio`: `{volume: 0-100, muted, available}` (default 60 / false / false). Event `audio` on the `status` topic after every change: `{volume, muted, available, source: "key"|"ipc"}`; the shell draws its volume pill for `key` only.
 - Volume keys: key action `volume:+N` / `volume:-N` (keys.json) = `volume_delta`, source `key`. The shipped keys.json maps the volume buttons to Up/Down/Home etc., so no default gesture changes the volume until one is set to `volume:+5` / `volume:-5`.
 - cyore-ctl: `volume N|+N|-N`, `mute on|off`.
+- Microphone (owner request 2026-12-08, OpenSpec `microphone-capture`): PulseAudio source `cyore_mic` ("Microphone", default source, set in system.pa before any client connects) is a `module-pipe-source` on `/run/pulse/mic.fifo`, s16le 44.1 kHz stereo (left = ADC1, right = ADC2 per cyore-audio's route: built-in L = AIN0, R = AIN2; headset both AIN1). `/usr/local/sbin/cyore-mic watch` (started and kept alive by `cyore-sound`) follows `pactl subscribe` and runs `cyore-mic feed` (`arecord -D hw:0,1 -f S16_LE -r 44100 -c 2 -d 3600 --period-size=1024 --buffer-size=8192` into the FIFO) only while at least one stream records from `cyore_mic`; no recording stream = capture PCM closed. `cyore-sound keep` restarts the speaker bridge if its parec is ever not on `cyore.monitor`. Log `/var/log/cyore-mic.log`.
 
 ## Headphone jack / mic (owner request 2026-11-12, OpenSpec `headphone-mic-jack`)
 - No live jack-insert detection on this kernel build: the MT6357 accdet module

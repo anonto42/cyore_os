@@ -1,0 +1,82 @@
+#!/bin/sh
+# cyore-mic watch|feed|status: feed the PulseAudio microphone source (owner request 2026-12-08).
+#
+# PulseAudio never opens the codec itself (module-alsa-* panicked the legacy mt-soc driver, see
+# system.pa), so the "cyore_mic" source is a module-pipe-source on $RUN/mic.fifo.  This script
+# fills that FIFO from the capture PCM hw:0,1 with arecord -- the same fixed 44.1 kHz S16 stereo
+# and 1024/8192-frame buffer that were verified on the tablet not to hang it -- and only while at
+# least one app records from cyore_mic: no app recording = no arecord, the mic stays closed.
+#
+#   watch   follow `pactl subscribe`; start the feeder when cyore_mic gets its first recording
+#           stream, stop it when the last one goes.  Exits when the server goes away (cyore-sound
+#           keep restarts it).  Started by cyore-sound.
+#   feed    the feeder itself (arecord into the FIFO, restarted after an error); run by `watch`.
+#   status  exit 0 while the feeder runs
+#
+# Which mic feeds the capture PCM (built-in or headset) is cyore-audio's mixer route, not this.
+# Test hooks: CYORE_MIC_RUN (/run/pulse), CYORE_MIC_ONCE=1 (watch: one check, no subscribe).
+PATH=$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PULSE_SERVER=${PULSE_SERVER:-unix:/run/pulse/native}
+RUN=${CYORE_MIC_RUN:-/run/pulse}
+FIFO=$RUN/mic.fifo
+PIDF=$RUN/mic-feed.pid
+
+# recording streams on cyore_mic (never the speaker bridge's parec on cyore.monitor)
+users() {
+  i=$(timeout 3 pactl list short sources 2>/dev/null | awk '$2 == "cyore_mic" { print $1; exit }')
+  [ -n "$i" ] || return 1
+  timeout 3 pactl list short source-outputs 2>/dev/null | awk -v s="$i" '$2 == s { f = 1 } END { exit !f }'
+}
+feed_alive() {
+  p=$(cat "$PIDF" 2>/dev/null) || return 1
+  case $p in ''|*[!0-9]*) return 1 ;; esac
+  kill -0 "$p" 2>/dev/null
+}
+# The feeder is a plain child of the watcher (no setsid, no busybox timeout around arecord: its
+# detached timer survived the stop and kept a pid to kill a day later): stop = TERM to the feeder,
+# whose trap stops and reaps arecord, then the watcher reaps the feeder. No orphans, no zombies.
+feed_start() {
+  [ -p "$FIFO" ] || { echo "cyore-mic: no $FIFO (is the cyore_mic source loaded?)"; return 1; }
+  "$0" feed < /dev/null &
+  echo $! > "$PIDF"
+  echo "cyore-mic: feeder on"
+}
+feed_stop() {
+  p=$(cat "$PIDF" 2>/dev/null)
+  case $p in ''|*[!0-9]*) ;; *) kill -TERM "$p" 2>/dev/null; wait "$p" 2>/dev/null; echo "cyore-mic: feeder off" ;; esac
+  rm -f "$PIDF"
+}
+check() {
+  if users; then feed_alive || feed_start; else feed_alive && feed_stop; fi
+  return 0
+}
+
+case $1 in
+  watch)
+    if [ -n "${CYORE_MIC_ONCE:-}" ]; then check; exit 0; fi
+    timeout 3 pactl info >/dev/null 2>&1 || exit 1
+    # one line per event; only recording streams matter. The first check runs in the same subshell
+    # as the later ones, so the feeder is always that shell's own child (it can wait for it).
+    { echo "Event 'start' on source-output"; pactl subscribe 2>/dev/null; } | {
+      while IFS= read -r l; do
+        case $l in *source-output*) check ;; esac
+      done
+      feed_stop
+    }
+    ;;
+  feed)
+    a=
+    trap '[ -n "$a" ] && kill "$a" 2>/dev/null && wait "$a" 2>/dev/null; exit 0' TERM INT
+    while [ -p "$FIFO" ]; do
+      # bounded: one hour per run, then a fresh one (a stuck capture cannot live forever)
+      arecord -q -D hw:0,1 -f S16_LE -r 44100 -c 2 -t raw -d 3600 \
+        --period-size=1024 --buffer-size=8192 > "$FIFO" &
+      a=$!
+      wait "$a"; rc=$?; a=
+      [ "$rc" -eq 0 ] || sleep 1
+    done
+    ;;
+  status)
+    if feed_alive; then echo "cyore-mic: feeding"; else echo "cyore-mic: idle"; exit 1; fi ;;
+  *) echo "usage: cyore-mic watch|feed|status" >&2; exit 2 ;;
+esac

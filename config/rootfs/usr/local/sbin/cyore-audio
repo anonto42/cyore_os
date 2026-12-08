@@ -100,26 +100,35 @@ case "$cmd" in
         ;;
       *) echo "cyore-audio: jack route must be headphone or speaker" >&2; exit 2 ;;
     esac
+    # Mic path (fixed 2026-12-08 against the vendor driver, mtk-soc-codec-6357.c, and the
+    # tablet's own /vendor/etc/audio_device.xml "builtin_Mic_DualMic" / "headset_mic_input"):
+    # * Left channel = ADC1/Preamp1, right = ADC2/Preamp2.  Preamp inputs: IN_ADC1 = AIN0 (main
+    #   mic), IN_ADC2 = AIN1 (headset mic), IN_ADC3 = AIN2 (second built-in mic).  Audio_MicSource1
+    #   picks the mic bias: ADC1 = MICBIAS0 (built-in), ADC2 = MICBIAS1 (headset).
+    # * Built-in: L = AIN0, R = AIN2 (both mics answered a speaker tone on the tablet 2026-12-08,
+    #   AIN2 about 20 dB louder).  Headset: both channels AIN1.
+    # * An ADC's On reads the mode (and for ADC1 the mic source) at that moment, and the bias is set
+    #   only when no ADC is on yet: so both ADCs Off, modes + source, ADCs On, then the preamps
+    #   (power-on hard-codes a preamp input that the preamp switch then overrides).  ACCMODE: the
+    #   device tree's accdet-mic-mode is 1 (ACC).
+    set_ctl Audio_ADC_1_Switch Off
+    set_ctl Audio_ADC_2_Switch Off
+    set_ctl Audio_MIC1_Mode_Select ACCMODE
+    set_ctl Audio_MIC2_Mode_Select ACCMODE
     case "$mic" in
       builtin)
-        # MicSource1 is the only functional capture mux on this codec variant (ADC3/4,
-        # MicSource2-4 are stubbed out "6752 removed" in the vendor driver): point it at ADC1,
-        # the main/built-in mic chain (comment in Audio_MicSource1_Set: "ADC1 is main_mic, ADC2
-        # is headset_mic").
-        set_ctl Audio_ADC_2_Switch Off
-        set_ctl Audio_Preamp2_Switch OPEN
-        set_ctl Audio_ADC_1_Switch On
-        set_ctl Audio_Preamp1_Switch IN_ADC1
-        set_ctl Audio_MIC1_Mode_Select ACCMODE
         set_ctl Audio_MicSource1_Setting ADC1
+        set_ctl Audio_ADC_1_Switch On
+        set_ctl Audio_ADC_2_Switch On
+        set_ctl Audio_Preamp1_Switch IN_ADC1
+        set_ctl Audio_Preamp2_Switch IN_ADC3
         ;;
       headset)
-        set_ctl Audio_ADC_1_Switch Off
-        set_ctl Audio_Preamp1_Switch OPEN
-        set_ctl Audio_ADC_2_Switch On
-        set_ctl Audio_Preamp2_Switch IN_ADC2
-        set_ctl Audio_MIC2_Mode_Select ACCMODE
         set_ctl Audio_MicSource1_Setting ADC2
+        set_ctl Audio_ADC_1_Switch On
+        set_ctl Audio_ADC_2_Switch On
+        set_ctl Audio_Preamp1_Switch IN_ADC2
+        set_ctl Audio_Preamp2_Switch IN_ADC2
         ;;
       *) echo "cyore-audio: jack mic must be builtin or headset" >&2; exit 2 ;;
     esac

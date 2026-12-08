@@ -5,6 +5,13 @@
 load-module module-native-protocol-unix auth-anonymous=1 socket=/run/pulse/native
 load-module module-null-sink sink_name=cyore sink_properties=device.description="Cyore"
 set-default-sink cyore
+# Microphone (owner request 2026-12-08): same idea in the other direction.  The source reads a FIFO
+# that cyore-mic fills from hw:0,1 (arecord, 44.1 kHz S16 stereo: left = ADC1, right = ADC2 per
+# cyore-audio's route) only while an app records.  The default source is set here, before the
+# speaker bridge's parec connects: changing it later moved that parec onto this source and silenced
+# the speaker (2026-12-08).
+load-module module-pipe-source source_name=cyore_mic file=/run/pulse/mic.fifo format=s16le rate=44100 channels=2 source_properties=device.description="Microphone"
+set-default-source cyore_mic
 # release the card after 10 s of silence (an idle PCM must not stay open)
 # no suspend-on-idle: closing and re-opening the codec PCM repeatedly hung the tablet (2026-11-11)
 #load-module module-suspend-on-idle timeout=10

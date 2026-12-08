@@ -51,7 +51,7 @@ OUT=$(run)
 echo "$OUT" | grep -q 'speaker on' && ok "default: speaker on" || bad "default: speaker on" "$OUT" "speaker on"
 grep -q "name=Speaker_Amp_Switch On" "$T_CALLS" && ok "default: speaker amp on" || bad "default: speaker amp on" "$(cat "$T_CALLS")" set
 
-# --- jack headphone + headset mic: speaker off, headset amp on, ADC2/preamp2 path, mic source ADC2
+# --- jack headphone + headset mic: speaker off, headset amp on, ADC1 + preamp1 IN_ADC2, mic source ADC2
 OUT=$(run jack headphone headset)
 echo "$OUT" | grep -q 'Speaker_Amp_Switch = Off' && ok "headphone: speaker off" || bad "headphone: speaker off" "$OUT" Off
 echo "$OUT" | grep -q 'Audio_Amp_L_Switch = On' && ok "headphone: headset L amp on" || bad "headphone: headset L amp on" "$OUT" On
@@ -63,10 +63,12 @@ eq "headphone: headset amp bounces Off then On" "$(echo "$OUT" | grep -E '^cyore
 grep -q "name=Headset_Speaker_Amp_Switch On" "$T_CALLS" && ok "headphone: headset amp cset ends on" || bad "headphone: headset amp cset ends on" "$(cat "$T_CALLS")" set
 echo "$OUT" | grep -q 'no control Headset_PGAL_GAIN (skipped)' && ok "headphone: missing control skipped, not guessed" || bad "headphone: missing control skipped" "$OUT" skipped
 ! grep -q "name=Headset_PGAL_GAIN" "$T_CALLS" && ok "headphone: never csets a control that does not exist" || bad "headphone: never csets a missing control" set skipped
-echo "$OUT" | grep -q 'Audio_ADC_2_Switch = On' && ok "headset mic: ADC2 on" || bad "headset mic: ADC2 on" "$OUT" On
-echo "$OUT" | grep -q 'Audio_Preamp2_Switch = IN_ADC2' && ok "headset mic: preamp2 -> IN_ADC2" || bad "headset mic: preamp2" "$OUT" IN_ADC2
-echo "$OUT" | grep -q 'Audio_MicSource1_Setting = ADC2' && ok "headset mic: MicSource1 -> ADC2" || bad "headset mic: MicSource1" "$OUT" ADC2
-echo "$OUT" | grep -q 'Audio_ADC_1_Switch = Off' && ok "headset mic: built-in ADC1 off" || bad "headset mic: ADC1 off" "$OUT" Off
+# mic path (fixed 2026-12-08, from the vendor driver's TurnOnADcPowerACC() and the tablet's own
+# /vendor/etc/audio_device.xml builtin_Mic_DualMic / headset_mic_input paths, not from this
+# script): both ADCs Off, modes + source (read only at power-on), ADCs On, then the preamps
+# (IN_ADC1 = AIN0 main mic, IN_ADC2 = AIN1 headset, IN_ADC3 = AIN2 second mic).
+mic_seq() { echo "$1" | grep -E '^cyore-audio: Audio_(ADC_[12]_Switch|Preamp[12]_Switch|MIC[12]_Mode_Select|MicSource1_Setting)' | sed 's/^cyore-audio: //' | tr '\n' '|'; }
+eq "headset mic: driver order" "$(mic_seq "$OUT")" "Audio_ADC_1_Switch = Off|Audio_ADC_2_Switch = Off|Audio_MIC1_Mode_Select = ACCMODE|Audio_MIC2_Mode_Select = ACCMODE|Audio_MicSource1_Setting = ADC2|Audio_ADC_1_Switch = On|Audio_ADC_2_Switch = On|Audio_Preamp1_Switch = IN_ADC2|Audio_Preamp2_Switch = IN_ADC2|"
 echo "$OUT" | grep -q 'jack route=headphone mic=headset' && ok "headphone+headset: summary line" || bad "summary line" "$OUT" "route=headphone mic=headset"
 
 # --- jack speaker + builtin mic: back to normal
@@ -82,9 +84,7 @@ grep -q "name=Audio_Amp_R_Switch On" "$T_CALLS" && ok "speaker: R amp cset ends 
 echo "$OUT" | grep -q 'Speaker_Amp_Switch = On' && ok "speaker: speaker amp on" || bad "speaker: speaker amp on" "$OUT" On
 echo "$OUT" | grep -q 'Ext_Speaker_Amp_Switch = On' && ok "speaker: ext speaker amp on" || bad "speaker: ext speaker amp on" "$OUT" On
 eq "speaker: amps bounce Off then On (DAC power is applied on a change, as at boot)" "$(echo "$OUT" | grep -E '^cyore-audio: (Ext_)?Speaker_Amp_Switch' | tr '\n' '|')" "cyore-audio: Speaker_Amp_Switch = Off|cyore-audio: Speaker_Amp_Switch = On|cyore-audio: Ext_Speaker_Amp_Switch = Off|cyore-audio: Ext_Speaker_Amp_Switch = On|"
-echo "$OUT" | grep -q 'Audio_ADC_1_Switch = On' && ok "builtin mic: ADC1 on" || bad "builtin mic: ADC1 on" "$OUT" On
-echo "$OUT" | grep -q 'Audio_MicSource1_Setting = ADC1' && ok "builtin mic: MicSource1 -> ADC1" || bad "builtin mic: MicSource1" "$OUT" ADC1
-echo "$OUT" | grep -q 'Audio_ADC_2_Switch = Off' && ok "builtin mic: headset ADC2 off" || bad "builtin mic: ADC2 off" "$OUT" Off
+eq "builtin mic: driver order" "$(mic_seq "$OUT")" "Audio_ADC_1_Switch = Off|Audio_ADC_2_Switch = Off|Audio_MIC1_Mode_Select = ACCMODE|Audio_MIC2_Mode_Select = ACCMODE|Audio_MicSource1_Setting = ADC1|Audio_ADC_1_Switch = On|Audio_ADC_2_Switch = On|Audio_Preamp1_Switch = IN_ADC1|Audio_Preamp2_Switch = IN_ADC3|"
 
 # --- bad args
 run jack loudspeaker builtin > "$T/o"; rc=$?

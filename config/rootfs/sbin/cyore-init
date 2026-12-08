@@ -143,7 +143,9 @@ fi
 cyore-audio >> /var/log/cyore-audio.log 2>&1   # speaker amps on (sound plays via /etc/asound.conf)
 # sound server for Firefox and other apps (PulseAudio system daemon on the safe 44.1 kHz plug; never blocks
 # boot).  `keep` restarts the server or its parec|aplay bridge whenever one is gone, so sound stays available.
-( cyore-sound keep >> /var/log/cyore-sound.log 2>&1 ) &
+# under the subreaper as well (2026-12-08): busybox `timeout` leaves its timer process behind on every
+# call, and keep, the speaker bridge and the mic watcher call it every few seconds (212 zombies in 78 min)
+( $SUBREAP cyore-sound keep >> /var/log/cyore-sound.log 2>&1 ) &
 
 if [ -z "$SAFE" ]; then
 # Rust core (own restart loop, outside the session so a UI/X crash never stops it).  There is no

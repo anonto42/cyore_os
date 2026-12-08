@@ -997,6 +997,10 @@ case $CAOUT in *FAIL*) FAIL=$((FAIL+1));; esac
 JKOUT=$(sh tests/shell/jack.sh); echo "$JKOUT"
 case $JKOUT in *FAIL*) FAIL=$((FAIL+1));; esac
 
+# ===== cyore-mic capture feeder (owner request 2026-12-08) =====
+MICOUT=$(sh tests/shell/mic.sh); echo "$MICOUT"
+case $MICOUT in *FAIL*) FAIL=$((FAIL+1));; esac
+
 # --- cyore-gps (owner request 2026-11-11): fake root, fake linker and daemon
 GPSOUT=$(sh tests/shell/gps.sh); echo "$GPSOUT"
 case $GPSOUT in *FAIL*) FAIL=$((FAIL+1));; esac

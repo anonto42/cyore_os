@@ -4,7 +4,9 @@
 # copies its null sink to the codec on hw:0,0 at fixed 44.1 kHz S16 stereo, and the volume is kept in
 # software (cyore-volume).  Configuration: /etc/pulse/{daemon.conf,system.pa,client.conf}.
 #
-#   start   start the server and the bridge (only the part that is not running); safe to repeat
+#   start   start the server, the bridge and the mic watcher (only the part that is not running);
+#           safe to repeat.  The mic watcher (cyore-mic, owner request 2026-12-08) feeds the
+#           "cyore_mic" source from hw:0,1 only while an app records.
 #   stop    stop the bridge (by its own process group, never other aplay/parec) and the server
 #   status  exit 0 when the server answers and the bridge is alive
 #   keep    started by cyore-init (owner request 2026-11-26, "sound available all the time"):
@@ -19,6 +21,7 @@ export PULSE_SERVER=${PULSE_SERVER:-unix:/run/pulse/native}
 RUN=${CYORE_SOUND_RUN:-/run/pulse}
 SND=${CYORE_SOUND_ROOT:-}/dev/snd
 PIDF=$RUN/bridge.pid
+MICPIDF=$RUN/mic-watch.pid
 LOG=${CYORE_SOUND_LOG:-/var/log}
 running() { timeout 3 pactl info >/dev/null 2>&1; }
 # alive = exists and is not a zombie (orphans are reparented to the ramdisk PID 1, which may not reap)
@@ -37,6 +40,40 @@ bridge_stop() {
   rm -f "$PIDF"
   # a bridge left from before the pidfile (or a failed group kill): only parec on our monitor matches
   pkill -f "parec.*cyore.monitor" 2>/dev/null
+}
+# the speaker bridge must record cyore.monitor: a change of the default source once moved its
+# parec onto the (silent) mic source and the speaker went quiet (2026-12-08)
+bridge_on_monitor() {
+  m=$(timeout 3 pactl list short sources 2>/dev/null | awk '$2 == "cyore.monitor" { print $1; exit }')
+  [ -n "$m" ] || return 0
+  timeout 3 pactl list source-outputs 2>/dev/null | awk -v m="$m" '
+    /^Source Output/ { src = "" }
+    /^[[:space:]]*Source:/ { src = $2 }
+    /media.name = "parec"/ { if (src != m) bad = 1 }
+    END { exit bad }'
+}
+mic_alive() {
+  p=$(cat "$MICPIDF" 2>/dev/null) || return 1
+  case $p in ''|*[!0-9]*) return 1 ;; esac
+  kill -0 "$p" 2>/dev/null || return 1
+  [ "$(sed -n 's/^State:[[:space:]]*\([A-Z]\).*/\1/p' "/proc/$p/status" 2>/dev/null)" != Z ]
+}
+mic_stop() {
+  p=$(cat "$MICPIDF" 2>/dev/null)
+  case $p in ''|*[!0-9]*) ;; *) kill -TERM "-$p" 2>/dev/null || kill "$p" 2>/dev/null ;; esac
+  rm -f "$MICPIDF"
+  # the feeder runs in its own session: stop it as well (cyore-mic keeps its pid)
+  p=$(cat "$RUN/mic-feed.pid" 2>/dev/null)
+  case $p in ''|*[!0-9]*) ;; *) kill -TERM "-$p" 2>/dev/null || kill "$p" 2>/dev/null ;; esac
+  rm -f "$RUN/mic-feed.pid"
+}
+mic_wanted() { command -v cyore-mic >/dev/null 2>&1 && [ -p "$RUN/mic.fifo" ]; }
+mic_start() {
+  command -v cyore-mic >/dev/null 2>&1 || return 0
+  [ -p "$RUN/mic.fifo" ] || { echo "cyore-sound: no mic source (system.pa)"; return 0; }
+  mic_stop
+  ( setsid sh -c 'echo $$ > "$1"; exec cyore-mic watch' cyore-mic-watch "$MICPIDF" >> "$LOG/cyore-mic.log" 2>&1 < /dev/null & )
+  echo "cyore-sound: mic watcher up"
 }
 can_run() {
   [ -e "$SND/controlC0" ] || { echo "cyore-sound: no sound card"; return 1; }
@@ -76,9 +113,11 @@ do_start() {
     server_start || return 1
   fi
   bridge_alive || bridge_start || return 1
+  mic_wanted && ! mic_alive && mic_start
   echo "cyore-sound: up"
 }
 do_stop() {
+  mic_stop
   bridge_stop
   timeout 5 pactl exit 2>/dev/null; sleep 1
   pkill -x pulseaudio 2>/dev/null
@@ -88,7 +127,11 @@ do_keep() {
   every=${CYORE_SOUND_KEEP_S:-10}; fails=0; n=0
   while :; do
     can_run >/dev/null || { echo "cyore-sound: keep: nothing to supervise"; return 0; }
-    if ! running || ! bridge_alive; then
+    if running && bridge_alive && ! bridge_on_monitor; then
+      echo "cyore-sound: speaker bridge is not on cyore.monitor: restarting it"
+      bridge_start
+    fi
+    if ! running || ! bridge_alive || { mic_wanted && ! mic_alive; }; then
       if do_start; then fails=0; else fails=$((fails + 1)); fi
     fi
     n=$((n + 1)); [ -n "${CYORE_SOUND_KEEP_ROUNDS:-}" ] && [ "$n" -ge "$CYORE_SOUND_KEEP_ROUNDS" ] && return 0
