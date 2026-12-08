@@ -948,6 +948,18 @@ eq "camera: stream arguments" "$(camrc stream sub):$(sed -n 's/^args: //p' "$CAM
 eq "camera:   stream folder readable by the shell" "$(stat -c %a "$CR/run/cyore/camera")" 755
 eq "camera: stream bad sensor -> 2" "$(camrc stream rear)" 2
 eq "camera: stream without sensor -> 2" "$(camrc stream)" 2
+# a camacdk left running by a killed script blocks a new session (2026-12-08: it crashed libacdk)
+REAL_PGREP=$(command -v pgrep)
+printf '#!/bin/sh\nif [ "$1" = -x ] && [ "$2" = camacdk ]; then [ -n "$CAM_FAKE_HELPER" ] && echo "$CAM_FAKE_HELPER"; exit 0; fi\nexec %s "$@"\n' "$REAL_PGREP" > "$CAM/bin/pgrep"
+chmod +x "$CAM/bin/pgrep"
+sleep 30 & held=$!
+rm -f "$CAM/helper.log"
+eq "camera: a live old camacdk -> busy (3)" "$(CAM_FAKE_HELPER=$held camrc stream main)" 3
+grep -q "still in use (camacdk pid $held)" "$CAM/out" && ok "camera:   says which pid holds it" || bad "camera:   busy message" "$(cat "$CAM/out")" "pid $held"
+[ -e "$CAM/helper.log" ] && bad "camera:   helper not started beside it" ran "not run" || ok "camera:   helper not started beside it"
+kill "$held"; wait "$held" 2> /dev/null
+eq "camera: a dead pid does not block" "$(CAM_FAKE_HELPER=$held camrc list)" 0
+rm -f "$CAM/bin/pgrep"
 
 : > "$CAM/helper-fail"; rm -f "$CAM/w.jpg"
 eq "camera: helper failure exit code is passed on" "$(camrc capture main "$CAM/w.jpg")" 7

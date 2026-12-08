@@ -8,7 +8,7 @@ use cyore_proto::CameraSensor;
 use cyore_ui::{Canvas, Color};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU8, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::time::Duration;
@@ -29,6 +29,8 @@ struct Ctl {
     on: AtomicBool,
     /// 0 = main, 1 = sub.
     sensor: AtomicU8,
+    /// Screen rotation (0/90/180/270).
+    orientation: AtomicU16,
 }
 
 pub struct Worker {
@@ -41,6 +43,7 @@ impl Worker {
         let ctl = Arc::new(Ctl {
             on: AtomicBool::new(false),
             sensor: AtomicU8::new(0),
+            orientation: AtomicU16::new(0),
         });
         let (tx, rx) = channel();
         let c2 = ctl.clone();
@@ -48,8 +51,10 @@ impl Worker {
         Worker { ctl, rx }
     }
 
-    /// Watch the files (Camera screen open) or stop; `sensor` sets the frame orientation.
-    pub fn set(&self, on: bool, sensor: CameraSensor) {
+    /// Watch the files (Camera screen open) or stop; `sensor` and the screen rotation
+    /// `orientation` set how frames are turned.
+    pub fn set(&self, on: bool, sensor: CameraSensor, orientation: u16) {
+        self.ctl.orientation.store(orientation, Ordering::SeqCst);
         let s = match sensor {
             CameraSensor::Main => 0,
             CameraSensor::Sub => 1,
@@ -112,7 +117,7 @@ fn run(dir: PathBuf, ctl: Arc<Ctl>, tx: Sender<Event>) {
                 1 => CameraSensor::Sub,
                 _ => CameraSensor::Main,
             };
-            let (deg, mirror) = rotation(sensor);
+            let (deg, mirror) = rotation(sensor, ctl.orientation.load(Ordering::SeqCst));
             let frame = std::fs::read(&frame_p)
                 .ok()
                 .and_then(|b| decode_ppm(&b, deg, mirror));

@@ -77,10 +77,13 @@ impl Daemon {
             }
             Command::Camera { action, sensor } => match action {
                 CameraAction::Start => {
-                    let st = self.camera.start(sensor.unwrap_or_default());
+                    let st = self.camera.start(sensor.unwrap_or_default(), Instant::now());
                     Ok(json!({"state": st.map_err(camera_err)?}))
                 }
-                CameraAction::Shoot => Ok(json!({"path": self.camera.shoot().map_err(camera_err)?})),
+                CameraAction::Shoot => {
+                    let o = self.brain.rotation.orientation();
+                    Ok(json!({"path": self.camera.shoot(o).map_err(camera_err)?}))
+                }
                 CameraAction::Stop => Ok(json!({"state": self.camera.stop(Instant::now())})),
             },
             Command::Vpn { on, profile } => {

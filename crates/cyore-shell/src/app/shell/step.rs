@@ -24,6 +24,7 @@ impl Shell {
         self.camera.set(
             self.app.camera_open() && !self.screen_off,
             self.app.model.camera.sensor,
+            self.app.model.status.as_ref().map_or(0, |s| s.orientation),
         );
         let now = self.now_ms();
         let gs = self.rec.tick(now);

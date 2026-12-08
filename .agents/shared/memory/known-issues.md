@@ -323,4 +323,6 @@
   rest, or the viewfinder freezes on a stale frame and /data fills at ~2.5 MB/s. (7) After
   takePicture, PREVIEW_START in the same session gives no frames: reopen the session. (8) A
   "frames are changing" check must compare content, not mtime: the helper rewrote frame.ppm from the
-  same stale dump and looked live.
+  same stale dump and looked live. (9) busybox `timeout` runs its command in a NEW process group:
+  killing the caller's group leaves the command running (camacdk survived a sensor switch and
+  crashed the next session). Stop helpers gracefully and track the real pid.

@@ -116,6 +116,8 @@ fn camera_screen_states() {
         a.model.camera.state = CamState::Live;
         a.model.camera.frame = Some(frame());
         a.model.camera.last = Some("IMG_20261208_101500.jpg".into());
+        a.model.camera.last_path = Some("/root/Pictures/IMG_20261208_101500.jpg".into());
+        a.model.camera.thumb = frame().scaled(144, 108);
         shot(&format!("camera_live_{tag}"), &mut a);
     }
     let mut a = app(800, 1280);

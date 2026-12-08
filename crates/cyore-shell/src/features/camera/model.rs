@@ -70,15 +70,15 @@ fn clean(s: &str) -> String {
         .to_string()
 }
 
-/// Clockwise turn that makes a viewfinder frame upright, and whether to mirror it. The sensors
-/// deliver 480x640 portrait buffers; the front (sub) one turned 90 degrees matches its photos
-/// (checked on the tablet 2026-12-08) and is mirrored like every selfie viewfinder. The back (main)
-/// one is mounted the other way round (not yet checked with the lens uncovered).
-pub fn rotation(s: CameraSensor) -> (u16, bool) {
-    match s {
-        CameraSensor::Main => (270, false),
-        CameraSensor::Sub => (90, true),
-    }
+/// Clockwise turn that makes a viewfinder frame upright on the screen, and whether to mirror it.
+/// libacdk's preview was made for the factory test, which put frames straight on the panel: the
+/// 480x640 frames are upright for the panel's natural portrait position (both sensors; the front
+/// preview turned 90 equals its photo, the back photo needs 90 clockwise, 2026-12-08). The shell is
+/// drawn turned by the screen rotation `orientation` (fbmirror: at 90, panel (x, y) shows
+/// (y, 799 - x)), so the frame is turned back by it. The front camera is mirrored like every
+/// selfie viewfinder (its photo is not).
+pub fn rotation(s: CameraSensor, orientation: u16) -> (u16, bool) {
+    ((360 - orientation % 360) % 360, s == CameraSensor::Sub)
 }
 
 pub struct CameraModel {
@@ -90,6 +90,15 @@ pub struct CameraModel {
     pub pending: Option<String>,
     /// File name of the last photo saved in this session.
     pub last: Option<String>,
+    /// Path of that photo as apps see it (opened by the thumbnail button).
+    pub last_path: Option<String>,
+    /// Small picture of the last photo (the viewfinder frame when the shutter was pressed).
+    pub thumb: Option<Canvas>,
+    /// The frame at the shutter press, kept until the photo is saved.
+    pub shot_thumb: Option<Canvas>,
+    /// Until then a first "off" or "error" line is the previous session's, not this one's (a switch
+    /// ends the old helper, which writes "off").
+    pub fresh_until: u64,
     /// When to repeat `camera {start}` (0 = not open).
     pub next_keepalive: u64,
 }
@@ -102,22 +111,44 @@ impl Default for CameraModel {
             frame: None,
             pending: None,
             last: None,
+            last_path: None,
+            thumb: None,
+            shot_thumb: None,
+            fresh_until: 0,
             next_keepalive: 0,
         }
     }
 }
 
 impl CameraModel {
+    /// Keep a small copy of the current frame for the thumbnail (at most `side` px).
+    pub fn grab_thumb(&mut self, side: u32) {
+        self.shot_thumb = self.frame.as_ref().and_then(|f| {
+            let (w, h) = (f.width().max(1) as u32, f.height().max(1) as u32);
+            let k = side as f32 / w.max(h) as f32;
+            f.scaled(
+                ((w as f32 * k) as u32).max(1),
+                ((h as f32 * k) as u32).max(1),
+            )
+        });
+    }
+
     /// The shutter can be pressed: live and no photo on the way.
     pub fn can_shoot(&self) -> bool {
         self.state == CamState::Live && self.pending.is_none()
     }
 
-    /// A new state line; false when nothing changed.
-    pub fn on_state(&mut self, line: &str) -> bool {
+    /// A new state line at `now`; false when nothing changed.
+    pub fn on_state(&mut self, line: &str, now: u64) -> bool {
         let s = parse_state(line);
         if s == self.state {
             return false;
+        }
+        if now < self.fresh_until {
+            if matches!(s, CamState::Off | CamState::Error(_)) {
+                return false;
+            }
+            self.fresh_until = 0;
         }
         if matches!(s, CamState::Off | CamState::Error(_)) {
             self.frame = None;
@@ -142,11 +173,16 @@ impl CameraModel {
         if !mine {
             return None;
         }
-        self.pending = None;
+        let asked = self.pending.take().filter(|p| !p.is_empty());
+        let thumb = self.shot_thumb.take();
         Some(match shot {
-            Shot::Saved { .. } => {
+            Shot::Saved { path, .. } => {
                 self.last = Some(name.clone());
-                (format!("Saved {name}"), ok)
+                self.last_path = Some(asked.unwrap_or(path));
+                if thumb.is_some() {
+                    self.thumb = thumb;
+                }
+                (format!("Saved to Pictures: {name}"), ok)
             }
             Shot::Failed { why, .. } if why.is_empty() => ("Photo failed".into(), ok),
             Shot::Failed { why, .. } => (format!("Photo failed: {why}"), ok),

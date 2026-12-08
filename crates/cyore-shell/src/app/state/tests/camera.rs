@@ -81,6 +81,13 @@ fn keepalive_repeats_start_while_open() {
 #[test]
 fn shutter_takes_one_photo_at_a_time_and_reports_it() {
     let mut app = online();
+    app.on_core(
+        &CoreEvent::Status(Box::new(status(
+            120,
+            &[("browser", false), ("gpicview", false)],
+        ))),
+        0,
+    );
     open_camera(&mut app);
     // not live yet: the shutter has no hit area
     assert!(!app
@@ -106,8 +113,25 @@ fn shutter_takes_one_photo_at_a_time_and_reports_it() {
         "ok /root/Pictures/IMG_20261208_101500.jpg 828276".into()
     )));
     let t = app.model.toast.as_ref().unwrap();
-    assert_eq!(t.text, "Saved IMG_20261208_101500.jpg");
+    assert_eq!(t.text, "Saved to Pictures: IMG_20261208_101500.jpg");
     assert!(app.model.camera.can_shoot());
+    assert!(
+        app.model.camera.thumb.is_some(),
+        "the frame at the press is the thumbnail"
+    );
+    // the thumbnail opens the photo in the image viewer
+    render(&mut app);
+    let out = tap(&mut app, Target::Camera(CameraTarget::Last));
+    assert_eq!(
+        out.cmds,
+        vec![
+            Cmd::LaunchFile {
+                app: "gpicview".into(),
+                path: "/root/Pictures/IMG_20261208_101500.jpg".into()
+            },
+            Cmd::MediaRemember("/root/Pictures/IMG_20261208_101500.jpg".into())
+        ]
+    );
 }
 
 #[test]
@@ -148,6 +172,9 @@ fn switch_moves_to_the_front_camera_and_drops_the_old_frame() {
         .contains(&Cmd::Camera(CameraAction::Start, Some(CameraSensor::Sub))));
     assert_eq!(app.model.camera.sensor, CameraSensor::Sub);
     assert!(app.model.camera.frame.is_none());
+    // the old helper ends and writes "off": still starting, no error, no restart storm
+    assert!(!app.on_camera(Event::State("off".into())));
+    assert_eq!(app.model.camera.state, CamState::Starting);
     // a frame before the new session is live is ignored
     assert!(!app.on_camera(Event::Frame(frame())));
 }

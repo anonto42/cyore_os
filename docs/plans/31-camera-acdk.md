@@ -436,3 +436,21 @@ the photo, `stop` -> `off`, no helper or dump left; NV fingerprint (319 files) u
 run.  Orientation: the sub preview turned 90 degrees clockwise matches its photos; the main one is
 assumed 270 (its lens faced the desk in every test so far).
 
+### 11.1 Owner test, same evening: switching cameras crashed, photos sideways
+
+- **Switching crashed libacdk** (`terminating with uncaught exception of type St12out_of_range:
+  vector` in `PREVIEW_START`, exit 134), several times in a row.  Cause: busybox `timeout` runs the
+  command in its **own process group**, so the core's kill of the script's group never reached
+  camacdk; the old session kept running beside the new one (seen with /proc: old pgid != script
+  pgid, reparented to the subreaper).  Fixes: camacdk writes `<dir>/pid`; the core asks the old
+  helper to `stop`, waits until that pid is gone (kills it by pid after 8 s) and only then starts the
+  next sensor; `cyore-camera`'s lock also refuses while any live camacdk exists (exit 3).  Verified:
+  main/sub/main/sub switches live in 1-3 s each, never two camacdk, no crash.
+- **Orientation.**  The owner's back photo needed 90 degrees clockwise.  The preview frames are
+  upright for the panel already (the factory test drew them straight onto it); the earlier fixed
+  rotations (sub 90, main 270) were wrong.  The shell now turns frames by (360 - screen rotation)
+  and mirrors the front one; photos get an EXIF Orientation segment (helper inserts APP1 after SOI:
+  main 6, sub 8 at rotation 0).  Sub's 270 is derived (its preview = photo turned 90), not seen.
+- Photos: a thumbnail of the last one (the frame at the shutter press) beside the shutter opens it
+  in the image viewer; the toast says "Saved to Pictures: IMG_...".
+

@@ -55,9 +55,11 @@ fn only_the_photo_this_app_asked_for_is_reported() {
     // the helper writes the host path; the name is what matters
     assert_eq!(
         m.on_shot("ok /tmp/root/root/Pictures/IMG_2.jpg 10"),
-        Some(("Saved IMG_2.jpg".into(), true))
+        Some(("Saved to Pictures: IMG_2.jpg".into(), true))
     );
     assert_eq!(m.last.as_deref(), Some("IMG_2.jpg"));
+    // the thumbnail opens the path the core answered (as apps see it), not the helper's host path
+    assert_eq!(m.last_path.as_deref(), Some("/root/Pictures/IMG_2.jpg"));
     assert!(m.pending.is_none());
     m.pending = Some("/root/Pictures/IMG_3.jpg".into());
     assert_eq!(
@@ -69,11 +71,11 @@ fn only_the_photo_this_app_asked_for_is_reported() {
 #[test]
 fn ending_states_drop_the_frame_and_the_pending_photo() {
     let mut m = CameraModel::default();
-    assert!(m.on_state("live main 480x640"));
-    assert!(!m.on_state("live main 480x640"), "no change");
+    assert!(m.on_state("live main 480x640", 0));
+    assert!(!m.on_state("live main 480x640", 0), "no change");
     m.frame = cyore_ui::Canvas::new(2, 2, Color { r: 0, g: 0, b: 0 });
     m.pending = Some(String::new());
-    assert!(m.on_state("error the camera stopped answering"));
+    assert!(m.on_state("error the camera stopped answering", 0));
     assert!(m.frame.is_none() && m.pending.is_none());
 }
 
@@ -136,7 +138,56 @@ fn frames_fit_inside_the_viewfinder() {
 }
 
 #[test]
-fn sensor_orientation() {
-    assert_eq!(rotation(cyore_proto::CameraSensor::Sub), (90, true));
-    assert_eq!(rotation(cyore_proto::CameraSensor::Main).0, 270);
+fn frames_follow_the_screen_rotation_and_the_front_one_is_mirrored() {
+    use cyore_proto::CameraSensor::{Main, Sub};
+    // frames are upright for the panel's natural position
+    assert_eq!(rotation(Main, 0), (0, false));
+    assert_eq!(rotation(Sub, 0), (0, true));
+    // fbmirror at 90 shows panel (x, y) as (y, 799 - x): turn the frame back by 270
+    assert_eq!(rotation(Main, 90), (270, false));
+    assert_eq!(rotation(Main, 180), (180, false));
+    assert_eq!(rotation(Sub, 270), (90, true));
+}
+
+#[test]
+fn an_old_sessions_ending_does_not_flash_an_error_after_a_start() {
+    let mut m = CameraModel {
+        state: CamState::Starting,
+        fresh_until: 3000,
+        ..Default::default()
+    };
+    assert!(
+        !m.on_state("off", 100),
+        "the switched-away helper writes off"
+    );
+    assert!(
+        !m.on_state("error the camera is busy", 200),
+        "a stale error line"
+    );
+    assert_eq!(m.state, CamState::Starting);
+    assert!(m.on_state("live sub 480x640", 900));
+    // once this session spoke, its own ending counts
+    assert!(m.on_state("error the camera stopped sending pictures", 1000));
+    // and later than the window anything counts
+    let mut m = CameraModel {
+        state: CamState::Starting,
+        fresh_until: 3000,
+        ..Default::default()
+    };
+    assert!(m.on_state("error x", 3000));
+}
+
+#[test]
+fn the_thumbnail_is_the_frame_at_the_shutter_press() {
+    let mut m = CameraModel {
+        state: CamState::Live,
+        frame: cyore_ui::Canvas::new(480, 640, Color { r: 9, g: 9, b: 9 }),
+        ..Default::default()
+    };
+    m.grab_thumb(144);
+    let t = m.shot_thumb.as_ref().unwrap();
+    assert_eq!((t.width(), t.height()), (108, 144));
+    m.pending = Some("/root/Pictures/IMG_9.jpg".into());
+    assert!(m.on_shot("fail /root/Pictures/IMG_9.jpg x").is_some());
+    assert!(m.thumb.is_none(), "a failed photo keeps no thumbnail");
 }

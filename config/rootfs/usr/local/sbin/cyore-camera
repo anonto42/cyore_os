@@ -199,8 +199,20 @@ run_helper() {
   return "$rc"
 }
 
+# a camacdk that is still alive (not a zombie): the script that started it may be gone already
+# (busybox timeout runs it in its own process group, so killing the script's group misses it) and a
+# second session beside it crashed libacdk ("out_of_range" in PREVIEW_START, 2026-12-08)
+helper_alive() {
+  for p in $(pgrep -x camacdk 2> /dev/null); do
+    st=$(sed 's/.*) //' "/proc/$p/stat" 2> /dev/null | cut -d' ' -f1)
+    [ -n "$st" ] && [ "$st" != Z ] && { echo "$p"; return 0; }
+  done
+  return 1
+}
+
 locked() {  # locked <cmd...>: one camera session at a time
   mkdir -p "$RUN"
+  if hp=$(helper_alive); then die "the camera is still in use (camacdk pid $hp)" 3; fi
   if ! mkdir "$LOCK" 2> /dev/null; then
     if [ -f "$LOCK/pid" ] && kill -0 "$(cat "$LOCK/pid")" 2> /dev/null; then die "another camera session is running (pid $(cat "$LOCK/pid"))" 3; fi
     rm -rf "$LOCK"; mkdir "$LOCK" || die "cannot take the camera lock" 3

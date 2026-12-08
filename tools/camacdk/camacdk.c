@@ -69,6 +69,7 @@ extern void __libc_init(void *raw_args, void (*onexit)(void), int (*slingshot)(i
 #define RTLD_NOW 2
 #define SIGALRM 14
 #define SYS_getdents64 61
+#define SYS_getpid 172
 
 /* ---- ACDK ABI (recovered from the binaries; docs/plans/31-camera-acdk.md) ---- */
 #define ACDK_CMD_PREVIEW_START 0x80001001u
@@ -415,7 +416,34 @@ static void cap_cb(void *arg)
 /* One JPEG from a running preview (OP type 1: takePicture, which stops the preview itself) into
  * `out`.  isSave=0 by default: the library's own copy fsyncs the whole bitstream buffer (16 MB for
  * the main sensor) to /data and made a shot take ~16 s instead of ~1.5 s (tablet, 2026-12-08). */
-static int shoot_jpeg(const char *out)
+/* The JPEG with an EXIF APP1 segment right after SOI that holds only the Orientation tag (1-8; the
+ * hardware encoder writes none, so viewers showed every photo sideways).  Returns a new buffer and
+ * its length, or NULL (then the photo is written unchanged). */
+static u8 *with_orientation(const u8 *j, size_t n, unsigned o, size_t *out_n)
+{
+    static const u8 seg[36] = {
+        0xFF, 0xE1, 0x00, 0x22,                   /* APP1, length 34 */
+        'E', 'x', 'i', 'f', 0, 0,                 /* Exif header */
+        'M', 'M', 0x00, 0x2A, 0, 0, 0, 8,         /* TIFF big-endian, IFD0 at 8 */
+        0x00, 0x01,                               /* one entry */
+        0x01, 0x12, 0x00, 0x03, 0, 0, 0, 1,       /* Orientation, SHORT, count 1 */
+        0x00, 0x00, 0x00, 0x00,                   /* value (byte 29), padding */
+        0, 0, 0, 0                                /* no next IFD */
+    };
+    u8 *b;
+    if (o < 1 || o > 8 || n < 4 || j[0] != 0xFF || j[1] != 0xD8) return NULL;
+    b = malloc(n + sizeof seg);
+    if (!b) return NULL;
+    b[0] = 0xFF; b[1] = 0xD8;
+    mcopy(b + 2, seg, sizeof seg);
+    b[2 + 29] = (u8)o;
+    mcopy(b + 2 + sizeof seg, j + 2, n - 2);
+    *out_n = n + sizeof seg;
+    return b;
+}
+
+/* `exif`: EXIF orientation to record (0 = none) */
+static int shoot_jpeg(const char *out, unsigned exif)
 {
     acdk_cap_t c;
     i64 t0 = now_ms() / 1000;
@@ -442,8 +470,13 @@ static int shoot_jpeg(const char *out)
     }
     if (!n) { lg("no JPEG came back (callbacks=%d)", g_cb_calls); return 7; }
     phase("write", 20);
+    {
+        size_t en = 0;
+        u8 *e = with_orientation(g_jpeg, n, exif, &en);
+        if (e) { free(g_jpeg); g_jpeg = e; n = en; }
+    }
     if (save_file(out, g_jpeg, n) < 0) { lg("cannot write %s", out); return 8; }
-    lg("OK %s %u bytes", out, (unsigned)n);
+    lg("OK %s %u bytes (orientation %u)", out, (unsigned)n, exif);
     g_jpeg_n = n;
     return 0;
 }
@@ -460,7 +493,7 @@ static int cmd_capture(const char *which, const char *out)
     if (rc) goto done;
     phase("settle", 60);
     sleep_ms(envnum("CAMACDK_SETTLE_MS", 2500)); /* AE/AWB/AF converge while the preview runs */
-    rc = shoot_jpeg(out);
+    rc = shoot_jpeg(out, envnum("CAMACDK_EXIF", 0));
 done:
     session_close();
     return rc;
@@ -652,6 +685,9 @@ done:
  *   cmd        written by the caller, read and removed here: "shoot <absolute .jpg path>" | "stop"
  *   alive      touched by the caller; untouched for CAMACDK_IDLE_S (30) seconds -> the session ends,
  *              so a crashed caller never leaves the camera on.
+ *   pid        this process (busybox timeout puts it in its own process group, so a kill of the
+ *              caller's group does not reach it); removed at the end.
+ * "shoot <path> <o>" also writes EXIF orientation <o> (1-8) into the photo.
  * A watchdog alarm per loop turn ends a stuck session (exit 124).  No first frame within
  * CAMACDK_FIRST_S (20) seconds, or no new frame for CAMACDK_STALL_S (15), ends it with
  * "error ..." and exit 6: the app says so instead of showing a frozen picture. */
@@ -707,12 +743,20 @@ static int cmd_stream(const char *which, const char *dir)
     unsigned idle = envnum("CAMACDK_IDLE_S", 30);
     i64 first_ms = (i64)envnum("CAMACDK_FIRST_S", 20) * 1000, stall_ms = (i64)envnum("CAMACDK_STALL_S", 15) * 1000;
     i64 since;
-    char fpath[300], cpath[300], apath[300], size[24];
+    char fpath[300], cpath[300], apath[300], ppath[300], size[24];
     u32 w = 0, h = 0, last = 0;
+    unsigned exif;
     if (!dev) { lg("sensor must be main or sub"); return 1; }
     if (slen(dir) > 200 || path_in(fpath, sizeof fpath, dir, "frame.ppm") < 0) { lg("dir too long"); return 1; }
     path_in(cpath, sizeof cpath, dir, "cmd");
     path_in(apath, sizeof apath, dir, "alive");
+    path_in(ppath, sizeof ppath, dir, "pid");
+    {   /* our pid: the caller stops a stuck session by it (we run in our own process group) */
+        char pb[16];
+        int k = put_num(pb, (u32)syscall(SYS_getpid));
+        pb[k++] = '\n';
+        save_file(ppath, pb, (size_t)k);
+    }
     unlink(cpath);
     unlink(fpath);
     touch_file(apath);
@@ -744,11 +788,20 @@ static int cmd_stream(const char *which, const char *dir)
             line[i] = 0;
             free(f);
             if (seq(line, "stop")) { lg("stop requested"); break; }
+            /* "shoot <path> [orientation 1-8]" */
+            exif = 0;
+            for (i = 6; line[0] && i < slen(line); i++) {
+                if (line[i] == ' ') {
+                    line[i] = 0;
+                    if (line[i + 1] >= '1' && line[i + 1] <= '8' && !line[i + 2]) exif = (unsigned)(line[i + 1] - '0');
+                    break;
+                }
+            }
             if (sprefix(line, "shoot ") && shoot_path_ok(line + 6)) {
                 const char *out = line + 6;
                 int sr;
                 put_line(dir, "state", "shooting", which, NULL);
-                sr = shoot_jpeg(out);
+                sr = shoot_jpeg(out, exif);
                 if (sr == 0) {
                     char nb[24];
                     nb[put_num(nb, (u32)g_jpeg_n)] = 0;
@@ -811,6 +864,7 @@ done:
     set_prop("vendor.camera.acdkdump.enable", "0");
     dump_purge();
     unlink(fpath);
+    unlink(ppath);
     return rc;
 }
 

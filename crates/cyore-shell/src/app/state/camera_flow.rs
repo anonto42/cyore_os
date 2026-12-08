@@ -10,6 +10,10 @@ use super::App;
 
 /// After the session ended on its own (idle, screen off) the next start waits at least this long.
 const RESTART_MS: u64 = 2_000;
+/// After a start, an "off"/"error" line this soon is the previous session's (see `fresh_until`).
+const FRESH_MS: u64 = 3_000;
+/// Thumbnail of the last photo, longest side in px.
+const THUMB_PX: u32 = 144;
 
 impl App {
     /// The Camera screen opened: start the viewfinder of the chosen sensor.
@@ -19,6 +23,7 @@ impl App {
         c.frame = None;
         c.pending = None;
         c.next_keepalive = self.now + KEEPALIVE_MS;
+        c.fresh_until = self.now + FRESH_MS;
         let s = c.sensor;
         if self.model.connected {
             out.cmd(Cmd::Camera(CameraAction::Start, Some(s)));
@@ -64,6 +69,7 @@ impl App {
             CameraTarget::Shutter if connected && c.can_shoot() => {
                 // placeholder until the core answers the file name: no second shot meanwhile
                 c.pending = Some(String::new());
+                c.grab_thumb(THUMB_PX);
                 out.cmd(Cmd::Camera(CameraAction::Shoot, None));
             }
             CameraTarget::Switch if connected => {
@@ -74,6 +80,22 @@ impl App {
                 self.camera_enter(out);
             }
             CameraTarget::Retry if connected => self.camera_enter(out),
+            CameraTarget::Last => {
+                let Some(path) = c.last_path.clone() else {
+                    return;
+                };
+                match crate::media::player_for(crate::media::Kind::Image, &self.model.status) {
+                    Some(app) if connected => {
+                        out.cmd(Cmd::LaunchFile {
+                            app: app.to_string(),
+                            path: path.clone(),
+                        });
+                        out.cmd(Cmd::MediaRemember(path));
+                    }
+                    Some(_) => self.toast("Not connected to the system service", Tone::Warning),
+                    None => self.toast(crate::media::Kind::Image.missing_hint(), Tone::Warning),
+                }
+            }
             _ => {}
         }
         out.dirty = true;
@@ -87,7 +109,7 @@ impl App {
         let c = &mut self.model.camera;
         match ev {
             Event::State(line) => {
-                if !c.on_state(&line) {
+                if !c.on_state(&line, self.now) {
                     return false;
                 }
                 if c.state == CamState::Off && c.next_keepalive > 0 {
@@ -123,6 +145,7 @@ impl App {
             return;
         }
         let msg = err.unwrap_or_else(|| "camera request failed".into());
+        c.shot_thumb = None;
         if c.pending.take().is_some() {
             self.toast(format!("Photo failed: {msg}"), Tone::Danger);
         } else if self.active == Tab::Camera {

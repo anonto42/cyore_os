@@ -12,6 +12,7 @@ const CONTROLS_H: i32 = 112;
 const SHUTTER: i32 = 88;
 const SWITCH: i32 = 64;
 const CHIP_W: i32 = 168;
+const THUMB: i32 = 72;
 const BLACK: Color = Color { r: 0, g: 0, b: 0 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -19,6 +20,8 @@ pub enum CameraTarget {
     Shutter,
     Switch,
     Retry,
+    /// The last photo's thumbnail: opens the photo.
+    Last,
 }
 
 pub struct CameraLayout {
@@ -54,8 +57,7 @@ pub fn layout(frame: &Frame, h: i32) -> CameraLayout {
         SHUTTER,
     );
     let switch = Rect::new(c.x + SP_4, cy - SWITCH / 2, SWITCH, SWITCH);
-    let lx = shutter.right() + SP_5;
-    let last = Rect::new(lx, cy - 14, (c.right() - lx - SP_4).max(0), 28);
+    let last = Rect::new(c.right() - SP_4 - THUMB, cy - THUMB / 2, THUMB, THUMB);
     CameraLayout {
         back,
         title,
@@ -173,13 +175,21 @@ pub fn render(p: &mut Painter, frame: &Frame, v: &View) -> Vec<(Rect, Target)> {
     if ready {
         hits.push((l.shutter, Target::Camera(CameraTarget::Shutter)));
     }
-    if let Some(name) = &m.last {
-        p.text(
-            &format!("Saved {name}"),
-            Style::new(Face::Regular, SIZE_SECONDARY, text_secondary()),
-            l.last,
-            Align::Left,
-        );
+    if m.last_path.is_some() {
+        let t = Target::Camera(CameraTarget::Last);
+        p.outline_box(l.last, 0, pr(t), false, false);
+        let inner = l.last.inset(4);
+        match &m.thumb {
+            Some(th) => p.cv.draw_scaled(th, fit(th.width(), th.height(), inner)),
+            None => p.cv.icon(
+                Icon::Image,
+                l.last.x + (l.last.w - ICON) / 2,
+                l.last.y + (l.last.h - ICON) / 2,
+                ICON,
+                text(),
+            ),
+        }
+        hits.push((l.last, t));
     }
     hits
 }
